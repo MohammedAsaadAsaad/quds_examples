@@ -1,0 +1,126 @@
+# مشغّل أفق القدس 3D المدمج داخل أركيد قدس — مكتوب 100% بلغة قدس (Quds 1.2)
+use package:flutter/material.dart
+use package:flutter/services.dart
+use package:quds_game_flutter/quds_game_flutter.dart
+use package:quds_horizon_3d/main as horizon
+
+class HorizonArcadeLauncherPage extends StatelessWidget:
+  isArabic: bool required
+  fileOverrides: Map<String, String>? = null
+  onOpenCodeEditor: (() -> void)? = null
+
+  _loadAssetWithOverrides(relPath: String) async -> Future<String>:
+    overrides = fileOverrides
+    if overrides != null and overrides.containsKey(relPath):
+      return overrides[relPath]!
+    return await rootBundle.loadString(relPath)
+
+  build(context: BuildContext) -> Widget:
+    overrides = fileOverrides
+    hasOverrides = overrides != null and overrides.isNotEmpty
+    leftPos: double? = if isArabic: 10.0 else: null
+    rightPos: double? = if isArabic: null else: 10.0
+    popBack = () -> :
+      Navigator.of(context).pop()
+    var buttons: List<Widget> = [
+      _pillButton(
+        key: Key("horizon_back_to_arcade_btn"),
+        icon: Icons.sports_esports_rounded,
+        caption: if isArabic: "الأركيد" else: "Arcade",
+        accent: Color(0xFF06B6D4),
+        onTap: popBack,
+      ),
+    ]
+    openEditor = onOpenCodeEditor
+    if openEditor != null:
+      buttons.add(SizedBox(width: 6.0))
+      buttons.add(
+        _pillButton(
+          key: Key("horizon_open_editor_btn"),
+          icon: Icons.code_rounded,
+          caption: if isArabic: "الكود" else: "Code",
+          accent: Color(0xFFA855F7),
+          onTap: openEditor,
+        ),
+      )
+
+    var loaderArg: ((String) -> Future<String>)? = null
+    var storageArg: QudsCodePushStorage? = null
+    if hasOverrides:
+      loaderArg = _loadAssetWithOverrides
+      storageArg = QudsMemoryCodePushStorage()
+    return Scaffold(
+      backgroundColor: Color(0xFF020617),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          horizon.buildHorizonApp(
+            assetTextLoader: loaderArg,
+            storageOverride: storageArg,
+          ),
+          Positioned(
+            top: 0.0,
+            left: leftPos,
+            right: rightPos,
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: EdgeInsets.only(top: 52.0),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: buttons,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    )
+
+  _pillButton(
+    key: Key,
+    icon: IconData,
+    caption: String,
+    accent: Color,
+    onTap: () -> void,
+  ) -> Widget:
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        key: key,
+        borderRadius: BorderRadius.circular(20.0),
+        onTap: onTap,
+        child: Container(
+          padding: EdgeInsets.symmetric(horizontal: 10.0, vertical: 6.0),
+          decoration: BoxDecoration(
+            color: Color(0xD8060C1C),
+            borderRadius: BorderRadius.circular(20.0),
+            border: Border.all(
+              color: accent.withValues(alpha: 0.8),
+              width: 1.1,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: accent.withValues(alpha: 0.35),
+                blurRadius: 10.0,
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 14.5, color: accent),
+              SizedBox(width: 5.0),
+              Text(
+                caption,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 11.0,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    )

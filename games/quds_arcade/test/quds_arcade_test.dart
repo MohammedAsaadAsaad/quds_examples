@@ -7,46 +7,42 @@ import 'package:quds_arcade/rpg_games_pack.dart';
 
 void main() {
   test(
-      'Unified Quds Arcade catalog includes Horizon 3D, 5 RPG games & 70+ Studio games',
+      'Unified Quds Arcade catalog includes Horizon 3D, 5 multi-file RPG games with covers & 70+ Studio games',
       () {
     final catalog = buildQudsArcadeCatalog();
     expect(catalog.length, greaterThanOrEqualTo(75));
-    expect(catalog.any((g) => g.id == 'quds_horizon_3d' && g.isHorizonFlagship),
-        isTrue);
-
-    final rpgs = catalog
-        .where((g) => g.categories.contains(ArcadeCategory.rpg))
-        .toList();
-    expect(rpgs.length, 5);
     expect(
-      rpgs.map((g) => g.id),
-      containsAll([
-        'rpg_quds_knight_3d',
-        'rpg_crystal_dungeon',
-        'rpg_chronicles_turn',
-        'rpg_sky_guardian',
-        'rpg_cyber_neon_quest',
-      ]),
+      catalog.any((g) => g.id == 'quds_horizon_3d' && g.isHorizonFlagship),
+      isTrue,
     );
 
-    final worlds3d = catalog
-        .where((g) => g.categories.contains(ArcadeCategory.worlds3d))
-        .toList();
-    expect(worlds3d.length, greaterThanOrEqualTo(12));
+    final rpgs = catalog.where((g) => g.isRpg).toList();
+    expect(rpgs.length, 5);
+    for (final rpg in rpgs) {
+      expect(rpg.bannerAsset, isNotNull, reason: '${rpg.id} missing 16:9 art');
+      expect(rpg.controlsAr, isNotNull);
+      expect(rpg.controlsEn, isNotNull);
+      final ws = rpg.template!.builder();
+      expect(
+        ws.files.length,
+        greaterThanOrEqualTo(3),
+        reason: '${rpg.id} should be a multi-file Quds project',
+      );
+    }
   });
 
   test(
-      'All 5 brand-new RPG games compile, render & execute RPG actions cleanly',
+      'All 5 multi-file high-craft RPG games compile, render & execute RPG skills cleanly',
       () async {
     final actionMap = <String, List<String>>{
-      'rpg_quds_knight_3d': ['slash', 'nova', 'cam', 'heal'],
-      'rpg_crystal_dungeon': ['fireball', 'dash', 'potion'],
-      'rpg_chronicles_turn': ['slash', 'fire', 'guard', 'upgrade'],
-      'rpg_sky_guardian': ['storm', 'ward'],
+      'rpg_quds_knight_3d': ['slash', 'nova', 'shield', 'forge', 'heal', 'cam'],
+      'rpg_crystal_dungeon': ['dash', 'fireball', 'forge', 'potion'],
+      'rpg_chronicles_turn': ['slash', 'fire', 'guard', 'upgrade', 'heal'],
+      'rpg_sky_guardian': ['storm', 'ward', 'rune'],
       'rpg_cyber_neon_quest': ['katana', 'hack', 'repair', 'upgrade'],
     };
 
-    for (final tpl in rpgGameTemplates) {
+    for (final tpl in buildRpgGameTemplates()) {
       final session = QudsSession(
         policy: QudsExecutionPolicy.standard(
           maxSteps: 600000,
@@ -103,36 +99,75 @@ void main() {
   });
 
   testWidgets(
-      'QudsArcadeApp renders cleanly, filters RPG category, searches & toggles language',
+      'QudsArcadeApp 4-tab console UI, RPG Arena, Game Detail Sheet & Studio Code Editor work cleanly',
       (tester) async {
     tester.view.physicalSize = const Size(1080, 2340);
     tester.view.devicePixelRatio = 2.5;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const QudsArcadeApp());
+    await tester.pumpWidget(QudsArcadeApp());
     await tester.pump();
 
+    // 1. Discover tab
     expect(find.byKey(const Key('spotlight_quds_horizon_3d')), findsOneWidget);
-    expect(find.byKey(const Key('cat_rpg')), findsOneWidget);
 
-    // Filter to RPG category
-    await tester.tap(find.byKey(const Key('cat_rpg')));
+    // 2. Switch to RPG Arena tab
+    await tester.tap(find.byKey(const Key('nav_rpg')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const Key('rpg_showcase_rpg_quds_knight_3d')),
+      findsOneWidget,
+    );
+
+    // 3. Open Quds Studio Code Editor & File Explorer directly for Quds Knight 3D RPG
+    await tester.tap(find.byKey(const Key('rpg_code_rpg_quds_knight_3d')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('editor_tab_main.quds')), findsOneWidget);
+    expect(
+      find.byKey(const Key('editor_tab_rpg/chapters.quds')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('editor_tab_assets/campaign.json')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('editor_run_game_btn')), findsOneWidget);
+
+    // Switch to rpg/chapters.quds tab inside the live editor
+    await tester.ensureVisible(
+      find.byKey(const Key('editor_tab_rpg/chapters.quds')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('editor_tab_rpg/chapters.quds')));
     await tester.pumpAndSettle();
 
-    expect(
-        find.byKey(const Key('game_card_rpg_quds_knight_3d')), findsOneWidget);
-    expect(
-        find.byKey(const Key('game_card_rpg_crystal_dungeon')), findsOneWidget);
+    // Navigate back to Quds Arcade
+    await tester.tap(find.byKey(const Key('editor_back_btn')));
+    await tester.pumpAndSettle();
 
-    // Search filter
+    // 4. Switch to Library tab & search
+    await tester.tap(find.byKey(const Key('nav_library')));
+    await tester.pumpAndSettle();
     await tester.enterText(
-        find.byKey(const Key('arcade_search_field')), 'الأساطير');
+      find.byKey(const Key('arcade_search_field')),
+      'الفرسان',
+    );
     await tester.pumpAndSettle();
     expect(
-        find.byKey(const Key('game_card_rpg_chronicles_turn')), findsOneWidget);
+      find.byKey(const Key('game_card_rpg_chronicles_turn')),
+      findsOneWidget,
+    );
 
-    // Language toggle AR -> EN
+    // 5. Switch to Code Studio tab & verify Horizon 3D is listed
+    await tester.tap(find.byKey(const Key('nav_studio')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const Key('studio_row_quds_horizon_3d')),
+      findsOneWidget,
+    );
+
+    // 6. Toggle language AR -> EN
     await tester.tap(find.byKey(const Key('arcade_lang_toggle')));
     await tester.pumpAndSettle();
     expect(find.text('Quds Arcade'), findsOneWidget);

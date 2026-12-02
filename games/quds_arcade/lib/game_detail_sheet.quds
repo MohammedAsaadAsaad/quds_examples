@@ -1,0 +1,308 @@
+# نافذة تفاصيل اللعبة داخل أركيد قدس — مكتوبة 100% بلغة قدس (Quds 1.2)
+use package:flutter/material.dart
+use arcade_catalog
+
+class ArcadeGameDetailSheet extends StatelessWidget:
+  game: ArcadeGameEntry required
+  isArabic: bool required
+  isFavorite: bool required
+  onToggleFavorite: () -> void required
+  onPlay: () -> void required
+  onOpenCodeEditor: () -> void required
+
+  t(ar: String, en: String) -> String:
+    if isArabic:
+      return ar
+    return en
+
+  build(context: BuildContext) -> Widget:
+    accent = game.accentColor
+    banner = game.bannerAsset
+    var coverBg: Widget = Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            accent.withValues(alpha: 0.65),
+            Color(0xFF0F172A),
+          ],
+        ),
+      ),
+      child: Center(
+        child: Container(
+          width: 78.0,
+          height: 78.0,
+          decoration: BoxDecoration(
+            color: Colors.black38,
+            shape: BoxShape.circle,
+            border: Border.all(color: accent, width: 2.0),
+          ),
+          child: Icon(game.icon, size: 40.0, color: Colors.white),
+        ),
+      ),
+    )
+    if banner != null:
+      coverBg = Image.asset(banner, fit: BoxFit.cover)
+
+    var badges: List<Widget> = [
+      _pill(arcadeCategoryTitle(game.primaryCategory, isArabic), accent),
+    ]
+    if game.is3D:
+      badges.add(_pill("3D Engine", Color(0xFF06B6D4)))
+    if game.isRpg:
+      badges.add(_pill("RPG · 5 فصول", Color(0xFFF59E0B)))
+    badges.add(_pill("100% Quds", Color(0xFF8B5CF6)))
+
+    controlsRaw = if isArabic: game.controlsAr else: game.controlsEn
+    controlsFallback = t(
+      "لعب فوري باللمس المباشر أو ذراع التحكم · 60 FPS مع إمكانية تعديل الكود وتشغيله مباشرة!",
+      "Instant touch & gamepad play at 60 FPS — plus full live Quds source code editing!",
+    )
+    controlsText = controlsRaw ?? controlsFallback
+
+    closeSheet = () -> :
+      Navigator.of(context).pop()
+    playAction = () -> :
+      Navigator.of(context).pop()
+      onPlay()
+    codeAction = () -> :
+      Navigator.of(context).pop()
+      onOpenCodeEditor()
+
+    return Directionality(
+      textDirection: if isArabic: TextDirection.rtl else: TextDirection.ltr,
+      child: Container(
+        key: Key("arcade_game_detail_sheet"),
+        decoration: BoxDecoration(
+          color: Color(0xFF0A1022),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28.0)),
+          border: Border(
+            top: BorderSide(color: Color(0x5538BDF8), width: 1.2),
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  height: 195.0,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      coverBg,
+                      Container(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Color(0x33000000),
+                              Color(0xF50A1022),
+                            ],
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        top: 12.0,
+                        left: 14.0,
+                        right: 14.0,
+                        child: Row(
+                          children: [
+                            _circleAction(
+                              icon: Icons.close_rounded,
+                              color: Colors.white,
+                              onTap: closeSheet,
+                            ),
+                            Spacer(),
+                            _circleAction(
+                              icon: if isFavorite: Icons.favorite_rounded else: Icons.favorite_border_rounded,
+                              color: if isFavorite: Color(0xFFEC4899) else: Colors.white,
+                              onTap: onToggleFavorite,
+                            ),
+                          ],
+                        ),
+                      ),
+                      Positioned(
+                        left: 18.0,
+                        right: 18.0,
+                        bottom: 12.0,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Wrap(
+                              spacing: 6.0,
+                              runSpacing: 4.0,
+                              children: badges,
+                            ),
+                            SizedBox(height: 8.0),
+                            Text(
+                              if isArabic: game.nameAr else: game.nameEn,
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 21.0,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(18.0, 6.0, 18.0, 22.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        if isArabic: game.subtitleAr else: game.subtitleEn,
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.85),
+                          fontSize: 13.5,
+                          height: 1.45,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      SizedBox(height: 14.0),
+                      Container(
+                        padding: EdgeInsets.all(12.0),
+                        decoration: BoxDecoration(
+                          color: Color(0xFF0F1832),
+                          borderRadius: BorderRadius.circular(14.0),
+                          border: Border.all(color: Colors.white10),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(Icons.gamepad_rounded, size: 20.0, color: accent),
+                            SizedBox(width: 10.0),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    t("التحكم والميزات", "Controls & Features"),
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12.0,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                  SizedBox(height: 3.0),
+                                  Text(
+                                    controlsText,
+                                    style: TextStyle(
+                                      color: Colors.white.withValues(alpha: 0.7),
+                                      fontSize: 11.8,
+                                      height: 1.35,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      SizedBox(height: 18.0),
+                      Row(
+                        children: [
+                          Expanded(
+                            flex: 6,
+                            child: FilledButton.icon(
+                              key: Key("detail_play_btn"),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: accent,
+                                foregroundColor: Colors.white,
+                                padding: EdgeInsets.symmetric(vertical: 14.0),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16.0),
+                                ),
+                              ),
+                              onPressed: playAction,
+                              icon: Icon(Icons.play_arrow_rounded, size: 22.0),
+                              label: Text(
+                                t("العب الآن", "Play Now"),
+                                style: TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ),
+                          ),
+                          SizedBox(width: 10.0),
+                          Expanded(
+                            flex: 5,
+                            child: OutlinedButton.icon(
+                              key: Key("detail_code_btn"),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: Color(0xFF38BDF8),
+                                side: BorderSide(
+                                  color: Color(0xAA38BDF8),
+                                  width: 1.3,
+                                ),
+                                padding: EdgeInsets.symmetric(vertical: 14.0),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16.0),
+                                ),
+                              ),
+                              onPressed: codeAction,
+                              icon: Icon(Icons.code_rounded, size: 19.0),
+                              label: Text(
+                                t("الكود والملفات", "Code & Files"),
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    )
+
+  _circleAction(icon: IconData, color: Color, onTap: () -> void) -> Widget:
+    return InkWell(
+      borderRadius: BorderRadius.circular(20.0),
+      onTap: onTap,
+      child: Container(
+        width: 36.0,
+        height: 36.0,
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.55),
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.white24),
+        ),
+        child: Icon(icon, size: 19.0, color: color),
+      ),
+    )
+
+  _pill(text: String, color: Color) -> Widget:
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 8.5, vertical: 3.0),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.25),
+        borderRadius: BorderRadius.circular(10.0),
+        border: Border.all(color: color.withValues(alpha: 0.75)),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: Colors.white,
+          fontSize: 10.5,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    )

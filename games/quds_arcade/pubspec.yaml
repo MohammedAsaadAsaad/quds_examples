@@ -36,6 +36,10 @@ flutter:
   assets:
     - assets/arcade/arcade_icon.jpg
     - assets/arcade/rpg_banner.jpg
+    - assets/arcade/rpg_dungeon.jpg
+    - assets/arcade/rpg_chronicles.jpg
+    - assets/arcade/rpg_sky.jpg
+    - assets/arcade/rpg_cyber.jpg
     - assets/textures/hero_icon.jpg
     - assets/textures/splash_hero.jpg
     - assets/textures/road_dawn.jpg
@@ -74,3 +78,9 @@ flutter:
     - family: Cairo
       fonts:
         - asset: assets/fonts/Cairo.ttf
+    - family: JetBrainsMono
+      fonts:
+        - asset: assets/fonts/JetBrainsMono-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/JetBrainsMono-Medium.ttf
+          weight: 500

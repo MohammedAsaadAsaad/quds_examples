@@ -1,0 +1,853 @@
+# محرر أكواد وملفات الألعاب (Quds Studio IDE) داخل أركيد قدس — مكتوب 100% بلغة قدس (Quds 1.2)
+use dart:async
+use package:flutter/material.dart
+use package:flutter/services.dart
+use package:quds/editor_engine.dart
+use package:quds/interpreter.dart
+use package:quds_studio/editor_widget.dart
+use package:quds_studio/standalone_app_page.dart
+use arcade_catalog
+use horizon_launcher_page
+
+_horizonAssetFiles() -> List<String>:
+  return [
+    "quds/baseline/main.quds",
+    "quds/baseline/hud.quds",
+    "quds/ota_releases/v1_1_0/main.quds",
+    "quds/ota_releases/v1_1_0/hud.quds",
+    "quds/ota_releases/v1_2_0/main.quds",
+    "quds/ota_releases/v1_2_0/hud.quds",
+    "assets/models/obelisk_gate.obj",
+    "assets/models/crystal_relic.obj",
+    "assets/models/interceptor_wing.obj",
+    "assets/models/boss_dreadnought.obj",
+  ]
+
+class ArcadeCodeEditorPage extends StatefulWidget:
+  game: ArcadeGameEntry required
+  isArabic: bool required
+  initialWorkspace: QudsWorkspace? = null
+
+  createState() -> State<ArcadeCodeEditorPage> = _ArcadeCodeEditorPageState()
+
+class _ArcadeCodeEditorPageState extends State<ArcadeCodeEditorPage>:
+  editorFocus: FocusNode = FocusNode()
+  var breakpoints: Set<int> = Set<int>()
+  var qudsSession: QudsSession? = null
+  var editorEngine: QudsEditorEngine? = null
+  var syntaxController: QudsSyntaxTextController? = null
+  var activeWorkspace: QudsWorkspace? = null
+  var activeFile: String = "main.quds"
+  var isLoading: bool = true
+  var isModified: bool = false
+  var suppressChange: bool = false
+  var analyzeDebounce: Timer? = null
+  var editorAnalysis: QudsEditorAnalysis = QudsEditorAnalysis(
+    highlights: [],
+    diagnostics: [],
+    symbols: [],
+    foldRanges: [],
+    validSyntax: true,
+  )
+  var completions: List<QudsCompletionItem> = []
+  var signatureHelp: QudsSignatureHelp? = null
+
+  t(ar: String, en: String) -> String:
+    if widget.isArabic:
+      return ar
+    return en
+
+  _palette() -> QudsEditorThemePalette:
+    return QudsEditorThemePalette.dark()
+
+  initState() -> void:
+    super.initState()
+    s = QudsSession(
+      policy: QudsExecutionPolicy.standard(
+        maxSteps: 600000,
+        maxCallDepth: 128,
+        maxCollectionLength: 50000,
+      ),
+    )
+    qudsSession = s
+    editorEngine = QudsEditorEngine(session: s)
+    _loadWorkspace()
+
+  dispose() -> void:
+    deb = analyzeDebounce
+    if deb != null:
+      deb.cancel()
+    ctrl = syntaxController
+    if ctrl != null:
+      notifier = ctrl as ChangeNotifier
+      notifier.removeListener(_onEditorChanged)
+      notifier.dispose()
+    editorFocus.dispose()
+    s = qudsSession
+    if s != null:
+      s.dispose()
+    super.dispose()
+
+  _loadWorkspace() async -> Future<void>:
+    startLoad = () -> :
+      isLoading = true
+    setState(startLoad)
+    var ws: QudsWorkspace = QudsWorkspace(name: widget.game.id)
+    initWs = widget.initialWorkspace
+    tpl = widget.game.template
+    if initWs != null:
+      ws = initWs
+    else if widget.game.isHorizonFlagship:
+      ws = QudsWorkspace(
+        name: "quds_horizon_3d",
+        entryPoint: "quds/baseline/main.quds",
+      )
+      for path in _horizonAssetFiles():
+        try:
+          src = await rootBundle.loadString(path)
+          ws.writeFile(path, src)
+        catch e:
+          suppressChange = suppressChange
+      if ws.files.isEmpty:
+        ws.writeFile("quds/baseline/main.quds", "# Quds Horizon 3D\n")
+    else if tpl != null:
+      ws = tpl.builder()
+    else:
+      ws.writeFile("main.quds", "# {widget.game.nameEn}\n")
+
+    if not mounted:
+      return
+    activeWorkspace = ws
+    s = qudsSession
+    if s != null:
+      s.attachWorkspace(ws)
+    initialFile = if ws.files.containsKey(ws.entryPoint): ws.entryPoint else: ws.files.keys.first
+    _openFile(initialFile, initial: true)
+    finishLoad = () -> :
+      isLoading = false
+      isModified = false
+    setState(finishLoad)
+
+  _ctrlText(c: QudsSyntaxTextController) -> String:
+    tc = c as TextEditingController
+    return tc.text
+
+  _ctrlSel(c: QudsSyntaxTextController) -> TextSelection:
+    tc = c as TextEditingController
+    return tc.selection
+
+  _setCtrlValue(c: QudsSyntaxTextController, nextText: String, offset: int) -> void:
+    vn = c as ValueNotifier<TextEditingValue>
+    vn.value = TextEditingValue(
+      text: nextText,
+      selection: TextSelection.collapsed(offset: offset),
+    )
+
+  _openFile(path: String, initial: bool = false) -> void:
+    ws = activeWorkspace
+    eng = editorEngine
+    if ws == null or eng == null:
+      return
+    content = ws.readFile(path) ?? ""
+    activeFile = path
+    lang = StudioEditorLanguage.fromFileName(path)
+    suppressChange = true
+    ctrl = syntaxController
+    if ctrl == null:
+      created = QudsSyntaxTextController(
+        engine: eng,
+        palette: _palette(),
+        language: lang,
+      )
+      createdTc = created as TextEditingController
+      createdTc.text = content
+      createdNotifier = created as ChangeNotifier
+      createdNotifier.addListener(_onEditorChanged)
+      syntaxController = created
+    else:
+      ctrl.language = lang
+      _setCtrlValue(ctrl, content, 0)
+    suppressChange = false
+    breakpoints.clear()
+    _reanalyzeNow()
+    if not initial and mounted:
+      applyActive = () -> :
+        activeFile = path
+      setState(applyActive)
+
+  _onEditorChanged() -> void:
+    if suppressChange:
+      return
+    ws = activeWorkspace
+    ctrl = syntaxController
+    if ws == null or ctrl == null:
+      return
+    ws.writeFile(activeFile, _ctrlText(ctrl))
+    if not isModified:
+      markModified = () -> :
+        isModified = true
+      setState(markModified)
+    deb = analyzeDebounce
+    if deb != null:
+      deb.cancel()
+    analyzeDebounce = Timer(Duration(milliseconds: 180), _reanalyzeNow)
+
+  _reanalyzeNow() -> void:
+    ctrl = syntaxController
+    eng = editorEngine
+    if ctrl == null or eng == null or not mounted:
+      return
+    source = _ctrlText(ctrl)
+    sel = _ctrlSel(ctrl)
+    lang = StudioEditorLanguage.fromFileName(activeFile)
+    isQuds = lang == StudioEditorLanguage.quds
+    rawOffset = if sel.isValid: sel.baseOffset else: 0
+    offset = rawOffset.clamp(0, source.length)
+    var analysis: QudsEditorAnalysis = QudsEditorAnalysis(
+      highlights: [],
+      diagnostics: [],
+      symbols: [],
+      foldRanges: [],
+      validSyntax: true,
+    )
+    if isQuds:
+      analysis = eng.analyze(source, file: activeFile)
+    else if lang == StudioEditorLanguage.json:
+      analysis = analyzeJsonDocument(source)
+
+    comps = completeMultiLanguageDocument(
+      source,
+      offset,
+      lang.documentLanguage,
+      filePath: activeFile,
+      qudsEngine: if isQuds: eng else: null,
+    )
+    sig = if isQuds: eng.signatureHelpAt(source, offset, file: activeFile) else: null
+    ctrl.language = lang
+    ctrl.diagnostics = analysis.diagnostics
+    ctrl.palette = _palette()
+    applyAnalysis = () -> :
+      editorAnalysis = analysis
+      completions = comps.take(12).toList()
+      signatureHelp = sig
+    setState(applyAnalysis)
+
+  _applyCompletion(item: QudsCompletionItem) -> void:
+    ctrl = syntaxController
+    if ctrl == null:
+      return
+    text = _ctrlText(ctrl)
+    sel = _ctrlSel(ctrl)
+    rawOffset = if sel.isValid: sel.baseOffset else: text.length
+    offset = rawOffset.clamp(0, text.length)
+    prefix = extractCompletionPrefix(text, offset)
+    start = (offset - prefix.length).clamp(0, text.length)
+    nextText = text.replaceRange(start, offset, item.insertText)
+    cursorDelta = item.cursorOffset ?? item.insertText.length
+    cursor = (start + cursorDelta).clamp(0, nextText.length)
+    _setCtrlValue(ctrl, nextText, cursor)
+
+  _applyQuickFix(fix: QudsQuickFix) -> void:
+    ctrl = syntaxController
+    eng = editorEngine
+    if ctrl == null or eng == null:
+      return
+    next = eng.applyEdits(_ctrlText(ctrl), fix.edits)
+    _setCtrlValue(ctrl, next, next.length)
+
+  _smartTab(outdent: bool) -> void:
+    ctrl = syntaxController
+    if ctrl == null:
+      return
+    sel = _ctrlSel(ctrl)
+    if not sel.isValid:
+      return
+    text = _ctrlText(ctrl)
+    pos = sel.baseOffset.clamp(0, text.length)
+    if not outdent:
+      next = text.replaceRange(pos, pos, "  ")
+      _setCtrlValue(ctrl, next, pos + 2)
+    else if pos >= 2 and text.substring(pos - 2, pos) == "  ":
+      next = text.replaceRange(pos - 2, pos, "")
+      _setCtrlValue(ctrl, next, pos - 2)
+
+  _formatCode() -> void:
+    ctrl = syntaxController
+    eng = editorEngine
+    if ctrl == null or eng == null:
+      return
+    lang = ctrl.language
+    curText = _ctrlText(ctrl)
+    var formatted: String? = null
+    if lang == StudioEditorLanguage.quds:
+      formatted = eng.format(curText)
+    else if lang == StudioEditorLanguage.json:
+      formatted = formatJsonDocument(curText)
+    if formatted == null:
+      return
+    _setCtrlValue(ctrl, formatted, formatted.length)
+    _showSnack(t("✨ تم تنسيق الملف بنجاح", "✨ File formatted cleanly"))
+
+  _toggleComment() -> void:
+    ctrl = syntaxController
+    if ctrl == null:
+      return
+    text = _ctrlText(ctrl)
+    sel = _ctrlSel(ctrl)
+    rawPos = if sel.isValid: sel.baseOffset else: 0
+    pos = rawPos.clamp(0, text.length)
+    searchFrom = if pos > 0: pos - 1 else: 0
+    lineStart = text.lastIndexOf("\n", searchFrom) + 1
+    lineEndRaw = text.indexOf("\n", pos)
+    lineEnd = if lineEndRaw < 0: text.length else: lineEndRaw
+    line = text.substring(lineStart, lineEnd)
+    toggled = if line.trimLeft().startsWith("# "): line.replaceFirst("# ", "") else: "# {line}"
+    next = text.replaceRange(lineStart, lineEnd, toggled)
+    nextOffset = (lineStart + toggled.length).clamp(0, next.length)
+    _setCtrlValue(ctrl, next, nextOffset)
+
+  _createNewFile() async -> Future<void>:
+    ws = activeWorkspace
+    if ws == null:
+      return
+    nameCtrl = TextEditingController(text: "rpg/custom_skill.quds")
+    dialogBuilder = (ctx: BuildContext) -> :
+      cancelAct = () -> :
+        Navigator.pop(ctx)
+      createAct = () -> :
+        Navigator.pop(ctx, nameCtrl.text.trim())
+      return AlertDialog(
+        backgroundColor: Color(0xFF0D152B),
+        title: Text(
+          t("إنشاء ملف جديد داخل اللعبة", "Create New File in Game"),
+          style: TextStyle(color: Colors.white, fontSize: 16.0),
+        ),
+        content: TextField(
+          controller: nameCtrl,
+          autofocus: true,
+          style: TextStyle(color: Colors.white, fontFamily: "JetBrainsMono"),
+          decoration: InputDecoration(
+            hintText: "rpg/helper.quds",
+            hintStyle: TextStyle(color: Colors.white38),
+            filled: true,
+            fillColor: Color(0xFF060B18),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12.0)),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: cancelAct,
+            child: Text(t("إلغاء", "Cancel")),
+          ),
+          FilledButton(
+            onPressed: createAct,
+            child: Text(t("إنشاء", "Create")),
+          ),
+        ],
+      )
+    created = await showDialog<String>(
+      context: context,
+      builder: dialogBuilder,
+    )
+    if created == null or created.isEmpty:
+      return
+    jsonDefault = r"""{
+  "custom": true
+}
+"""
+    initialBody = if created.endsWith(".json"): jsonDefault else: "# {created}\n# ملف مضاف من محرر أركيد قدس\n"
+    ws.writeFile(created, initialBody)
+    isModified = true
+    _openFile(created)
+
+  _runEditedGame() -> void:
+    ws = activeWorkspace
+    if ws == null:
+      return
+    ctrl = syntaxController
+    if ctrl != null:
+      ws.writeFile(activeFile, _ctrlText(ctrl))
+    if widget.game.isHorizonFlagship:
+      overrides = Map<String, String>.of(ws.files)
+      horizonRoute = (_: BuildContext) -> HorizonArcadeLauncherPage(
+        isArabic: widget.isArabic,
+        fileOverrides: overrides,
+      )
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: horizonRoute),
+      )
+      return
+
+    tpl = widget.game.template
+    runWs = QudsWorkspace(
+      name: ws.name,
+      packageName: ws.packageName,
+      entryPoint: ws.entryPoint,
+      files: Map<String, String>.of(ws.files),
+    )
+    titleText = if widget.isArabic: widget.game.nameAr else: widget.game.nameEn
+    useSys = if tpl != null: tpl.usesSystemBridgePolicy else: false
+    useBench = if tpl != null: tpl.usesBenchmarkPolicy else: false
+    gameRoute = (_: BuildContext) -> QudsStandaloneAppPage(
+      title: titleText,
+      isArabic: widget.isArabic,
+      isDark: true,
+      workspace: runWs,
+      icon: widget.game.icon,
+      accentColor: widget.game.accentColor,
+      usesSystemBridge: useSys,
+      usesBenchmarkPolicy: useBench,
+    )
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: gameRoute),
+    )
+
+  _showSnack(msg: String) -> void:
+    if not mounted:
+      return
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(msg, style: TextStyle(fontWeight: FontWeight.w700)),
+        backgroundColor: Color(0xFF0E1B36),
+        duration: Duration(seconds: 2),
+      ),
+    )
+
+  _sortedFiles() -> List<String>:
+    ws = activeWorkspace
+    if ws == null:
+      return []
+    var files: List<String> = ws.files.keys.toList()
+    ep = ws.entryPoint
+    cmp = (a: String, b: String) -> :
+      if a == ep:
+        return -1
+      if b == ep:
+        return 1
+      return a.compareTo(b)
+    files.sort(cmp)
+    return files
+
+  _errorCount() -> int:
+    var count = 0
+    for d in editorAnalysis.diagnostics:
+      if d.severity == QudsDiagnosticSeverity.error:
+        count += 1
+    return count
+
+  _iconForFile(path: String) -> IconData:
+    lower = path.toLowerCase()
+    if lower.endsWith(".quds"):
+      return Icons.code_rounded
+    if lower.endsWith(".json"):
+      return Icons.data_object_rounded
+    if lower.endsWith(".obj"):
+      return Icons.view_in_ar_rounded
+    return Icons.description_outlined
+
+  build(context: BuildContext) -> Widget:
+    files = _sortedFiles()
+    isWide = MediaQuery.of(context).size.width >= 760.0
+    errCount = _errorCount()
+    ctrl = syntaxController
+
+    var titleRowChildren: List<Widget> = []
+    if not isWide:
+      drawerBtnBuilder = (btnCtx: BuildContext) -> :
+        openDrawerAct = () -> :
+          Scaffold.of(btnCtx).openDrawer()
+        return IconButton(
+          key: Key("editor_files_drawer_btn"),
+          tooltip: t("ملفات اللعبة", "Game Files"),
+          icon: Icon(Icons.folder_open_rounded, color: Color(0xFF38BDF8)),
+          onPressed: openDrawerAct,
+        )
+      titleRowChildren.add(Builder(builder: drawerBtnBuilder))
+    modDot = if isModified: " · ●" else: ""
+    filesLbl = t("ملفات", "files")
+    titleRowChildren.add(
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              if widget.isArabic: widget.game.nameAr else: widget.game.nameEn,
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w900,
+                color: Colors.white,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            Text(
+              "{activeFile} · {files.length} {filesLbl}{modDot}",
+              style: TextStyle(
+                fontSize: 10.5,
+                color: Color(0xFF94A3B8),
+                fontFamily: "JetBrainsMono",
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
+      ),
+    )
+
+    var statusRowChildren: List<Widget> = [
+      Container(
+        padding: EdgeInsets.symmetric(horizontal: 7.0, vertical: 2.0),
+        decoration: BoxDecoration(
+          color: if errCount == 0: Color(0x2210B981) else: Color(0x33EF4444),
+          borderRadius: BorderRadius.circular(8.0),
+          border: Border.all(
+            color: if errCount == 0: Color(0x8810B981) else: Color(0xAAEF4444),
+          ),
+        ),
+        child: Text(
+          if errCount == 0: t("✓ بدون أخطاء", "✓ 0 Errors") else: t("⚠ {errCount} أخطاء", "⚠ {errCount} Errors"),
+          style: TextStyle(
+            fontSize: 10.5,
+            fontWeight: FontWeight.w800,
+            color: if errCount == 0: Color(0xFF34D399) else: Color(0xFFFCA5A5),
+          ),
+        ),
+      ),
+      SizedBox(width: 8.0),
+      Expanded(
+        child: Text(
+          t("عدّل كود اللعبة بحرية واضغط «تشغيل» لتجربة تعديلاتك فوراً!", "Edit any game file freely and tap Run to play your modified build!"),
+          style: TextStyle(color: Colors.white54, fontSize: 10.5),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+    ]
+    if isModified:
+      statusRowChildren.add(
+        TextButton(
+          onPressed: _loadWorkspace,
+          style: TextButton.styleFrom(
+            padding: EdgeInsets.symmetric(horizontal: 8.0),
+            minimumSize: Size(0.0, 26.0),
+          ),
+          child: Text(
+            t("↺ استعادة", "↺ Reset"),
+            style: TextStyle(
+              color: Color(0xFFF59E0B),
+              fontSize: 11.0,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+      )
+
+    var bodyWidget: Widget = Center(
+      child: CircularProgressIndicator(color: Color(0xFF06B6D4)),
+    )
+    if not isLoading and ctrl != null:
+      var splitChildren: List<Widget> = []
+      if isWide:
+        splitChildren.add(
+          Container(
+            width: 245.0,
+            decoration: BoxDecoration(
+              color: Color(0xFF091022),
+              border: Border(
+                left: BorderSide(color: Colors.white10),
+                right: BorderSide(color: Colors.white10),
+              ),
+            ),
+            child: _buildFileTree(files, closeDrawer: false),
+          ),
+        )
+      toggleBp = (line: int) -> :
+        bpUpdate = () -> :
+          if not breakpoints.remove(line):
+            breakpoints.add(line)
+        setState(bpUpdate)
+      noopEnter = () -> :
+        suppressChange = suppressChange
+
+      splitChildren.add(
+        Expanded(
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: QudsCodeEditorView(
+              controller: ctrl,
+              focusNode: editorFocus,
+              palette: _palette(),
+              analysis: editorAnalysis,
+              breakpoints: breakpoints,
+              pausedLine: null,
+              completions: completions,
+              signatureHelp: signatureHelp,
+              onToggleBreakpoint: toggleBp,
+              onApplyCompletion: _applyCompletion,
+              onApplyQuickFix: _applyQuickFix,
+              onSmartEnter: noopEnter as VoidCallback,
+              onSmartTab: _smartTab,
+              onFormat: _formatCode as VoidCallback,
+              onToggleComment: _toggleComment as VoidCallback,
+              isArabic: widget.isArabic,
+            ),
+          ),
+        ),
+      )
+
+      tabSep = (_: BuildContext, __: int) -> SizedBox(width: 6.0)
+      tabItemBuilder = (_: BuildContext, idx: int) -> :
+        if idx == files.length:
+          return InkWell(
+            key: Key("editor_new_file_btn"),
+            borderRadius: BorderRadius.circular(10.0),
+            onTap: _createNewFile,
+            child: Container(
+              padding: EdgeInsets.symmetric(horizontal: 9.0),
+              decoration: BoxDecoration(
+                color: Color(0xFF13203D),
+                borderRadius: BorderRadius.circular(10.0),
+                border: Border.all(color: Color(0x5538BDF8)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.add_rounded, size: 15.0, color: Color(0xFF38BDF8)),
+                  SizedBox(width: 3.0),
+                  Text(
+                    t("ملف جديد", "New File"),
+                    style: TextStyle(
+                      color: Color(0xFF38BDF8),
+                      fontSize: 11.0,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          )
+        path = files[idx]
+        active = path == activeFile
+        lang = StudioEditorLanguage.fromFileName(path)
+        shortName = if path.contains("/"): path.substring(path.lastIndexOf("/") + 1) else: path
+        openThis = () -> :
+          _openFile(path)
+        return InkWell(
+          key: Key("editor_tab_{path}"),
+          borderRadius: BorderRadius.circular(10.0),
+          onTap: openThis,
+          child: Container(
+            padding: EdgeInsets.symmetric(horizontal: 10.0),
+            decoration: BoxDecoration(
+              color: if active: Color(0xFF162447) else: Color(0xFF0C1428),
+              borderRadius: BorderRadius.circular(10.0),
+              border: Border.all(
+                color: if active: lang.badgeColor else: Colors.white12,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(_iconForFile(path), size: 14.0, color: lang.badgeColor),
+                SizedBox(width: 6.0),
+                Text(
+                  shortName,
+                  textDirection: TextDirection.ltr,
+                  style: TextStyle(
+                    fontFamily: "JetBrainsMono",
+                    fontSize: 11.0,
+                    fontWeight: if active: FontWeight.w800 else: FontWeight.w500,
+                    color: if active: Colors.white else: Colors.white60,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        )
+
+      bodyWidget = Column(
+        children: [
+          Container(
+            height: 40.0,
+            color: Color(0xFF080E1E),
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: EdgeInsets.symmetric(horizontal: 10.0, vertical: 5.0),
+              itemCount: files.length + 1,
+              separatorBuilder: tabSep,
+              itemBuilder: tabItemBuilder,
+            ),
+          ),
+          Container(
+            padding: EdgeInsets.symmetric(horizontal: 12.0, vertical: 5.0),
+            color: Color(0xFF0A1224),
+            child: Row(children: statusRowChildren),
+          ),
+          Expanded(
+            child: Row(children: splitChildren),
+          ),
+        ],
+      )
+
+    goBack = () -> :
+      Navigator.of(context).pop()
+    copyFileAct = () -> :
+      c = syntaxController
+      copyText = if c != null: _ctrlText(c) else: ""
+      Clipboard.setData(ClipboardData(text: copyText))
+      _showSnack(t("📋 تم نسخ محتوى {activeFile}", "📋 Copied {activeFile}"))
+
+    return Directionality(
+      textDirection: if widget.isArabic: TextDirection.rtl else: TextDirection.ltr,
+      child: Scaffold(
+        backgroundColor: Color(0xFF060B18),
+        drawer: _buildDrawer(files, isWide),
+        appBar: AppBar(
+          backgroundColor: Color(0xFF0B1328),
+          elevation: 0.0,
+          leading: IconButton(
+            key: Key("editor_back_btn"),
+            icon: Icon(Icons.arrow_back_rounded),
+            onPressed: goBack,
+          ),
+          titleSpacing: 0.0,
+          title: Row(children: titleRowChildren),
+          actions: [
+            IconButton(
+              tooltip: t("تنسيق الكود", "Format Code"),
+              icon: Icon(Icons.auto_fix_high_rounded, color: Color(0xFFF59E0B), size: 20.0),
+              onPressed: _formatCode,
+            ),
+            IconButton(
+              tooltip: t("نسخ الملف", "Copy File"),
+              icon: Icon(Icons.copy_rounded, color: Color(0xFF94A3B8), size: 19.0),
+              onPressed: copyFileAct,
+            ),
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: 8.0, vertical: 9.0),
+              child: FilledButton.icon(
+                key: Key("editor_run_game_btn"),
+                style: FilledButton.styleFrom(
+                  backgroundColor: Color(0xFF10B981),
+                  foregroundColor: Colors.white,
+                  padding: EdgeInsets.symmetric(horizontal: 12.0),
+                ),
+                onPressed: if isLoading: null else: _runEditedGame,
+                icon: Icon(Icons.play_arrow_rounded, size: 18.0),
+                label: Text(
+                  t("تشغيل", "Run"),
+                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.0),
+                ),
+              ),
+            ),
+          ],
+        ),
+        body: bodyWidget,
+      ),
+    )
+
+  _buildDrawer(files: List<String>, isWide: bool) -> Widget?:
+    if isWide:
+      return null
+    return Drawer(
+      backgroundColor: Color(0xFF091022),
+      child: SafeArea(child: _buildFileTree(files, closeDrawer: true)),
+    )
+
+  _buildFileTree(files: List<String>, closeDrawer: bool = false) -> Widget:
+    ws = activeWorkspace
+    addFileAct = () -> :
+      if closeDrawer:
+        Navigator.of(context).pop()
+      _createNewFile()
+
+    rowBuilder = (_: BuildContext, idx: int) -> :
+      path = files[idx]
+      active = path == activeFile
+      lang = StudioEditorLanguage.fromFileName(path)
+      content = if ws != null: (ws.readFile(path) ?? "") else: ""
+      lines = content.split("\n").length
+      linesLbl = t("سطر", "lines")
+      var trailingBtn: Widget? = null
+      if files.length > 1 and ws != null and path != ws.entryPoint:
+        wsVal = ws
+        delAct = () -> :
+          wsVal.deleteFile(path)
+          isModified = true
+          if activeFile == path:
+            _openFile(wsVal.files.keys.first)
+          else:
+            refreshMod = () -> :
+              isModified = true
+            setState(refreshMod)
+        trailingBtn = IconButton(
+          icon: Icon(Icons.delete_outline_rounded, size: 16.0, color: Colors.white38),
+          onPressed: delAct,
+        )
+      openTileAct = () -> :
+        _openFile(path)
+        if closeDrawer:
+          Navigator.of(context).pop()
+      return ListTile(
+        dense: true,
+        selected: active,
+        selectedTileColor: Color(0x2838BDF8),
+        leading: Icon(_iconForFile(path), size: 18.0, color: lang.badgeColor),
+        title: Text(
+          path,
+          textDirection: TextDirection.ltr,
+          style: TextStyle(
+            fontFamily: "JetBrainsMono",
+            fontSize: 12.0,
+            fontWeight: if active: FontWeight.w800 else: FontWeight.w500,
+            color: if active: Colors.white else: Colors.white70,
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        subtitle: Text(
+          "{lang.badgeLabel} · {lines} {linesLbl}",
+          style: TextStyle(fontSize: 10.0, color: Colors.white38),
+        ),
+        trailing: trailingBtn,
+        onTap: openTileAct,
+      )
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(14.0, 14.0, 14.0, 10.0),
+          child: Row(
+            children: [
+              Icon(Icons.folder_special_rounded, color: Color(0xFF38BDF8), size: 20.0),
+              SizedBox(width: 8.0),
+              Expanded(
+                child: Text(
+                  t("ملفات المشروع ({files.length})", "Project Files ({files.length})"),
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 13.5,
+                  ),
+                ),
+              ),
+              IconButton(
+                icon: Icon(Icons.note_add_rounded, color: Color(0xFF10B981), size: 20.0),
+                tooltip: t("ملف جديد", "New File"),
+                onPressed: addFileAct,
+              ),
+            ],
+          ),
+        ),
+        Divider(height: 1.0, color: Colors.white10),
+        Expanded(
+          child: ListView.builder(
+            padding: EdgeInsets.symmetric(vertical: 6.0),
+            itemCount: files.length,
+            itemBuilder: rowBuilder,
+          ),
+        ),
+      ],
+    )

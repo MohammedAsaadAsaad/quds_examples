@@ -1,0 +1,226 @@
+# كتالوج ألعاب أركيد قدس الموحّد — مكتوب 100% بلغة قدس (Quds 1.2)
+use package:flutter/material.dart
+use package:quds_studio/project_templates.dart
+use rpg_games_pack
+
+enum ArcadeCategory:
+  all
+  rpg
+  worlds3d
+  actionSpace
+  racingPlatformer
+  defensePhysics
+  puzzlesLogic
+  boardStrategy
+  arcadeMind
+
+arcadeCategoryTitle(cat: ArcadeCategory, isArabic: bool) -> String:
+  if cat == ArcadeCategory.all:
+    return (if isArabic: "🔥 الكل" else: "🔥 All Games")
+  if cat == ArcadeCategory.rpg:
+    return (if isArabic: "⚔️ تقمّص الأدوار RPG" else: "⚔️ RPG Games")
+  if cat == ArcadeCategory.worlds3d:
+    return (if isArabic: "🧊 عالم 3D" else: "🧊 3D Worlds")
+  if cat == ArcadeCategory.actionSpace:
+    return (if isArabic: "🚀 أكشن وفضاء" else: "🚀 Action & Space")
+  if cat == ArcadeCategory.racingPlatformer:
+    return (if isArabic: "🏎️ سباق ومنصات" else: "🏎️ Racing & Reflex")
+  if cat == ArcadeCategory.defensePhysics:
+    return (if isArabic: "🏰 فيزياء ودفاع" else: "🏰 Defense & Physics")
+  if cat == ArcadeCategory.puzzlesLogic:
+    return (if isArabic: "🧩 ألغاز ومنطق" else: "🧩 Puzzles & Logic")
+  if cat == ArcadeCategory.boardStrategy:
+    return (if isArabic: "♟️ طاولة وذكاء" else: "♟️ Board & AI")
+  return (if isArabic: "🎯 أركيد وسرعة" else: "🎯 Arcade & Mind")
+
+arcadeCategoryColor(cat: ArcadeCategory) -> Color:
+  if cat == ArcadeCategory.all:
+    return Color(0xFF06B6D4)
+  if cat == ArcadeCategory.rpg:
+    return Color(0xFFF59E0B)
+  if cat == ArcadeCategory.worlds3d:
+    return Color(0xFF38BDF8)
+  if cat == ArcadeCategory.actionSpace:
+    return Color(0xFFEC4899)
+  if cat == ArcadeCategory.racingPlatformer:
+    return Color(0xFF10B981)
+  if cat == ArcadeCategory.defensePhysics:
+    return Color(0xFFFB7185)
+  if cat == ArcadeCategory.puzzlesLogic:
+    return Color(0xFFA855F7)
+  if cat == ArcadeCategory.boardStrategy:
+    return Color(0xFFEAB308)
+  return Color(0xFFF472B6)
+
+arcadeCategoryIcon(cat: ArcadeCategory) -> IconData:
+  if cat == ArcadeCategory.all:
+    return Icons.local_fire_department_rounded
+  if cat == ArcadeCategory.rpg:
+    return Icons.shield_rounded
+  if cat == ArcadeCategory.worlds3d:
+    return Icons.view_in_ar_rounded
+  if cat == ArcadeCategory.actionSpace:
+    return Icons.rocket_launch_rounded
+  if cat == ArcadeCategory.racingPlatformer:
+    return Icons.directions_car_filled_rounded
+  if cat == ArcadeCategory.defensePhysics:
+    return Icons.fort_rounded
+  if cat == ArcadeCategory.puzzlesLogic:
+    return Icons.extension_rounded
+  if cat == ArcadeCategory.boardStrategy:
+    return Icons.grid_on_rounded
+  return Icons.sports_esports_rounded
+
+class ArcadeGameEntry:
+  id: String required
+  nameAr: String required
+  nameEn: String required
+  subtitleAr: String required
+  subtitleEn: String required
+  icon: IconData required
+  accentColor: Color required
+  primaryCategory: ArcadeCategory required
+  categories: Set<ArcadeCategory> required
+  stagesCount: int = 5
+  is3D: bool = false
+  isRpg: bool = false
+  isNew: bool = false
+  isHorizonFlagship: bool = false
+  bannerAsset: String? = null
+  controlsAr: String? = null
+  controlsEn: String? = null
+  template: StudioProjectTemplate? = null
+
+_mapStudioGenre(g: GameGenre) -> ArcadeCategory:
+  if g == GameGenre.games3d:
+    return ArcadeCategory.worlds3d
+  if g == GameGenre.actionSpace:
+    return ArcadeCategory.actionSpace
+  if g == GameGenre.puzzlesLogic:
+    return ArcadeCategory.puzzlesLogic
+  if g == GameGenre.boardStrategy:
+    return ArcadeCategory.boardStrategy
+  if g == GameGenre.racingPlatformer:
+    return ArcadeCategory.racingPlatformer
+  if g == GameGenre.defensePhysics:
+    return ArcadeCategory.defensePhysics
+  return ArcadeCategory.arcadeMind
+
+_rpgCoverFor(id: String) -> String?:
+  if id == "rpg_quds_knight_3d":
+    return "assets/arcade/rpg_banner.jpg"
+  if id == "rpg_crystal_dungeon":
+    return "assets/arcade/rpg_dungeon.jpg"
+  if id == "rpg_chronicles_turn":
+    return "assets/arcade/rpg_chronicles.jpg"
+  if id == "rpg_sky_guardian":
+    return "assets/arcade/rpg_sky.jpg"
+  if id == "rpg_cyber_neon_quest":
+    return "assets/arcade/rpg_cyber.jpg"
+  return null
+
+_rpgControlsArFor(id: String) -> String?:
+  if id == "rpg_quds_knight_3d":
+    return "اسحب بإصبعك لتحريك الفارس 3D · أزرار: سيف النور، انفجار شمسي، درع النور، حدادة السيف، كاميرا 4 أوضاع"
+  if id == "rpg_crystal_dungeon":
+    return "اسحب للتنقل بين السراديب وفتح صناديق الكنز · أزرار: ضربة السيف، كرة نار، صقل السيف، جرعة شفاء"
+  if id == "rpg_chronicles_turn":
+    return "قتال أدوار تكتيكي: اختر سيف، لهب العنقاء، درع النور، الضربة القاضية عند 100% غضب، وحدادة بالذهب"
+  if id == "rpg_sky_guardian":
+    return "اسحب لتوجيه الفارس المجنّح وإطلاق أشعة المانا المتطورة · أزرار: عاصفة النجوم، هالة الحماية، ترقية الرون"
+  if id == "rpg_cyber_neon_quest":
+    return "اسحب للتحرك فوق السطح الماطر · أزرار: كاتانا البلازما، اختراق EMP، إصلاح نانو، وOverclock للسلاح"
+  return null
+
+_rpgControlsEnFor(id: String) -> String?:
+  if id == "rpg_quds_knight_3d":
+    return "Drag to steer 3D Knight · Skills: Blade Slash, Solar Nova, Light Shield, Gold Smithy Forge & 4 Cameras"
+  if id == "rpg_crystal_dungeon":
+    return "Drag to explore 5 biomes & loot chests · Skills: Sword Strike, Fireball AoE, Forge Upgrade & Heal Potion"
+  if id == "rpg_chronicles_turn":
+    return "Turn-based JRPG: Slash, Phoenix Fire, Holy Guard, 100% Fury Limit Break, Potions & Smithy upgrades"
+  if id == "rpg_sky_guardian":
+    return "Drag to fly & fire evolving 5-beam arcane bolts · Skills: Starlight Storm, Aegis Ward & Rune Upgrade"
+  if id == "rpg_cyber_neon_quest":
+    return "Drag across the neon rooftop · Skills: Plasma Katana, EMP Hack Shockwave, Nano-Repair & Overclock"
+  return null
+
+buildQudsArcadeCatalog() -> List<ArcadeGameEntry>:
+  var list: List<ArcadeGameEntry> = [
+    ArcadeGameEntry(
+      id: "quds_horizon_3d",
+      nameAr: "✈️ أفق القدس 3D: حراس النور",
+      nameEn: "✈️ Quds Horizon 3D: Guardians of Light",
+      subtitleAr: "حملة قصة 5 فصول · نيترو فيزيائي وخطوط سرعة · 6 أوضاع كاميرا · 4 مجسمات .obj حقيقية · تحديثات CodePush حية",
+      subtitleEn: "5-Chapter 3D Story Campaign · Physical Nitro slipstream · 6 Camera Modes · 4 Real .obj Models · Live CodePush",
+      icon: Icons.flight_takeoff_rounded,
+      accentColor: Color(0xFF06B6D4),
+      primaryCategory: ArcadeCategory.worlds3d,
+      categories: Set<ArcadeCategory>.from([ArcadeCategory.all, ArcadeCategory.worlds3d]),
+      stagesCount: 5,
+      is3D: true,
+      isNew: true,
+      isHorizonFlagship: true,
+      bannerAsset: "assets/textures/splash_hero.jpg",
+      controlsAr: "أزرار القيادة يمين/يسار أو اللمس · نيترو تيربو فيزيائي · درع EMP · قائمة 6 كاميرات · مدفع البلازما في v1.2.0",
+      controlsEn: "Hold Left/Right or touch-steer · Physical Nitro boost · EMP Pulse · 6-Mode Camera Sheet · Twin Plasma in v1.2.0",
+    ),
+  ]
+
+  for rpg in buildRpgGameTemplates():
+    is3dRpg = rpg.gameGenre == GameGenre.games3d
+    cats = Set<ArcadeCategory>.from([ArcadeCategory.all, ArcadeCategory.rpg])
+    if is3dRpg:
+      cats.add(ArcadeCategory.worlds3d)
+    list.add(
+      ArcadeGameEntry(
+        id: rpg.id,
+        nameAr: rpg.nameAr,
+        nameEn: rpg.nameEn,
+        subtitleAr: rpg.subtitleAr,
+        subtitleEn: rpg.subtitleEn,
+        icon: rpg.icon,
+        accentColor: rpg.accentColor,
+        primaryCategory: ArcadeCategory.rpg,
+        categories: cats,
+        stagesCount: rpg.stagesCount,
+        is3D: is3dRpg,
+        isRpg: true,
+        isNew: true,
+        bannerAsset: _rpgCoverFor(rpg.id),
+        controlsAr: _rpgControlsArFor(rpg.id),
+        controlsEn: _rpgControlsEnFor(rpg.id),
+        template: rpg,
+      ),
+    )
+
+  seenIds = Set<String>()
+  for e in list:
+    seenIds.add(e.id)
+
+  for tpl in studioProjectTemplates:
+    if resolveWorkspaceSection(tpl) != WorkspaceSection.gamesHub:
+      continue
+    if seenIds.contains(tpl.id):
+      continue
+    seenIds.add(tpl.id)
+    genre = resolveGameGenre(tpl)
+    cat = _mapStudioGenre(genre)
+    list.add(
+      ArcadeGameEntry(
+        id: tpl.id,
+        nameAr: tpl.nameAr,
+        nameEn: tpl.nameEn,
+        subtitleAr: tpl.subtitleAr,
+        subtitleEn: tpl.subtitleEn,
+        icon: tpl.icon,
+        accentColor: tpl.accentColor,
+        primaryCategory: cat,
+        categories: Set<ArcadeCategory>.from([ArcadeCategory.all, cat]),
+        stagesCount: tpl.stagesCount,
+        is3D: genre == GameGenre.games3d,
+        template: tpl,
+      ),
+    )
+
+  return list

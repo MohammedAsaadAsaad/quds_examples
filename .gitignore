@@ -1,0 +1,26 @@
+# Dart & Flutter build artifacts
+.dart_tool/
+.packages
+build/
+pubspec.lock
+.flutter-plugins
+.flutter-plugins-dependencies
+.metadata
+dist/
+
+# Android / Gradle
+**/android/.gradle/
+**/android/app/build/
+**/android/build/
+**/android/local.properties
+
+# Desktop ephemeral Flutter files
+**/linux/flutter/ephemeral/
+**/macos/Flutter/ephemeral/
+**/windows/flutter/ephemeral/
+
+# IDE & OS
+.idea/
+.vscode/
+.DS_Store
+*.iml

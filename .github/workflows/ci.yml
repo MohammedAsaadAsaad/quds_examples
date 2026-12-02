@@ -1,0 +1,84 @@
+name: Quds Examples CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  horizon-3d:
+    name: Games · Quds Horizon 3D
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: games/quds_horizon_3d
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
+  studio:
+    name: Developer Tools · Quds Studio
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: developer_tools/quds_studio
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter test
+
+  control:
+    name: Developer Tools · Quds Control
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: developer_tools/quds_control
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter test
+
+  invoices:
+    name: Business · Quds Invoices
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: business/quds_invoices
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+
+  budget-ledger:
+    name: Business · Budget Ledger
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: business/budget_ledger
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter test

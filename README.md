@@ -1,0 +1,56 @@
+# Quds Examples — أمثلة وتطبيقات لغة قدس
+
+المستودع الرسمي المصنّف لجميع التطبيقات والألعاب والأدوات والمواقع المبنية بلغة **[قدس (Quds Language)](https://github.com/MohammedAsaadAsaad/quds_lang)**.
+
+---
+
+## التصنيفات والأقسام / Categories
+
+### 🎮 الألعاب (`games/`)
+| التطبيق | الوصف | التقنيات |
+|---|---|---|
+| [`games/quds_arcade`](games/quds_arcade) | **أركيد قدس (Quds Arcade)** — تطبيق شامل يجمع **أفق القدس 3D** + قسم **ألعاب تقمّص الأدوار (RPG)** + **جميع ألعاب الاستوديو (77+ لعبة)** مصنّفة ومقسّمة بواجهة ألعاب احترافية | `quds_game_flutter`, `quds:engine3d`, `quds:viz`, `quds:physics`, `quds:audio` |
+| [`games/quds_horizon_3d`](games/quds_horizon_3d) | **أفق القدس 3D (Quds Horizon 3D)** — لعبة طيران 3D بحملة قصة من 5 فصول، نيترو فيزيائي وخطوط سرعة، 6 أوضاع كاميرا، 4 مجسمات `.obj` حقيقية، وتحديثات CodePush حية | `quds_game_flutter`, `quds:engine3d`, `quds:ui`, `QudsCodePush` |
+
+### 💼 الأعمال والمالية (`business/`)
+| التطبيق | الوصف |
+|---|---|
+| [`business/quds_invoices`](business/quds_invoices) | نظام فواتير ومخزون وتقارير أعمال ثنائي اللغة يعمل بدون إنترنت (`sqlite_plus` + `quds_reports`) |
+| [`business/quds_ledger`](business/quds_ledger) | مكتبة دفتر محاسبة متعدد العملات بحسابات كسرية دقيقة بلغة قدس |
+| [`business/budget_ledger`](business/budget_ledger) | تطبيق Flutter لإدارة الميزانية متعددة العملات مبني فوق `quds_ledger` |
+
+### 🎓 التعليم (`education/`)
+| التطبيق | الوصف |
+|---|---|
+| [`education/quds_academy`](education/quds_academy) | أكاديمية قدس التفاعلية لتعلّم لغة قدس بالعربية والإنجليزية مع تمارين فورية |
+
+### 🛠️ أدوات المطوّرين (`developer_tools/`)
+| التطبيق | الوصف |
+|---|---|
+| [`developer_tools/quds_studio`](developer_tools/quds_studio) | **Quds Studio** — بيئة التطوير والاستوديو العلمي التفاعلي مع محرر قدس ومصحّح AST ومختبرات علمية وألعاب |
+| [`developer_tools/quds_control`](developer_tools/quds_control) | **Quds Web Control** — لوحة تحكم سحابية وسطح مكتب/جوال لإدارة خوادم وحاويات `quds web panel` |
+
+### 🌐 تطبيقات الويب (`web/`)
+| التطبيق | الوصف |
+|---|---|
+| [`web/quds_med_portal`](web/quds_med_portal) | بوابة طبية متكاملة بـ Quds Web تجمع C FFI و`package:crypto` و`quds_framework_kit` |
+| [`web/quds_rest_api`](web/quds_rest_api) | خادم REST API صافي بـ Quds Web مع ETag وCORS واختبارات HTTP |
+| [`web/quds_framework_kit`](web/quds_framework_kit) | حزمة إطار عمل ويب قابلة لإعادة الاستخدام لمشاريع Quds Web |
+
+### 🌱 البدايات والأساسيات (`starter/`)
+| التطبيق | الوصف |
+|---|---|
+| [`starter/hello_world`](starter/hello_world) | أول تطبيق Flutter مكتوب بلغة قدس |
+| [`starter/calculator`](starter/calculator) | آلة حاسبة عملية بتصميم نظيف مكتوبة بلغة قدس |
+
+---
+
+## التشغيل السريع / Quick Start
+
+كل تطبيق في هذا المستودع مستقل تماماً ويعتمد تلقائياً على أحدث إصدار من [`quds_lang`](https://github.com/MohammedAsaadAsaad/quds_lang):
+
+```bash
+cd games/quds_horizon_3d
+flutter pub get
+flutter run
+```

@@ -7,6 +7,22 @@ on:
     branches: [ main ]
 
 jobs:
+  quds-arcade:
+    name: Games · Quds Arcade (Horizon 3D + 5 RPG + 72 Studio Games)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: games/quds_arcade
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
   horizon-3d:
     name: Games · Quds Horizon 3D
     runs-on: ubuntu-latest

@@ -1,0 +1,76 @@
+name: quds_arcade
+description: Quds Arcade — Unified Categorized Gaming Hub bringing together Quds Horizon 3D, 5 brand-new RPG games, and all 72+ Quds Studio 2D & 3D games in a high-craft gaming UI.
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  quds:
+    git:
+      url: https://github.com/MohammedAsaadAsaad/quds_lang.git
+  quds_game_flutter:
+    git:
+      url: https://github.com/MohammedAsaadAsaad/quds_lang.git
+      path: packages/quds_game_flutter
+  quds_studio:
+    path: ../../developer_tools/quds_studio
+  quds_horizon_3d:
+    path: ../quds_horizon_3d
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+dependency_overrides:
+  quds:
+    git:
+      url: https://github.com/MohammedAsaadAsaad/quds_lang.git
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/arcade/arcade_icon.jpg
+    - assets/arcade/rpg_banner.jpg
+    - assets/textures/hero_icon.jpg
+    - assets/textures/splash_hero.jpg
+    - assets/textures/road_dawn.jpg
+    - assets/textures/hull_jet.jpg
+    - assets/textures/magma_lava.jpg
+    - assets/textures/cyber_grid.jpg
+    - assets/textures/obstacle_armor.jpg
+    - assets/sprites/jet_v1.png
+    - assets/sprites/jet_v2_gold.png
+    - assets/sprites/jet_v3_cyber.png
+    - assets/sprites/enemy_drone.png
+    - assets/sprites/gift_crate.png
+    - assets/sprites/coin_star.png
+    - assets/sfx/sfx_launch.wav
+    - assets/sfx/sfx_ring.wav
+    - assets/sfx/sfx_turbo.wav
+    - assets/sfx/sfx_laser.wav
+    - assets/sfx/sfx_boom.wav
+    - assets/sfx/sfx_hit.wav
+    - assets/sfx/sfx_codepush.wav
+    - assets/sfx/sfx_reward.wav
+    - assets/sfx/sfx_bgm.wav
+    - assets/models/obelisk_gate.obj
+    - assets/models/crystal_relic.obj
+    - assets/models/interceptor_wing.obj
+    - assets/models/boss_dreadnought.obj
+    - quds/baseline/main.quds
+    - quds/baseline/hud.quds
+    - quds/ota_releases/v1_1_0/main.quds
+    - quds/ota_releases/v1_1_0/hud.quds
+    - quds/ota_releases/v1_2_0/main.quds
+    - quds/ota_releases/v1_2_0/hud.quds
+    - quds/ota_releases/v1_3_0_broken/main.quds
+    - quds/ota_releases/v1_3_0_broken/hud.quds
+  fonts:
+    - family: Cairo
+      fonts:
+        - asset: assets/fonts/Cairo.ttf

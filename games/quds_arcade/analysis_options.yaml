@@ -3,13 +3,8 @@ include: package:flutter_lints/flutter.yaml
 analyzer:
   errors:
     deprecated_member_use: ignore
-    unused_element_parameter: ignore
-    unused_import: ignore
-    unnecessary_import: ignore
-    unnecessary_cast: ignore
   exclude:
     - build/**
     - android/**
     - web/**
     - linux/**
-    - lib/src/_quds_sdk/**

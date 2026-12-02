@@ -8,7 +8,7 @@ on:
 
 jobs:
   quds-arcade:
-    name: Games · Quds Arcade (Horizon 3D + 5 RPG + 72 Studio Games)
+    name: Games · Quds Arcade (100% Pure Quds)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -19,12 +19,17 @@ jobs:
         with:
           channel: stable
           cache: true
+      - name: Activate Quds CLI
+        run: |
+          dart pub global activate --source git https://github.com/MohammedAsaadAsaad/quds_lang.git
+          echo "$HOME/.pub-cache/bin" >> $GITHUB_PATH
       - run: flutter pub get
+      - run: quds build
       - run: flutter analyze
       - run: flutter test
 
   horizon-3d:
-    name: Games · Quds Horizon 3D
+    name: Games · Quds Horizon 3D (100% Pure Quds)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -35,7 +40,12 @@ jobs:
         with:
           channel: stable
           cache: true
+      - name: Activate Quds CLI
+        run: |
+          dart pub global activate --source git https://github.com/MohammedAsaadAsaad/quds_lang.git
+          echo "$HOME/.pub-cache/bin" >> $GITHUB_PATH
       - run: flutter pub get
+      - run: quds build
       - run: flutter analyze
       - run: flutter test
 
@@ -70,7 +80,7 @@ jobs:
       - run: flutter test
 
   invoices:
-    name: Business · Quds Invoices
+    name: Business · Quds Invoices (100% Pure Quds)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -81,11 +91,16 @@ jobs:
         with:
           channel: stable
           cache: true
+      - name: Activate Quds CLI
+        run: |
+          dart pub global activate --source git https://github.com/MohammedAsaadAsaad/quds_lang.git
+          echo "$HOME/.pub-cache/bin" >> $GITHUB_PATH
       - run: flutter pub get
+      - run: quds build
       - run: flutter analyze
 
   budget-ledger:
-    name: Business · Budget Ledger
+    name: Business · Budget Ledger (100% Pure Quds)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -96,5 +111,30 @@ jobs:
         with:
           channel: stable
           cache: true
+      - name: Activate Quds CLI
+        run: |
+          dart pub global activate --source git https://github.com/MohammedAsaadAsaad/quds_lang.git
+          echo "$HOME/.pub-cache/bin" >> $GITHUB_PATH
       - run: flutter pub get
+      - run: quds build
+      - run: flutter test
+
+  quds-academy:
+    name: Education · Quds Academy (100% Pure Quds)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: education/quds_academy
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Activate Quds CLI
+        run: |
+          dart pub global activate --source git https://github.com/MohammedAsaadAsaad/quds_lang.git
+          echo "$HOME/.pub-cache/bin" >> $GITHUB_PATH
+      - run: flutter pub get
+      - run: quds build
       - run: flutter test

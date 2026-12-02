@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:quds/interpreter.dart';
 import 'package:quds/web_server.dart' show QudsFileCodePushStorage;
 import 'package:quds_game_flutter/quds_game_flutter.dart';
-import 'package:quds_horizon_3d/main.dart' as app;
+import '../.dart_tool/quds/out/lib/main.dart' as app;
 
 void main() {
   test(

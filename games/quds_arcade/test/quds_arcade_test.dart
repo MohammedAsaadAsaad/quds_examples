@@ -1,9 +1,10 @@
+// ignore_for_file: avoid_relative_lib_imports
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quds/interpreter.dart';
-import 'package:quds_arcade/arcade_catalog.dart';
-import 'package:quds_arcade/main.dart';
-import 'package:quds_arcade/rpg_games_pack.dart';
+import '../.dart_tool/quds/out/lib/arcade_catalog.dart';
+import '../.dart_tool/quds/out/lib/main.dart';
+import '../.dart_tool/quds/out/lib/rpg_games_pack.dart';
 
 void main() {
   test(

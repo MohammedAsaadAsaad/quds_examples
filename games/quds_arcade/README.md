@@ -13,14 +13,16 @@
   - `lib/rpg_games_pack.quds` — 5 ألعاب **RPG** متعددة الملفات عالية التفاصيل بأغلفة 16:9 مخصّصة، قصص من 5 فصول، أشرطة حياة فوق الأعداء، أرقام ضرر، حدادة وترقية أسلحة، وزعماء.
 
 ## البناء والاختبار
+تُترجم جميع ملفات `lib/*.quds` تلقائياً إلى المجلد المخفي `.dart_tool/quds/out/` دون إنشاء أي ملفات `.dart` داخل `lib/`:
+
 ```bash
-# ترجمة ملفات لغة قدس إلى Dart
-quds build --package .
+# ترجمة ملفات لغة قدس إلى .dart_tool/quds/out/
+quds build
 
 # فحص وتشغيل الاختبارات
 flutter analyze
 flutter test
 
-# بناء تطبيق أندرويد ARM64
-flutter build apk --release --target-platform android-arm64
+# بناء تطبيق أندرويد ARM64 مباشرة من lib/main.quds
+quds build apk --release --target-platform android-arm64
 ```

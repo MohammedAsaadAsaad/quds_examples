@@ -1,7 +1,8 @@
+// ignore_for_file: avoid_relative_lib_imports
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quds_academy/platform/rule_examples.dart';
-import 'package:quds_academy/quds_gen/src/catalog.dart';
-import 'package:quds_academy/quds_gen/src/keywords.dart';
+import '../.dart_tool/quds/out/lib/src/catalog.dart';
+import '../.dart_tool/quds/out/lib/src/keywords.dart';
 
 void main() {
   test('Every single Quds keyword (111) and lesson (12) has multiple live-executable examples that succeed on the Quds interpreter', () async {

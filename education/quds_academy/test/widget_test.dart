@@ -1,3 +1,4 @@
+// ignore_for_file: avoid_relative_lib_imports
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -7,7 +8,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quds_academy/platform/storage_contract.dart';
-import 'package:quds_academy/quds_gen/main.dart';
+import '../.dart_tool/quds/out/lib/main.dart';
 
 class TestStorage implements AcademyStorage {
   Uint8List? bytes;

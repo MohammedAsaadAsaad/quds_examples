@@ -18,7 +18,9 @@ dependencies:
       url: https://github.com/MohammedAsaadAsaad/quds_lang.git
       path: packages/quds_game_flutter
   quds_studio:
-    path: ../../developer_tools/quds_studio
+    git:
+      url: https://github.com/MohammedAsaadAsaad/quds_lang.git
+      path: tools/quds_studio
   quds_horizon_3d:
     path: ../quds_horizon_3d
 

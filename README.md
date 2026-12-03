@@ -24,12 +24,12 @@
 |---|---|
 | [`education/quds_academy`](education/quds_academy) | أكاديمية قدس التفاعلية لتعلّم لغة قدس بالعربية والإنجليزية مع تمارين فورية |
 
-### 🛠️ أدوات المطوّرين (`developer_tools/`)
-| التطبيق | الوصف |
-|---|---|
-| [`developer_tools/quds_studio`](developer_tools/quds_studio) | **Quds Studio** — بيئة التطوير والاستوديو العلمي التفاعلي مع محرر قدس ومصحّح AST ومختبرات علمية وألعاب |
-
-> **ملاحظة:** أداة **Quds Web Control** (`tools/quds_control`) أداة أساسية أصيلة مع اللغة وتوجد مباشرة داخل مستودع [`quds_lang/tools/quds_control`](https://github.com/MohammedAsaadAsaad/quds_lang/tree/main/tools/quds_control).
+### 🛠️ أدوات المطوّرين وبيئة التشغيل (في مستودع اللغة [`quds_lang`](https://github.com/MohammedAsaadAsaad/quds_lang))
+جميع أدوات التطوير وبيئة التشغيل التنفيذية (Runtime) أدوات أصيلة للغة وتوجد مباشرة داخل مستودع **[`quds_lang`](https://github.com/MohammedAsaadAsaad/quds_lang)**:
+- **Quds Player (Runtime لحزم `.qapp`)**: [`quds_lang/runtime/quds_player`](https://github.com/MohammedAsaadAsaad/quds_lang/tree/main/runtime/quds_player)
+- **Quds IDE (بيئة التطوير المستقلة)**: [`quds_lang/tools/quds_ide`](https://github.com/MohammedAsaadAsaad/quds_lang/tree/main/tools/quds_ide)
+- **Quds Studio (الاستوديو العلمي والتفاعلي)**: [`quds_lang/tools/quds_studio`](https://github.com/MohammedAsaadAsaad/quds_lang/tree/main/tools/quds_studio)
+- **Quds Web Control**: [`quds_lang/tools/quds_control`](https://github.com/MohammedAsaadAsaad/quds_lang/tree/main/tools/quds_control)
 
 ### 🌐 تطبيقات الويب (`web/`)
 | التطبيق | الوصف |

@@ -49,6 +49,13 @@ flutter:
     - assets/arcade/cover_cavern_climber_2d.jpg
     - assets/arcade/cover_prism_laser_2d.jpg
     - assets/arcade/cover_archer_siege_2d.jpg
+    - assets/arcade/cover_dawn_wings.jpg
+    - assets/dawn_wings/bird_up.png
+    - assets/dawn_wings/bird_mid.png
+    - assets/dawn_wings/bird_down.png
+    - assets/dawn_wings/pillar.png
+    - assets/dawn_wings/skyline.png
+    - assets/dawn_wings/ground.png
     - assets/textures/hero_icon.jpg
     - assets/textures/splash_hero.jpg
     - assets/textures/road_dawn.jpg

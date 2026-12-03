@@ -1,8 +1,9 @@
-# الكتالوج النوعي المختار لأركيد قدس (12 لعبة احترافية بلا تكرار: 6 ثلاثية الأبعاد + 6 ثنائية الأبعاد) — 100% بلغة قدس (Quds 1.2)
+# الكتالوج النوعي المختار لأركيد قدس (13 لعبة احترافية بلا تكرار: 6 ثلاثية الأبعاد + 7 ثنائية الأبعاد) — 100% بلغة قدس (Quds 1.2)
 use package:flutter/material.dart
 use package:quds/interpreter.dart
 use package:quds_studio/project_templates.dart
 use rpg_games_pack
+use dawn_wings_game
 
 enum ArcadeCategory:
   all
@@ -122,7 +123,30 @@ buildQudsArcadeCatalog() -> List<ArcadeGameEntry>:
     controlsEn: "Hold Left/Right or touch-steer · Physical Nitro · EMP Pulse · 6 Camera Angles"
   list.add(horizonEntry)
 
-  # 2. [3D · أكشن RPG] فارس القدس 3D: أسطورة السيف
+  # 2. [2D · طيران كلاسيكي برسوم حقيقية] أجنحة الفجر: رحلة الحسّون
+  dawnTpl = buildDawnWingsTemplate()
+  dawnEntry = ArcadeGameEntry:
+    id: "dawn_wings_flappy"
+    nameAr: "أجنحة الفجر: رحلة الحسّون"
+    nameEn: "Dawn Wings: Goldfinch Flight"
+    subtitleAr: "محاكاة متكاملة بأسلوب Flappy Bird برسوم مرسومة يدوياً وحركة أجنحة 3-إطارات وعالم القدس الحي المتغير."
+    subtitleEn: "Complete Flappy Bird simulation with hand-painted sprites, 3-frame animated wings & living day-night sky."
+    genreAr: "طيران برسوم حقيقية 2D"
+    genreEn: "2D Illustrated Flight"
+    icon: Icons.flutter_dash_rounded
+    accentColor: Color(0xFFF59E0B)
+    primaryCategory: ArcadeCategory.worlds2d
+    categories: _catSet(ArcadeCategory.all, ArcadeCategory.worlds2d, ArcadeCategory.adventureRace)
+    stagesCount: 4
+    is3D: false
+    isNew: true
+    bannerAsset: "assets/arcade/cover_dawn_wings.jpg"
+    controlsAr: "المس الشاشة في أي مكان للرفرفة والطيران · اجمع النجوم الذهبية · 3 مستويات صعوبة"
+    controlsEn: "Tap anywhere on screen to flap & fly · Collect golden stars · 3 difficulty modes"
+    template: dawnTpl
+  list.add(dawnEntry)
+
+  # 3. [3D · أكشن RPG] فارس القدس 3D: أسطورة السيف
   knightTpl = _findRpgTemplate("rpg_quds_knight_3d")
   if knightTpl != null:
     knightEntry = ArcadeGameEntry:

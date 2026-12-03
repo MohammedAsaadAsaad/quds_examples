@@ -10,20 +10,20 @@ import '../.dart_tool/quds/out/lib/main.dart';
 
 void main() {
   test(
-      'Curated Quds Arcade catalog has 12 unique, duplicate-free 2D & 3D flagship games with bespoke covers',
+      'Curated Quds Arcade catalog has 13 unique, duplicate-free 2D & 3D flagship games with bespoke covers',
       () {
     final catalog = buildQudsArcadeCatalog();
-    expect(catalog.length, 12);
+    expect(catalog.length, 13);
 
     // Zero duplicate IDs or Arabic/English names
-    expect(catalog.map((g) => g.id).toSet().length, 12);
-    expect(catalog.map((g) => g.nameAr).toSet().length, 12);
-    expect(catalog.map((g) => g.nameEn).toSet().length, 12);
+    expect(catalog.map((g) => g.id).toSet().length, 13);
+    expect(catalog.map((g) => g.nameAr).toSet().length, 13);
+    expect(catalog.map((g) => g.nameEn).toSet().length, 13);
 
     final games3d = catalog.where((g) => g.is3D).toList();
     final games2d = catalog.where((g) => !g.is3D).toList();
     expect(games3d.length, 6);
-    expect(games2d.length, 6);
+    expect(games2d.length, 7);
 
     for (final g in catalog) {
       expect(g.bannerAsset, isNotNull, reason: '${g.id} missing bespoke cover');
@@ -125,8 +125,117 @@ void main() {
       }
     }
 
-    // Verify we checked substantial coverage across all 12 games
-    expect(analyzedFiles, greaterThanOrEqualTo(30));
+    // Verify we checked substantial coverage across all 13 games
+    expect(analyzedFiles, greaterThanOrEqualTo(33));
+  });
+
+  test(
+      'Dawn Wings (Flappy Bird) renders real transparent PNG sprites, responds to tap-anywhere flapping, and preserves all 6 sprites in .qpkg',
+      () async {
+    final catalog = buildQudsArcadeCatalog();
+    final dawn = catalog.firstWhere((g) => g.id == 'dawn_wings_flappy');
+    final ws = dawn.template!.builder();
+
+    const spriteFiles = {
+      'assets/sprites/bird_up.png': 'assets/dawn_wings/bird_up.png',
+      'assets/sprites/bird_mid.png': 'assets/dawn_wings/bird_mid.png',
+      'assets/sprites/bird_down.png': 'assets/dawn_wings/bird_down.png',
+      'assets/sprites/pillar.png': 'assets/dawn_wings/pillar.png',
+      'assets/sprites/skyline.png': 'assets/dawn_wings/skyline.png',
+      'assets/sprites/ground.png': 'assets/dawn_wings/ground.png',
+    };
+    for (final e in spriteFiles.entries) {
+      final f = File(e.value);
+      expect(f.existsSync(), isTrue, reason: 'Missing sprite file: ${e.value}');
+      ws.writeAssetBytes(e.key, f.readAsBytesSync());
+    }
+
+    final session = QudsSession(
+      allowTopLevelRebind: true,
+      policy: QudsExecutionPolicy.standard(
+        maxSteps: 600000,
+        maxCallDepth: 128,
+        maxCollectionLength: 50000,
+        timeout: const Duration(seconds: 12),
+      ),
+    );
+    session.attachWorkspace(ws);
+    final entrySrc = ws.readFile(ws.entryPoint)!;
+
+    // Frame 1: Ready state (bobbing goldfinch + real PNG textures)
+    final readyRes = await session.run(
+      entrySrc,
+      file: ws.entryPoint,
+      interactiveInputs: const {
+        '__quds_anim_t': 0.1,
+        '__quds_anim_dt': 0.016,
+        '__quds_anim_frame': 1,
+        '__quds_pointer': {'x': 0.0, 'y': 0.0, 'down': false, 'taps': 0},
+      },
+    );
+    expect(readyRes.succeeded, isTrue, reason: '${readyRes.error}');
+    final readyScene =
+        readyRes.outputs.whereType<QudsGeometrySceneOutput>().single;
+    final spritePrims =
+        readyScene.primitives.whereType<QudsGeoSprite>().toList();
+    expect(spritePrims.length, greaterThanOrEqualTo(11));
+    expect(
+        readyScene.textures.containsKey('assets/sprites/pillar.png'), isTrue);
+    expect(
+        readyScene.textures.containsKey('assets/sprites/skyline.png'), isTrue);
+    expect(
+        readyScene.textures.containsKey('assets/sprites/ground.png'), isTrue);
+    expect(
+      readyScene.textures.values
+          .any((uri) => uri.startsWith('data:image/png;base64,')),
+      isTrue,
+    );
+
+    // Frames 2..20: Tap anywhere to launch & flap through the dawn sky
+    final seenBirdSprites = <String>{};
+    double? lastBirdY;
+    for (var frame = 2; frame <= 20; frame++) {
+      final taps = frame >= 12 ? 2 : 1;
+      final step = await session.run(
+        entrySrc,
+        file: ws.entryPoint,
+        interactiveInputs: {
+          '__quds_anim_t': frame * 0.016,
+          '__quds_anim_dt': 0.016,
+          '__quds_anim_frame': frame,
+          '__quds_pointer': {
+            'x': 0.1,
+            'y': 0.2,
+            'down': frame == 2 || frame == 12,
+            'taps': taps,
+          },
+        },
+      );
+      expect(step.succeeded, isTrue,
+          reason: 'Frame $frame failed: ${step.error}');
+      final sc = step.outputs.whereType<QudsGeometrySceneOutput>().single;
+      final bird = sc.primitives
+          .whereType<QudsGeoSprite>()
+          .firstWhere((s) => s.id == 'goldfinch');
+      seenBirdSprites.add(bird.image);
+      lastBirdY = bird.y;
+    }
+    expect(seenBirdSprites.length, greaterThanOrEqualTo(2));
+    expect(lastBirdY, isNotNull);
+    await session.dispose();
+
+    // Verify all 6 PNG binary sprites survive .qpkg signed packaging & import!
+    final full = hydrateFullGameProject(dawn, ws);
+    final qpkg = packageGameAsQpkg(dawn, full);
+    final imported = importGameFromQpkgBytes(qpkg.bytes);
+    expect(imported.verifiedSignature, isTrue);
+    for (final key in spriteFiles.keys) {
+      expect(
+        imported.workspace.binaryAssets.containsKey(key),
+        isTrue,
+        reason: 'Imported .qpkg missing sprite asset $key',
+      );
+    }
   });
 
   test(

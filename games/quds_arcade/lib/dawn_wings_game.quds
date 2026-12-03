@@ -1,0 +1,491 @@
+# أجنحة الفجر: رحلة الحسّون — Dawn Wings (محاكاة احترافية متكاملة بأسلوب Flappy Bird برسوم حقيقية 100% بلغة قدس)
+use package:flutter/material.dart
+use package:flutter/services.dart
+use package:quds/interpreter.dart
+use package:quds_studio/project_templates.dart
+
+attachDawnWingsSprites(ws: QudsWorkspace) async -> Future<void>:
+  pairs = [
+    ["assets/sprites/bird_up.png", "assets/dawn_wings/bird_up.png"],
+    ["assets/sprites/bird_mid.png", "assets/dawn_wings/bird_mid.png"],
+    ["assets/sprites/bird_down.png", "assets/dawn_wings/bird_down.png"],
+    ["assets/sprites/pillar.png", "assets/dawn_wings/pillar.png"],
+    ["assets/sprites/skyline.png", "assets/dawn_wings/skyline.png"],
+    ["assets/sprites/ground.png", "assets/dawn_wings/ground.png"],
+  ]
+  for pair in pairs:
+    try:
+      data = await rootBundle.load(pair[1])
+      bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes)
+      ws.writeAssetBytes(pair[0], bytes)
+    catch e:
+      noop = 0
+
+buildDawnWingsTemplate() -> StudioProjectTemplate:
+  return StudioProjectTemplate:
+    id: "dawn_wings_flappy"
+    nameAr: "أجنحة الفجر: رحلة الحسّون"
+    nameEn: "Dawn Wings: Goldfinch Flight"
+    subtitleAr: "محاكاة متكاملة بأسلوب Flappy Bird برسوم مرسومة يدوياً وحركة أجنحة حقيقية وعالم حيّ متغير."
+    subtitleEn: "Complete Flappy Bird experience with hand-painted sprites, 3-frame wing animation & living sky cycle."
+    icon: Icons.flutter_dash_rounded
+    accentColor: Color(0xFFF59E0B)
+    section: WorkspaceSection.gamesHub
+    gameGenre: GameGenre.racingPlatformer
+    stagesCount: 4
+    builder: _buildDawnWingsWorkspace
+
+_buildDawnWingsWorkspace() -> QudsWorkspace:
+  ws = QudsWorkspace:
+    name: "dawn_wings_goldfinch"
+    packageName: "dawn_wings_goldfinch"
+    entryPoint: "main.quds"
+
+  ws.writeFile("assets/dawn_wings.json", r"""{
+  "title": "أجنحة الفجر: رحلة الحسّون",
+  "titleEn": "Dawn Wings: Goldfinch Flight",
+  "style": "Hand-Painted Illustrated 2D Flight Arcade",
+  "sprites": [
+    "assets/sprites/bird_up.png",
+    "assets/sprites/bird_mid.png",
+    "assets/sprites/bird_down.png",
+    "assets/sprites/pillar.png",
+    "assets/sprites/skyline.png",
+    "assets/sprites/ground.png"
+  ],
+  "chapters": [
+    "الفجر الذهبي",
+    "سماء الضحى",
+    "غروب القدس",
+    "ليالي النجوم"
+  ],
+  "medals": {
+    "bronze": 5,
+    "silver": 12,
+    "gold": 25,
+    "platinum": 40
+  }
+}""")
+
+  ws.writeFile("game/world.quds", r"""
+# عالم أجنحة الفجر: فصول السماء، الألوان الجوية، حساب الميداليات وتوليد الأعمدة المتوازن
+use dart:math as math
+
+chapterIndex(score: int) -> int:
+  return (score ~/ 8) % 4
+
+chapterMeta(ch: int) -> List:
+  # [title, skyTop, skyMid, skyBot, sunCol, haloCol, cloudCol, isNight(0/1), story]
+  if ch == 0:
+    return ["الفصل 1 · الفجر الذهبي", "#1E3A5F", "#E07A5F", "#FDE68A", "#FEF08A", "#F59E0B44", "#FFFBEB99", 0, "«خيوط الفجر الأولى تضيء قباب القدس — حلّق بحرية بين الأعمدة!»"]
+  if ch == 1:
+    return ["الفصل 2 · سماء الضحى", "#0284C7", "#38BDF8", "#BAE6FD", "#FEF9C3", "#FDE04744", "#FFFFFFCC", 0, "«نسيم الضحى الصافي يحمل الحسّون فوق بساتين الزيتون!»"]
+  if ch == 2:
+    return ["الفصل 3 · غروب القدس", "#31104C", "#BE123C", "#F59E0B", "#F97316", "#FB718548", "#FED7AA88", 1, "«الغروب القرمزي يلوّن الحجر الذهبي — احذر سرعة النسيم!»"]
+  return ["الفصل 4 · ليالي النجوم", "#05081A", "#0F172A", "#1E293B", "#E2E8F0", "#38BDF838", "#94A3B844", 1, "«القمر يضيء المآذن والنجوم تتلألأ — اختبر براعتك الليلية!»"]
+
+difficultyMeta(mode: int) -> List:
+  # [label, speed, gapHeight, gravity, flapVel]
+  if mode == 0:
+    return ["سهل", 3.15, 3.45, -20.5, 7.6]
+  if mode == 1:
+    return ["عادي", 3.65, 2.95, -23.5, 8.2]
+  return ["تحدي", 4.20, 2.58, -26.0, 8.7]
+
+medalForScore(sc: int) -> String:
+  if sc >= 40:
+    return "💎 الميدالية البلاتينية — أسطورة السماء!"
+  if sc >= 25:
+    return "🥇 الميدالية الذهبية — طيّار ملكي!"
+  if sc >= 12:
+    return "🥈 الميدالية الفضية — تحليق رائع!"
+  if sc >= 5:
+    return "🥉 الميدالية البرونزية — بداية موفقة!"
+  return "🪶 واصل التحليق لفتح الميداليات!"
+
+nextMedalTarget(sc: int) -> int:
+  if sc < 5:
+    return 5
+  if sc < 12:
+    return 12
+  if sc < 25:
+    return 25
+  return 40
+
+nextGapY(seed: int) -> double:
+  # Deterministic balanced vertical pattern inside safe corridor [-1.85, +2.35]
+  v = math.sin(seed * 1.73 + 0.6) * 0.62 + math.cos(seed * 2.91) * 0.38
+  return 0.25 + v * 2.05
+""")
+
+  ws.writeFile("main.quds", r"""
+# 🕊️ أجنحة الفجر: رحلة الحسّون — Dawn Wings (Complete Illustrated Flappy Bird in Quds)
+use quds:viz as viz
+use quds:audio as audio
+use dart:math as math
+use "game/world.quds" as world
+
+clk = viz.animate(fps: 60)
+ptr = viz.pointer()
+
+st = viz.store(
+  phase: 0,
+  by: 0.55,
+  vy: 0.0,
+  rot: 0.0,
+  flapAnim: 0.0,
+  score: 0,
+  best: 0,
+  stars: 0,
+  diffMode: 1,
+  lastTaps: 0,
+  deadT: 0.0,
+  flashT: 0.0,
+  shakeT: 0.0,
+  groundOff: 0.0,
+  skyOff: 0.0,
+  cloudOff: 0.0,
+  seed: 3,
+  pX: [6.2, 11.4, 16.6],
+  pGap: [0.65, -0.75, 1.15],
+  pPassed: [false, false, false],
+  starX: [8.8, 14.0],
+  starY: [0.35, 0.85],
+  starAlive: [true, true],
+  feathers: [],
+  popText: "",
+  popX: -1.65,
+  popY: 0.5,
+  popT: 0.0
+)
+
+diff = world.difficultyMeta(st.diffMode)
+baseSpd = diff[1]
+baseGap = diff[2]
+grav = diff[3]
+flapVel = diff[4]
+birdX = -1.65
+groundY = -4.18
+
+resetRun():
+  st.phase = 0
+  st.by = 0.55
+  st.vy = 0.0
+  st.rot = 0.0
+  st.flapAnim = 0.0
+  st.score = 0
+  st.stars = 0
+  st.deadT = 0.0
+  st.flashT = 0.0
+  st.shakeT = 0.0
+  st.seed = st.seed + 5
+  st.pX = [6.2, 11.4, 16.6]
+  st.pGap = [world.nextGapY(st.seed), world.nextGapY(st.seed + 1), world.nextGapY(st.seed + 2)]
+  st.pPassed = [false, false, false]
+  st.starX = [8.8, 14.0]
+  st.starY = [world.nextGapY(st.seed + 4) * 0.65, world.nextGapY(st.seed + 7) * 0.65]
+  st.starAlive = [true, true]
+  st.feathers = []
+  st.popT = 0.0
+
+doFlap():
+  if st.phase == 0:
+    st.phase = 1
+    st.vy = flapVel
+    st.flapAnim = 0.30
+    st.feathers = [[birdX - 0.35, st.by - 0.1, -1.6, 0.9, 0.45], [birdX - 0.42, st.by + 0.12, -2.0, 0.2, 0.40], [birdX - 0.30, st.by - 0.22, -1.4, -0.6, 0.38]]
+    audio.tone(520.0, ms: 55, wave: "triangle", volume: 0.45)
+  else if st.phase == 1:
+    st.vy = flapVel
+    st.flapAnim = 0.30
+    st.feathers = [[birdX - 0.35, st.by - 0.1, -1.6, 0.9, 0.45], [birdX - 0.42, st.by + 0.12, -2.0, 0.2, 0.40], [birdX - 0.30, st.by - 0.22, -1.4, -0.6, 0.38]]
+    audio.tone(560.0, ms: 50, wave: "triangle", volume: 0.42)
+  else if st.phase == 2 and st.deadT >= 0.42:
+    resetRun()
+    st.phase = 1
+    st.vy = flapVel
+    st.flapAnim = 0.30
+    audio.tone(520.0, ms: 55, wave: "triangle", volume: 0.45)
+
+@viz.on("flap", caption: "🪽 رفرف")
+onFlapBtn():
+  doFlap()
+
+@viz.on("diff", caption: "🎚️ الصعوبة")
+onDiffBtn():
+  st.diffMode = (st.diffMode + 1) % 3
+  resetRun()
+  audio.sfx("click")
+
+@viz.on("reset", caption: "🔄 إعادة")
+onResetBtn():
+  resetRun()
+  audio.sfx("click")
+
+# Zero-latency tap-anywhere flight control!
+if ptr.taps > st.lastTaps:
+  st.lastTaps = ptr.taps
+  doFlap()
+
+dt = math.min(0.045, math.max(0.005, clk.dt))
+
+# Decay timers & feather particles
+if st.flapAnim > 0.0:
+  st.flapAnim = math.max(0.0, st.flapAnim - dt)
+if st.flashT > 0.0:
+  st.flashT = math.max(0.0, st.flashT - dt)
+if st.shakeT > 0.0:
+  st.shakeT = math.max(0.0, st.shakeT - dt)
+if st.popT > 0.0:
+  st.popT = math.max(0.0, st.popT - dt)
+  st.popY = st.popY + 1.15 * dt
+
+var nextFeathers = []
+for f in st.feathers:
+  life = f[4] - dt
+  if life > 0.0:
+    nextFeathers.add([f[0] + f[2] * dt, f[1] + f[3] * dt, f[2] * 0.96, f[3] - 2.6 * dt, life])
+st.feathers = nextFeathers
+
+# Dynamic speed & gap scaling as player progresses
+spd = baseSpd + math.min(1.15, st.score * 0.032)
+gapH = math.max(2.35, baseGap - math.min(0.32, st.score * 0.008))
+
+if st.phase == 0:
+  # Ready state: lively bobbing flight across the living dawn sky
+  st.by = 0.55 + math.sin(clk.time * 4.2) * 0.32
+  st.rot = math.cos(clk.time * 4.2) * 0.14
+  st.groundOff = (st.groundOff + baseSpd * 0.65 * dt) % 9.0
+  st.skyOff = (st.skyOff + baseSpd * 0.16 * dt) % 11.4
+  st.cloudOff = (st.cloudOff + 0.35 * dt) % 10.8
+else if st.phase == 1:
+  # Active Flappy Bird physics!
+  st.vy = math.max(-14.5, st.vy + grav * dt)
+  st.by = st.by + st.vy * dt
+  # Soft ceiling bounce guard
+  if st.by > 5.45:
+    st.by = 5.45
+    st.vy = math.min(0.0, st.vy)
+  # Authentic aerodynamic nose pitch (up on flap, smooth dive on fall)
+  targetRot = if st.vy > 1.0: 0.42 else: math.max(-1.22, math.min(0.36, st.vy * 0.115))
+  st.rot = st.rot + (targetRot - st.rot) * math.min(1.0, dt * 11.0)
+
+  # Parallax world scroll
+  st.groundOff = (st.groundOff + spd * dt) % 9.0
+  st.skyOff = (st.skyOff + spd * 0.24 * dt) % 11.4
+  st.cloudOff = (st.cloudOff + spd * 0.11 * dt) % 10.8
+
+  # Advance carved limestone pillars, score passes & check collisions
+  var crashed = false
+  if st.by - 0.36 <= groundY:
+    st.by = groundY + 0.36
+    crashed = true
+
+  var maxX = -10.0
+  for i in 0..2:
+    if st.pX[i] > maxX:
+      maxX = st.pX[i]
+
+  for i in 0..2:
+    var nx = st.pX[i] - spd * dt
+    if nx < -5.8:
+      st.seed = st.seed + 1
+      nx = maxX + 5.2
+      maxX = nx
+      st.pGap[i] = world.nextGapY(st.seed)
+      st.pPassed[i] = false
+    st.pX[i] = nx
+
+    # Score point when clearing center of pillar!
+    if not st.pPassed[i] and nx < birdX:
+      st.pPassed[i] = true
+      st.score = st.score + 1
+      if st.score > st.best:
+        st.best = st.score
+      st.popText = "+1 ✨"
+      st.popX = birdX + 0.2
+      st.popY = st.by + 0.85
+      st.popT = 0.65
+      audio.sfx("coin", volume: 0.7)
+
+    # Forgiving circular hitbox vs upper & lower pillar shafts
+    halfW = 0.60
+    hitR = 0.36
+    if birdX + hitR > nx - halfW and birdX - hitR < nx + halfW:
+      topLip = st.pGap[i] + gapH * 0.5
+      botLip = st.pGap[i] - gapH * 0.5
+      if st.by + hitR > topLip or st.by - hitR < botLip:
+        crashed = true
+
+  # Collectible floating golden stars between pillars (+3 bonus!)
+  for si in 0..1:
+    var sx = st.starX[si] - spd * dt
+    if sx < -5.6:
+      sx = maxX + 2.6
+      st.starY[si] = world.nextGapY(st.seed + si * 3 + 2) * 0.72
+      st.starAlive[si] = true
+    st.starX[si] = sx
+    if st.starAlive[si]:
+      sy = st.starY[si] + math.sin(clk.time * 4.2 + si * 2.1) * 0.28
+      dx = birdX - sx
+      dy = st.by - sy
+      if dx * dx + dy * dy < 0.78:
+        st.starAlive[si] = false
+        st.stars = st.stars + 1
+        st.score = st.score + 3
+        if st.score > st.best:
+          st.best = st.score
+        st.popText = "⭐ +3!"
+        st.popX = sx
+        st.popY = sy + 0.5
+        st.popT = 0.75
+        audio.sfx("levelup", volume: 0.75)
+
+  if crashed:
+    st.phase = 2
+    st.deadT = 0.0
+    st.flashT = 0.22
+    st.shakeT = 0.26
+    st.vy = 2.8
+    audio.sfx("crash", volume: 0.85)
+else:
+  # Game Over tumble until bird rests on the olive grass
+  st.deadT = st.deadT + dt
+  if st.by - 0.36 > groundY:
+    st.vy = math.max(-16.0, st.vy + grav * dt)
+    st.by = math.max(groundY + 0.36, st.by + st.vy * dt)
+    st.rot = math.max(-1.45, st.rot - 4.8 * dt)
+
+# ============================================================================
+# RENDER LIVING ILLUSTRATED WORLD (REAL TRANSPARENT PNG SPRITES @ 60 FPS)
+# ============================================================================
+chIdx = world.chapterIndex(st.score)
+ch = world.chapterMeta(chIdx)
+shX = if st.shakeT > 0.0: math.sin(clk.time * 65.0) * st.shakeT * 0.85 else: 0.0
+shY = if st.shakeT > 0.0: math.cos(clk.time * 58.0) * st.shakeT * 0.85 else: 0.0
+
+sc = viz.scene(title: "أجنحة الفجر: رحلة الحسّون", grid: false, axes: false, bounds: [-4.5, 4.5, -6.2, 6.2], touch: true)
+
+# 1. Multi-layer atmospheric sky backdrop (Dawn -> Midday -> Sunset -> Night)
+sc.polygon("sky_top", [[-4.8, 1.2], [4.8, 1.2], [4.8, 6.5], [-4.8, 6.5]], stroke: "#00000000", fill: ch[1], closed: true)
+sc.polygon("sky_mid", [[-4.8, -2.0], [4.8, -2.0], [4.8, 1.4], [-4.8, 1.4]], stroke: "#00000000", fill: ch[2], closed: true)
+sc.polygon("sky_bot", [[-4.8, -6.5], [4.8, -6.5], [4.8, -1.8], [-4.8, -1.8]], stroke: "#00000000", fill: ch[3], closed: true)
+
+# 2. Volumetric Sun / Moon + Concentric Atmospheric Halo
+sunY = if chIdx == 0: 1.65 else if chIdx == 1: 4.15 else if chIdx == 2: 0.95 else: 3.85
+sunX = if chIdx == 1: 2.35 else: 2.15
+sc.circle("sun_h1", [sunX + shX, sunY + shY], 2.15, stroke: "#00000000", fill: ch[5])
+sc.circle("sun_h2", [sunX + shX, sunY + shY], 1.28, stroke: "#00000000", fill: ch[5])
+sc.circle("sun_core", [sunX + shX, sunY + shY], 0.68, stroke: "#FFFFFF55", fill: ch[4])
+if chIdx == 3:
+  # Crisp crescent moon shadow bite at night
+  sc.circle("moon_bite", [sunX + 0.28 + shX, sunY + 0.14 + shY], 0.56, stroke: "#00000000", fill: ch[1])
+
+# 3. Twinkling Stars in Sunset & Starry Night chapters
+if ch[7] == 1:
+  starCoords = [[-3.7, 4.9], [-2.4, 3.8], [-1.1, 5.2], [0.4, 4.3], [1.2, 5.4], [3.5, 4.7], [-3.2, 2.7], [3.8, 2.9]]
+  for sti in 0..<starCoords.length:
+    sp = starCoords[sti]
+    tw = 0.045 + 0.03 * math.sin(clk.time * 4.5 + sti * 1.9)
+    sc.circle("st_{sti}", [sp[0] + shX, sp[1] + shY], tw, stroke: "#FFFFFF66", fill: "#FEF9C3")
+
+# 4. Soft Drifting Clouds (0.11x slow parallax)
+for ci in 0..2:
+  cx = 5.4 - ((st.cloudOff + ci * 3.6) % 10.8) + shX
+  cy = 2.6 + (ci % 2) * 1.35 + shY
+  sc.circle("cl_a_{ci}", [cx - 0.55, cy], 0.42, stroke: "#00000000", fill: ch[6])
+  sc.circle("cl_b_{ci}", [cx, cy + 0.18], 0.56, stroke: "#00000000", fill: ch[6])
+  sc.circle("cl_c_{ci}", [cx + 0.58, cy - 0.02], 0.40, stroke: "#00000000", fill: ch[6])
+
+# 5. Real Hand-Painted Scrolling Al-Quds Skyline Panorama (0.24x parallax)
+skyX1 = -st.skyOff + shX
+skyX2 = skyX1 + 11.4
+skyOp = if chIdx == 3: 0.78 else: 0.96
+sc.sprite("sky_p1", pos: [skyX1, -1.85 + shY], size: [11.45, 4.85], image: "assets/sprites/skyline.png", opacity: skyOp)
+sc.sprite("sky_p2", pos: [skyX2, -1.85 + shY], size: [11.45, 4.85], image: "assets/sprites/skyline.png", opacity: skyOp)
+
+# 6. Carved Jerusalem Limestone & Turquoise-Gold Mosaic Pillars (1.0x speed)
+for i in 0..2:
+  px = st.pX[i] + shX
+  gy = st.pGap[i] + shY
+  botY = gy - gapH * 0.5 - 3.22
+  topY = gy + gapH * 0.5 + 3.22
+  sc.sprite("pil_bot_{i}", pos: [px, botY], size: [1.72, 6.45], image: "assets/sprites/pillar.png")
+  sc.sprite("pil_top_{i}", pos: [px, topY], size: [1.72, 6.45], image: "assets/sprites/pillar.png", flipY: true)
+
+# 7. Collectible Floating Golden Dawn Stars
+for si in 0..1:
+  if st.starAlive[si]:
+    sx = st.starX[si] + shX
+    sy = st.starY[si] + math.sin(clk.time * 4.2 + si * 2.1) * 0.28 + shY
+    spulse = 0.06 * math.sin(clk.time * 6.5 + si)
+    sc.circle("sg_{si}", [sx, sy], 0.48 + spulse, stroke: "#FDE04788", fill: "#F59E0B30")
+    sc.polygon("sd_{si}", [[sx, sy + 0.34], [sx + 0.28, sy], [sx, sy - 0.34], [sx - 0.28, sy]], stroke: "#FFFFFF", fill: "#FACC15", closed: true)
+    sc.circle("sc_{si}", [sx, sy], 0.11, stroke: "#FFFFFF", fill: "#FEF9C3")
+
+# 8. Real Hand-Painted Scrolling Foreground Olive Grass & Carved Stone Parapet (1.0x speed)
+gX1 = -st.groundOff + shX
+gX2 = gX1 + 9.0
+sc.sprite("gnd_1", pos: [gX1, -5.12 + shY], size: [9.06, 2.72], image: "assets/sprites/ground.png")
+sc.sprite("gnd_2", pos: [gX2, -5.12 + shY], size: [9.06, 2.72], image: "assets/sprites/ground.png")
+
+# 9. Golden Wing-Feather Burst Particles behind the Goldfinch
+var fi = 0
+while fi < st.feathers.length:
+  f = st.feathers[fi]
+  fRad = 0.06 + f[4] * 0.24
+  sc.circle("fth_{fi}", [f[0] + shX, f[1] + shY], fRad, stroke: "#FEF08A", fill: "#F59E0B")
+  fi = fi + 1
+
+# 10. Real 3-Frame Animated Palestinian Goldfinch Sprite (Wings Up / Level / Down + Aerodynamic Pitch!)
+var birdSprite = "assets/sprites/bird_mid.png"
+if st.phase == 0:
+  cyc = (clk.time * 7.5).floor() % 4
+  birdSprite = if cyc == 0: "assets/sprites/bird_up.png" else if cyc == 2: "assets/sprites/bird_down.png" else: "assets/sprites/bird_mid.png"
+else if st.phase == 1:
+  if st.flapAnim > 0.0 or st.vy > -1.4:
+    cyc = (clk.time * 15.0).floor() % 4
+    birdSprite = if cyc == 0: "assets/sprites/bird_up.png" else if cyc == 2: "assets/sprites/bird_down.png" else: "assets/sprites/bird_mid.png"
+  else:
+    birdSprite = "assets/sprites/bird_up.png"
+else:
+  birdSprite = "assets/sprites/bird_down.png"
+
+# Subtle warm golden sunlight rim aura around our hero bird
+sc.circle("bird_aura", [birdX + shX, st.by + shY], 0.68, stroke: "#00000000", fill: "#FDE04718")
+sc.sprite("goldfinch", pos: [birdX + shX, st.by + shY], size: [1.44, 1.44], image: birdSprite, rot: st.rot)
+
+# Floating +1 / +3 score shimmer
+if st.popT > 0.0:
+  sc.label("pop_lbl", [st.popX, st.popY], st.popText, color: "#FEF08A")
+
+# Impact white-gold flash frame on crash
+if st.flashT > 0.0:
+  sc.polygon("hit_flash", [[-4.8, -6.5], [4.8, -6.5], [4.8, 6.5], [-4.8, 6.5]], stroke: "#00000000", fill: "#FFFFFF66", closed: true)
+
+# 11. Crisp Clamped Screen-Space HUD, Medal Banner & Live Score
+nextTarget = world.nextMedalTarget(st.score)
+medalTxt = world.medalForScore(st.score)
+hudTitle = if st.phase == 0: "🕊️ أجنحة الفجر: رحلة الحسّون" else: "{ch[0]}  ·  النتيجة: {st.score}"
+hudSub = if st.phase == 0: ch[8] else if st.phase == 2: "{medalTxt}  |  أفضل نتيجة: {st.best}" else: "أفضل نتيجة: {st.best}  ·  نجوم: {st.stars} ⭐"
+hudHint = if st.phase == 0: "المس الشاشة في أي مكان للطيران · الصعوبة: {diff[0]}" else if st.phase == 2: "المس الشاشة في أي مكان للتحليق مجدداً!" else: "المس أي مكان للرفرفة · اجمع النجوم الذهبية (+3)"
+hudBanner = if st.phase == 0: "🪽 المس الشاشة للانطلاق!" else if st.phase == 2: "💥 النتيجة: {st.score}  ·  الأفضل: {st.best}" else: null
+hudBannerBg = if st.phase == 0: "#0F766EE0" else: "#881337EE"
+
+sc.overlay(
+  title: hudTitle,
+  subtitle: hudSub,
+  bar: ["الهدف التالي ({nextTarget})", math.min(st.score, nextTarget) * 1.0, nextTarget * 1.0, "#F59E0B"],
+  hint: hudHint,
+  banner: hudBanner,
+  bannerBg: hudBannerBg
+)
+
+sc.readout("النتيجة", st.score, color: "#FDE047")
+sc.readout("الأفضل", st.best, color: "#34D399")
+sc.readout("النجوم", "{st.stars} ⭐", color: "#38BDF8")
+sc.readout("الصعوبة", diff[0], color: "#F97316")
+sc.render()
+""")
+
+  return ws

@@ -4,6 +4,7 @@ use package:flutter/services.dart
 use package:quds/interpreter.dart
 use package:quds_studio/standalone_app_page.dart
 use arcade_catalog
+use dawn_wings_game
 use arcade_code_editor_page
 use game_detail_sheet
 use game_project_packager
@@ -106,7 +107,10 @@ class _QudsArcadeHomePageState extends State<QudsArcadeHomePage>:
       return hydrateFullGameProject(game, base)
     tpl = game.template
     if tpl != null:
-      return hydrateFullGameProject(game, tpl.builder())
+      ws = tpl.builder()
+      if game.id == "dawn_wings_flappy":
+        await attachDawnWingsSprites(ws)
+      return hydrateFullGameProject(game, ws)
     fallback = QudsWorkspace(name: game.id, entryPoint: "main.quds")
     fallback.writeFile("main.quds", "# {game.nameEn}\n")
     return hydrateFullGameProject(game, fallback)

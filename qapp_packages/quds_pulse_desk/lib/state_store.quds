@@ -1,0 +1,123 @@
+# حالة التطبيق ومنطق الإجراءات لحزمة نبض الأعمال (.qapp) — Quds 1.2
+
+ensureState(data: Map) -> Map:
+  if data["initialized"] == true:
+    return data
+  data["initialized"] = true
+  data["screen"] = "dashboard"
+  data["filter"] = "all"
+  data["selectedTask"] = 0
+  data["showDetailMobile"] = false
+  data["dialogOpen"] = false
+  data["draftTitle"] = ""
+  data["budgetGoal"] = 12000.0
+  data["balance"] = 8450.0
+  data["expenses"] = 2150.0
+  data["compactMode"] = false
+  data["ar"] = true
+  data["t0Title"] = "تصميم حزمة .qapp موقّعة بأيقونة مدمجة"
+  data["t0TitleEn"] = "Design signed .qapp package with embedded icon"
+  data["t0Owner"] = "فريق النواة"
+  data["t0Priority"] = "عاجل"
+  data["t0Done"] = true
+  data["t0Notes"] = "التحقق من توقيع Ed25519 وتوليد أيقونات Windows .ico وmacOS .icns وAndroid."
+  data["t1Title"] = "مراجعة تجربة الشاشات المتجاوبة للجوال والديسكتوب"
+  data["t1TitleEn"] = "Review responsive Mobile & Desktop multi-screen UX"
+  data["t1Owner"] = "فريق الواجهات"
+  data["t1Priority"] = "مرتفع"
+  data["t1Done"] = false
+  data["t1Notes"] = "التأكد من تحوّل شريط التنقل السفلي في الجوال إلى قائمة جانبية وعرض منقسم في الديسكتوب."
+  data["t2Title"] = "إطلاق لوحة تحليلات الميزانية والتقارير الشهرية"
+  data["t2TitleEn"] = "Launch monthly budget & KPI analytics screen"
+  data["t2Owner"] = "فريق المالية"
+  data["t2Priority"] = "متوسط"
+  data["t2Done"] = false
+  data["t2Notes"] = "ربط مؤشر الهدف المالي التفاعلي مع أزرار الإيرادات والمصروفات السريعة."
+  data["t3Title"] = "توثيق أوامر quds app pack و quds run"
+  data["t3TitleEn"] = "Document quds app pack and quds run workflow"
+  data["t3Owner"] = "فريق التوثيق"
+  data["t3Priority"] = "عادي"
+  data["t3Done"] = true
+  data["t3Notes"] = "تضمين أمثلة تشغيل الحزمة على أندرويد وويندوز ولينكس وماك."
+  data["extraCount"] = 0
+  data["extraTitle"] = ""
+  data["extraDone"] = false
+  return data
+
+countDone(data: Map) -> int:
+  var n = 0
+  if data["t0Done"] == true:
+    n += 1
+  if data["t1Done"] == true:
+    n += 1
+  if data["t2Done"] == true:
+    n += 1
+  if data["t3Done"] == true:
+    n += 1
+  if (data["extraCount"] ?? 0) > 0 and data["extraDone"] == true:
+    n += 1
+  return n
+
+countTotal(data: Map) -> int:
+  return 4 + (if (data["extraCount"] ?? 0) > 0: 1 else: 0)
+
+reduceAction(action: String, data: Map, payload: Map) -> Map:
+  ensureState(data)
+  if action.startsWith("nav:"):
+    data["screen"] = action.substring(4)
+    data["showDetailMobile"] = false
+  else if action == "nav":
+    data["screen"] = payload["screen"] ?? "dashboard"
+    data["showDetailMobile"] = false
+  else if action.startsWith("filter:"):
+    data["filter"] = action.substring(7)
+  else if action == "filter":
+    data["filter"] = payload["value"] ?? "all"
+  else if action.startsWith("select_task:"):
+    idx = int.tryParse(action.substring(12)) ?? 0
+    data["selectedTask"] = idx
+    data["showDetailMobile"] = true
+  else if action == "select_task":
+    data["selectedTask"] = payload["index"] ?? 0
+    data["showDetailMobile"] = true
+  else if action == "close_detail":
+    data["showDetailMobile"] = false
+  else if action.startsWith("toggle_task:") or action == "toggle_task":
+    idx = if action.startsWith("toggle_task:"): (int.tryParse(action.substring(12)) ?? 0) else: (payload["index"] ?? 0)
+    if idx == 0:
+      data["t0Done"] = not (data["t0Done"] == true)
+    else if idx == 1:
+      data["t1Done"] = not (data["t1Done"] == true)
+    else if idx == 2:
+      data["t2Done"] = not (data["t2Done"] == true)
+    else if idx == 3:
+      data["t3Done"] = not (data["t3Done"] == true)
+    else if idx == 4:
+      data["extraDone"] = not (data["extraDone"] == true)
+  else if action == "open_add_dialog":
+    data["dialogOpen"] = true
+  else if action == "close_add_dialog":
+    data["dialogOpen"] = false
+  else if action == "draft_changed":
+    data["draftTitle"] = "{payload["value"] ?? ""}"
+  else if action == "save_new_task":
+    txt = "{data["draftTitle"] ?? ""}".trim()
+    if txt.isNotEmpty:
+      data["extraTitle"] = txt
+      data["extraCount"] = 1
+      data["extraDone"] = false
+      data["selectedTask"] = 4
+    data["draftTitle"] = ""
+    data["dialogOpen"] = false
+  else if action == "add_income":
+    data["balance"] = (data["balance"] ?? 8450.0) + 500.0
+  else if action == "add_expense":
+    data["expenses"] = (data["expenses"] ?? 2150.0) + 150.0
+    data["balance"] = (data["balance"] ?? 8450.0) - 150.0
+  else if action == "set_goal":
+    data["budgetGoal"] = payload["value"] ?? 12000.0
+  else if action == "toggle_lang":
+    data["ar"] = not (data["ar"] == true)
+  else if action == "toggle_compact":
+    data["compactMode"] = payload["value"] ?? (not (data["compactMode"] == true))
+  return data

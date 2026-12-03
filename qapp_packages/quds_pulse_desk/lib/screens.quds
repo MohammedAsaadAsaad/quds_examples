@@ -1,0 +1,207 @@
+# شاشات نبض الأعمال المتجاوبة (4 شاشات + عرض تفاصيل + حوار إضافة) — Quds 1.2
+use quds:ui as ui
+use lib/state_store as store
+
+_tr(data: Map, ar: String, en: String) -> String:
+  if data["ar"] == true:
+    return ar
+  return en
+
+_taskTitle(data: Map, idx: int) -> String:
+  isAr = data["ar"] == true
+  if idx == 0:
+    return (if isAr: "{data["t0Title"]}" else: "{data["t0TitleEn"]}")
+  if idx == 1:
+    return (if isAr: "{data["t1Title"]}" else: "{data["t1TitleEn"]}")
+  if idx == 2:
+    return (if isAr: "{data["t2Title"]}" else: "{data["t2TitleEn"]}")
+  if idx == 3:
+    return (if isAr: "{data["t3Title"]}" else: "{data["t3TitleEn"]}")
+  return "{data["extraTitle"]}"
+
+_taskDone(data: Map, idx: int) -> bool:
+  if idx == 0:
+    return data["t0Done"] == true
+  if idx == 1:
+    return data["t1Done"] == true
+  if idx == 2:
+    return data["t2Done"] == true
+  if idx == 3:
+    return data["t3Done"] == true
+  return data["extraDone"] == true
+
+_taskMeta(data: Map, idx: int) -> String:
+  if idx == 0:
+    return "{data["t0Owner"]} · {data["t0Priority"]}"
+  if idx == 1:
+    return "{data["t1Owner"]} · {data["t1Priority"]}"
+  if idx == 2:
+    return "{data["t2Owner"]} · {data["t2Priority"]}"
+  if idx == 3:
+    return "{data["t3Owner"]} · {data["t3Priority"]}"
+  return _tr(data, "أُضيفت الآن · جديد", "Added now · New")
+
+_taskNotes(data: Map, idx: int) -> String:
+  if idx == 0:
+    return "{data["t0Notes"]}"
+  if idx == 1:
+    return "{data["t1Notes"]}"
+  if idx == 2:
+    return "{data["t2Notes"]}"
+  if idx == 3:
+    return "{data["t3Notes"]}"
+  return _tr(data, "مهمة مخصصة تمت إضافتها مباشرة من داخل الحزمة.", "Custom task created live inside the .qapp package.")
+
+_buildNavItem(data: Map, id: String, labelAr: String, labelEn: String, iconName: String, isDesktop: bool) -> Map:
+  active = data["screen"] == id
+  lbl = _tr(data, labelAr, labelEn)
+  bg = if active: "#14B8A626" else: "#00000000"
+  borderCol = if active: "#14B8A6" else: "#1E293B"
+  textCol = if active: "#2DD4BF" else: "#94A3B8"
+  if isDesktop:
+    rowChild = ui.row(gap: 10.0, children: [ui.icon(iconName, size: 19.0, color: textCol), ui.expanded(child: ui.text(lbl, size: 13.0, bold: active, color: textCol, maxLines: 1))])
+    return ui.box(key: "nav_desktop_{id}", bg: bg, borderColor: borderCol, borderWidth: 1.0, radius: 12.0, px: 12.0, py: 10.0, onTap: "nav:{id}", child: rowChild)
+  colChild = ui.column(gap: 3.0, crossAlign: "center", children: [ui.icon(iconName, size: 20.0, color: textCol), ui.text(lbl, size: 10.5, bold: active, color: textCol)])
+  btnBox = ui.box(key: "nav_mobile_{id}", bg: bg, radius: 10.0, py: 7.0, onTap: "nav:{id}", child: colChild)
+  return ui.expanded(child: btnBox)
+
+_buildDashboardScreen(data: Map, isDesktop: bool) -> Map:
+  done = store.countDone(data)
+  total = store.countTotal(data)
+  pct = if total > 0: (done * 100.0) / total else: 0.0
+  bal = data["balance"] ?? 8450.0
+  goal = data["budgetGoal"] ?? 12000.0
+  goalRatio = if goal > 0: (bal / goal) else: 0.0
+  clampedRatio = if goalRatio > 1.0: 1.0 else if goalRatio < 0.0: 0.0 else: goalRatio
+  vpW = data["_width"] ?? 390.0
+  modeBadge = if isDesktop: _tr(data, "🖥️ وضع سطح المكتب ({vpW.toInt()}px)", "🖥️ Desktop Layout ({vpW.toInt()}px)") else: _tr(data, "📱 وضع الجوال ({vpW.toInt()}px)", "📱 Mobile Layout ({vpW.toInt()}px)")
+
+  k0 = ui.metric(label: _tr(data, "الرصيد الصافي", "Net Balance"), value: "\${bal.toInt()}", delta: "+14%", tone: "success")
+  k1 = ui.metric(label: _tr(data, "إنجاز المهام", "Tasks Done"), value: "{done}/{total}", delta: "{pct.toInt()}%", tone: "accent")
+  k2 = ui.metric(label: _tr(data, "هدف التوفير", "Savings Goal"), value: "{(clampedRatio * 100.0).toInt()}%", delta: "\${goal.toInt()}", tone: "info")
+  k3 = ui.metric(label: _tr(data, "التوافق", "Runtime"), value: "v1.2+", delta: "QAPP1", tone: "warning")
+  kpiLayout = if isDesktop: ui.row(gap: 12.0, children: [ui.expanded(child: k0), ui.expanded(child: k1), ui.expanded(child: k2), ui.expanded(child: k3)]) else: ui.grid(columns: 2, gap: 10.0, children: [k0, k1, k2, k3])
+
+  btnTasks = ui.button(key: "btn_goto_tasks", label: _tr(data, "فتح المهام", "Open Tasks"), icon: "check", primary: true, onTap: "nav:tasks")
+  btnFin = ui.button(key: "btn_goto_finance", label: _tr(data, "الميزانية", "Finance"), icon: "coin", outlined: true, onTap: "nav:finance")
+  btnAdd = ui.button(key: "btn_quick_add", label: _tr(data, "مهمة جديدة", "New Task"), icon: "add", outlined: true, onTap: "open_add_dialog")
+  quickBody = ui.row(gap: 8.0, wrap: true, children: [btnTasks, btnFin, btnAdd])
+  quickCard = ui.card(title: _tr(data, "اختصارات التنقل بين الشاشات", "Multi-Screen Quick Actions"), subtitle: _tr(data, "انتقل فوراً لأي شاشة أو أضف مهمة جديدة", "Jump directly to any screen or add a task"), body: quickBody)
+
+  bar1 = ui.bar(value: pct / 100.0, label: _tr(data, "المهام المكتملة: {done} من {total}", "Completed tasks: {done} of {total}"), color: "#14B8A6", height: 9.0)
+  bar2 = ui.bar(value: clampedRatio, label: _tr(data, "تغطية الهدف المالي: {(clampedRatio * 100.0).toInt()}%", "Budget target funded: {(clampedRatio * 100.0).toInt()}%"), color: "#F59E0B", height: 9.0)
+  progressCard = ui.card(title: _tr(data, "تقدّم خطة الإطلاق", "Release Milestone Progress"), subtitle: modeBadge, body: ui.column(gap: 10.0, children: [bar1, bar2]))
+
+  lowerSection = if isDesktop: ui.row(gap: 14.0, crossAlign: "start", children: [ui.expanded(flex: 3, child: progressCard), ui.expanded(flex: 2, child: quickCard)]) else: ui.column(gap: 12.0, children: [progressCard, quickCard])
+  heroBanner = ui.banner(title: _tr(data, "مرحباً بك في نبض الأعمال (.qapp)", "Welcome to Quds Pulse Desk (.qapp)"), subtitle: _tr(data, "حزمة واحدة خفيفة بـ 4 شاشات متجاوبة تعمل على الجوال والديسكتوب بدون إعادة بناء.", "One compact 4-screen responsive .qapp running on both Mobile and Desktop."), tone: "accent", icon: "sparkle")
+
+  return ui.column(gap: 14.0, padding: if isDesktop: 20.0 else: 14.0, scroll: true, children: [heroBanner, kpiLayout, lowerSection])
+
+_buildTaskDetailCard(data: Map, idx: int, showBackBtn: bool) -> Map:
+  done = _taskDone(data, idx)
+  title = _taskTitle(data, idx)
+  meta = _taskMeta(data, idx)
+  notes = _taskNotes(data, idx)
+  toggleBtn = ui.button(key: "btn_toggle_detail_task", label: if done: _tr(data, "إعادة للعمل", "Reopen Task") else: _tr(data, "تمييز كمكتملة", "Mark Completed"), icon: "check", primary: true, onTap: "toggle_task:{idx}")
+  var btnList: List<Map> = [toggleBtn]
+  if showBackBtn:
+    btnList.add(ui.button(key: "btn_back_tasks", label: _tr(data, "العودة للقائمة", "Back to List"), icon: "back", outlined: true, onTap: "close_detail"))
+  bodyCol = ui.column(gap: 12.0, children: [ui.text(notes, size: 13.5, color: "#CBD5E1"), ui.divider(height: 12.0), ui.row(gap: 10.0, wrap: true, children: btnList)])
+  statusBadge = ui.badge(label: if done: _tr(data, "مكتملة", "Done") else: _tr(data, "قيد التنفيذ", "Active"), tone: if done: "success" else: "warning")
+  return ui.card(title: title, subtitle: meta, trailing: statusBadge, body: bodyCol)
+
+_buildTasksScreen(data: Map, isDesktop: bool) -> Map:
+  flt = "{data["filter"] ?? "all"}"
+  selIdx = data["selectedTask"] ?? 0
+  if not isDesktop and data["showDetailMobile"] == true:
+    return ui.column(gap: 14.0, padding: 14.0, scroll: true, children: [ui.heading(_tr(data, "تفاصيل المهمة", "Task Details"), level: 2), _buildTaskDetailCard(data, selIdx, true)])
+
+  var rows: List<Map> = []
+  total = store.countTotal(data)
+  var i = 0
+  while i < total:
+    isDone = _taskDone(data, i)
+    matches = flt == "all" or (flt == "done" and isDone) or (flt == "active" and not isDone)
+    if matches:
+      badge = ui.badge(label: if isDone: _tr(data, "منجز", "Done") else: _tr(data, "مفتوح", "Open"), tone: if isDone: "success" else: "info")
+      tile = ui.listTile(title: _taskTitle(data, i), subtitle: _taskMeta(data, i), icon: if isDone: "check" else: "bolt", trailing: badge, onTap: "select_task:{i}")
+      rows.add(ui.card(padding: 4.0, body: tile))
+    i += 1
+
+  cAll = ui.chip(label: _tr(data, "الكل", "All"), selected: flt == "all", onTap: "filter:all")
+  cAct = ui.chip(label: _tr(data, "قيد التنفيذ", "Active"), selected: flt == "active", onTap: "filter:active")
+  cDone = ui.chip(label: _tr(data, "مكتمل", "Done"), selected: flt == "done", onTap: "filter:done")
+  bAdd = ui.button(key: "btn_add_task_top", label: _tr(data, "إضافة مهمة", "Add Task"), icon: "add", primary: true, onTap: "open_add_dialog")
+  filterBar = ui.row(gap: 8.0, wrap: true, children: [cAll, cAct, cDone, bAdd])
+  listCol = ui.column(gap: 10.0, children: rows)
+
+  if isDesktop:
+    splitRow = ui.row(gap: 16.0, crossAlign: "start", children: [ui.expanded(flex: 3, child: listCol), ui.expanded(flex: 2, child: _buildTaskDetailCard(data, selIdx, false))])
+    return ui.column(gap: 14.0, padding: 20.0, scroll: true, children: [ui.heading(_tr(data, "إدارة المهام (عرض منقسم للديسكتوب)", "Task Manager (Desktop Split-View)"), level: 2), filterBar, splitRow])
+
+  return ui.column(gap: 12.0, padding: 14.0, scroll: true, children: [ui.heading(_tr(data, "إدارة المهام", "Task Manager"), level: 2), filterBar, listCol])
+
+_buildFinanceScreen(data: Map, isDesktop: bool) -> Map:
+  bal = data["balance"] ?? 8450.0
+  exp = data["expenses"] ?? 2150.0
+  goal = data["budgetGoal"] ?? 12000.0
+  ratio = if goal > 0: (bal / goal) else: 0.0
+  clamped = if ratio > 1.0: 1.0 else if ratio < 0.0: 0.0 else: ratio
+
+  ring = ui.circleProgress(value: clamped, size: 112.0, stroke: 8.0, color: "#14B8A6", child: ui.text("{(clamped * 100.0).toInt()}%", size: 22.0, bold: true, color: "#2DD4BF"))
+  btnInc = ui.button(key: "btn_add_income", label: _tr(data, "+500\$ إيراد", "+\$500 Income"), icon: "add", primary: true, onTap: "add_income")
+  btnExp = ui.button(key: "btn_add_expense", label: _tr(data, "-150\$ مصروف", "-\$150 Expense"), icon: "remove", outlined: true, onTap: "add_expense")
+  ringCard = ui.card(title: _tr(data, "مؤشر الهدف المالي", "Savings Goal Ring"), subtitle: _tr(data, "الرصيد \${bal.toInt()} من هدف \${goal.toInt()}", "Balance \${bal.toInt()} of \${goal.toInt()} target"), body: ui.column(gap: 14.0, crossAlign: "center", children: [ring, ui.row(gap: 10.0, wrap: true, align: "center", children: [btnInc, btnExp])]))
+
+  expMetric = ui.metric(label: _tr(data, "إجمالي المصروفات", "Total Expenses"), value: "\${exp.toInt()}", delta: "USD", tone: "warning")
+  goalText = ui.text(_tr(data, "الهدف الشهري المستهدف: \${goal.toInt()}", "Monthly Target Goal: \${goal.toInt()}"), size: 13.0, bold: true)
+  goalSlider = ui.slider(key: "slider_goal", value: goal, min: 5000.0, max: 25000.0, divisions: 20, label: "\${goal.toInt()}", onChanged: "set_goal")
+  controlsCard = ui.card(title: _tr(data, "ضبط الميزانية والمصروفات", "Budget Target & Cashflow"), body: ui.column(gap: 12.0, children: [expMetric, goalText, goalSlider]))
+
+  layout = if isDesktop: ui.row(gap: 16.0, crossAlign: "start", children: [ui.expanded(child: ringCard), ui.expanded(child: controlsCard)]) else: ui.column(gap: 12.0, children: [ringCard, controlsCard])
+  return ui.column(gap: 14.0, padding: if isDesktop: 20.0 else: 14.0, scroll: true, children: [ui.heading(_tr(data, "المحفظة والميزانية التفاعلية", "Interactive Finance & Budget"), level: 2), layout])
+
+_buildSettingsScreen(data: Map, isDesktop: bool) -> Map:
+  vpW = data["_width"] ?? 390.0
+  vpH = data["_height"] ?? 844.0
+  plat = "{data["_platform"] ?? "runtime"}"
+  layoutName = if isDesktop: _tr(data, "سطح مكتب (شريط جانبي + عرض منقسم)", "Desktop (Sidebar Rail + Split View)") else: _tr(data, "جوال (شريط سفلي + تنقل متدرّج)", "Mobile (Bottom Bar + Drill-Down)")
+
+  tAr = ui.toggle(key: "toggle_ar", label: _tr(data, "اللغة العربية (RTL)", "Arabic Language (RTL)"), subtitle: _tr(data, "تبديل فوري للاتجاه واللغة داخل الحزمة", "Instant language & RTL switch inside the .qapp"), value: data["ar"] == true, onChanged: "toggle_lang")
+  tCmp = ui.toggle(key: "toggle_compact", label: _tr(data, "الوضع المضغوط", "Compact Density"), subtitle: _tr(data, "تقليل المسافات للشاشات الصغيرة", "Tighter spacing for small screens"), value: data["compactMode"] == true, onChanged: "toggle_compact")
+  prefCard = ui.card(title: _tr(data, "تفضيلات الواجهة", "Interface Preferences"), body: ui.column(gap: 8.0, children: [tAr, tCmp]))
+
+  r1 = ui.listTile(title: _tr(data, "النظام الحالي", "Host Platform"), subtitle: plat, icon: "planet")
+  r2 = ui.listTile(title: _tr(data, "الأبعاد الحية للشاشة", "Live Viewport Size"), subtitle: "{vpW.toInt()} × {vpH.toInt()} px · {layoutName}", icon: "sparkle")
+  r3 = ui.listTile(title: _tr(data, "معيار الحزمة", "Package Standard"), subtitle: "QAPP1 · Ed25519 Signed · minRuntime >= 1.2.0 · ABI v1", icon: "shield")
+  infoCard = ui.card(title: _tr(data, "معلومات حزمة .qapp المتجاوبة", "Responsive .qapp Runtime Info"), body: ui.column(gap: 8.0, children: [r1, r2, r3]))
+
+  return ui.column(gap: 14.0, padding: if isDesktop: 20.0 else: 14.0, scroll: true, children: [ui.heading(_tr(data, "الإعدادات وفحص بيئة التشغيل", "Settings & Runtime Inspector"), level: 2), prefCard, infoCard])
+
+buildAppRoot(data: Map) -> Map:
+  store.ensureState(data)
+  vpW = data["_width"] ?? 390.0
+  isDesktop = vpW >= 740.0
+  scr = "{data["screen"] ?? "dashboard"}"
+  activeScreen = if scr == "tasks": _buildTasksScreen(data, isDesktop) else if scr == "finance": _buildFinanceScreen(data, isDesktop) else if scr == "settings": _buildSettingsScreen(data, isDesktop) else: _buildDashboardScreen(data, isDesktop)
+
+  inputFld = ui.textField(key: "input_task_title", label: _tr(data, "عنوان المهمة", "Task Title"), hint: _tr(data, "مثلاً: اختبار الحزمة على ويندوز", "e.g. Test .qapp on Windows"), value: "{data["draftTitle"] ?? ""}", onChanged: "draft_changed", onSubmit: "save_new_task")
+  btnCancel = ui.button(label: _tr(data, "إلغاء", "Cancel"), outlined: true, onTap: "close_add_dialog")
+  btnSave = ui.button(key: "btn_save_task", label: _tr(data, "حفظ", "Save"), primary: true, onTap: "save_new_task")
+  addDlg = ui.dialog(key: "dlg_add_task", open: data["dialogOpen"] == true, title: _tr(data, "إضافة مهمة جديدة", "Create New Task"), subtitle: _tr(data, "تُحفظ فوراً وتظهر في الشاشتين", "Saved live across Dashboard & Tasks"), onDismiss: "close_add_dialog", content: inputFld, actions: [btnCancel, btnSave])
+
+  if isDesktop:
+    n0 = _buildNavItem(data, "dashboard", "لوحة القيادة", "Dashboard", "home", true)
+    n1 = _buildNavItem(data, "tasks", "المهام", "Tasks", "check", true)
+    n2 = _buildNavItem(data, "finance", "الميزانية", "Finance", "coin", true)
+    n3 = _buildNavItem(data, "settings", "الإعدادات", "Settings", "settings", true)
+    sideCol = ui.column(gap: 8.0, mainSize: "max", children: [ui.text(_tr(data, "نبض الأعمال", "Quds Pulse Desk"), size: 17.0, bold: true, color: "#F8FAFC"), ui.badge(label: _tr(data, "حزمة .qapp · سطح المكتب", "Desktop .qapp"), tone: "accent"), ui.divider(height: 16.0), n0, n1, n2, n3])
+    sidebar = ui.box(width: 252.0, bg: "#0D1522", borderColor: "#1E293B", borderWidth: 1.0, padding: 14.0, child: sideCol)
+    return ui.page(rtl: data["ar"] == true, bg: "#080D14", dialog: addDlg, body: ui.row(mainSize: "max", crossAlign: "stretch", children: [sidebar, ui.expanded(child: activeScreen)]))
+
+  m0 = _buildNavItem(data, "dashboard", "الرئيسية", "Home", "home", false)
+  m1 = _buildNavItem(data, "tasks", "المهام", "Tasks", "check", false)
+  m2 = _buildNavItem(data, "finance", "الميزانية", "Budget", "coin", false)
+  m3 = _buildNavItem(data, "settings", "الإعدادات", "Settings", "settings", false)
+  bottomNav = ui.box(bg: "#0D1522", borderColor: "#1E293B", borderWidth: 1.0, px: 8.0, py: 6.0, child: ui.row(gap: 4.0, children: [m0, m1, m2, m3]))
+  return ui.page(rtl: data["ar"] == true, bg: "#080D14", dialog: addDlg, bottomBar: bottomNav, body: activeScreen)

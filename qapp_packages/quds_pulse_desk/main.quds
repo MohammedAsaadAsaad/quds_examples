@@ -1,0 +1,16 @@
+# 💼 نبض الأعمال (Quds Pulse Desk) — حزمة .qapp متعددة الشاشات ومتجاوبة للجوال والديسكتوب
+use quds:ui as ui
+use lib/state_store as store
+use lib/screens as screens
+
+render(data: Map) -> Map:
+  return screens.buildAppRoot(data)
+
+onAction(action: String, data: Map, payload: Map) -> Map:
+  return store.reduceAction(action, data, payload)
+
+# إخراج فوري نظيف عند التشغيل المباشر على بيئة الديسكتوب الطرفية (quds run quds_pulse_desk.qapp)
+print("💼 نبض الأعمال — Quds Pulse Desk (.qapp v1.0.0)")
+print("   الشاشات (4): dashboard | tasks (+ split master-detail) | finance | settings")
+print("   التجاوب: Mobile (<740px Bottom Bar) <-> Desktop (>=740px Sidebar Rail + Split View)")
+print("   الحزمة جاهزة للتشغيل على Quds Player (Android & Desktop) و Desktop CLI Runtime!")

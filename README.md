@@ -24,6 +24,11 @@
 |---|---|
 | [`education/quds_academy`](education/quds_academy) | أكاديمية قدس التفاعلية لتعلّم لغة قدس بالعربية والإنجليزية مع تمارين فورية |
 
+### 📦 حزم `.qapp` التنفيذية متعددة الشاشات ومتجاوبة (`qapp_packages/`)
+| الحزمة | الحجم | الوصف |
+|---|---|---|
+| [`qapp_packages/quds_pulse_desk`](qapp_packages/quds_pulse_desk) | **~41 KB** | **نبض الأعمال (Quds Pulse Desk)** — حزمة `.qapp` موقّعة بـ `Ed25519` بأيقونة PNG مدمجة و**4 شاشات متجاوبة** (تتحول تلقائياً بين شريط الجوال السفلي وقائمة الديسكتوب الجانبية المنقسمة)، تعمل على **Quds Player** (جوال + ديسكتوب) و**Desktop CLI Runtime** (`quds run`). |
+
 ### 🛠️ أدوات المطوّرين وبيئة التشغيل (في مستودع اللغة [`quds_lang`](https://github.com/MohammedAsaadAsaad/quds_lang))
 جميع أدوات التطوير وبيئة التشغيل التنفيذية (Runtime) أدوات أصيلة للغة وتوجد مباشرة داخل مستودع **[`quds_lang`](https://github.com/MohammedAsaadAsaad/quds_lang)**:
 - **Quds Player (Runtime لحزم `.qapp`)**: [`quds_lang/runtime/quds_player`](https://github.com/MohammedAsaadAsaad/quds_lang/tree/main/runtime/quds_player)

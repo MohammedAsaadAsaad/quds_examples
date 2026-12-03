@@ -1,0 +1,476 @@
+# محرك الحساب العلمي وتحويل الوحدات والتخزين الدائم لآلة قدس العلمية (.qapp) — 100% Quds 1.2
+use quds:math as math
+use quds:storage as storage
+
+_PI() -> double:
+  return 3.141592653589793
+
+_E() -> double:
+  return 2.718281828459045
+
+_LN10() -> double:
+  return 2.302585092994046
+
+_isDigit(ch: String) -> bool:
+  return ch == "0" or ch == "1" or ch == "2" or ch == "3" or ch == "4" or ch == "5" or ch == "6" or ch == "7" or ch == "8" or ch == "9"
+
+_isAlpha(ch: String) -> bool:
+  c = ch.codeUnitAt(0)
+  return (c >= 97 and c <= 122) or (c >= 65 and c <= 90)
+
+_tokenize(raw: String) -> List:
+  s = raw.replaceAll("×", "*").replaceAll("÷", "/").replaceAll("−", "-").replaceAll("π", "pi").replaceAll("√(", "sqrt(").replaceAll("√", "sqrt(")
+  var tokens: List = []
+  var i = 0
+  n = s.length
+  while i < n:
+    ch = s.substring(i, i + 1)
+    if ch == " " or ch == "\t" or ch == "\n":
+      i += 1
+    else if _isDigit(ch) or ch == ".":
+      var numStr = ""
+      var hasDot = false
+      while i < n:
+        c = s.substring(i, i + 1)
+        if _isDigit(c):
+          numStr = "{numStr}{c}"
+          i += 1
+        else if c == "." and not hasDot:
+          hasDot = true
+          numStr = "{numStr}."
+          i += 1
+        else:
+          break
+      tokens.add("N:{numStr}")
+    else if _isAlpha(ch):
+      var ident = ""
+      while i < n:
+        c = s.substring(i, i + 1)
+        if _isAlpha(c) or _isDigit(c):
+          ident = "{ident}{c}"
+          i += 1
+        else:
+          break
+      low = ident.toLowerCase()
+      if low == "pi":
+        tokens.add("C:pi")
+      else if low == "e":
+        tokens.add("C:e")
+      else:
+        tokens.add("F:{low}")
+    else if ch == "+" or ch == "-" or ch == "*" or ch == "/" or ch == "^" or ch == "(" or ch == ")" or ch == "!" or ch == "%":
+      tokens.add("O:{ch}")
+      i += 1
+    else:
+      i += 1
+
+  # Insert implicit multiplication (e.g. 2pi, 2(3+1), (2)(3), 3sin(30))
+  var out: List = []
+  var k = 0
+  while k < tokens.length:
+    cur = "{tokens[k]}"
+    if out.length > 0:
+      prev = "{out[out.length - 1]}"
+      prevIsVal = prev.startsWith("N:") or prev.startsWith("C:") or prev == "O:)" or prev == "O:!" or prev == "O:%"
+      curStartsVal = cur.startsWith("N:") or cur.startsWith("C:") or cur.startsWith("F:") or cur == "O:("
+      if prevIsVal and curStartsVal:
+        out.add("O:*")
+    out.add(cur)
+    k += 1
+  return out
+
+_factorial(x: double) -> double:
+  if x < 0.0 or x > 170.0:
+    throw Exception("Range error")
+  n = x.round()
+  if (x - n).abs() > 0.000001:
+    throw Exception("Integer required for n!")
+  var acc = 1.0
+  var k = 2
+  while k <= n:
+    acc = acc * k
+    k += 1
+  return acc
+
+_applyFunc(name: String, arg: double, degMode: bool) -> double:
+  toRad = if degMode: (_PI() / 180.0) else: 1.0
+  fromRad = if degMode: (180.0 / _PI()) else: 1.0
+  if name == "sin":
+    return math.sin(arg * toRad)
+  if name == "cos":
+    return math.cos(arg * toRad)
+  if name == "tan":
+    return math.tan(arg * toRad)
+  if name == "asin":
+    if arg < -1.0 or arg > 1.0:
+      throw Exception("Domain error")
+    return math.asin(arg) * fromRad
+  if name == "acos":
+    if arg < -1.0 or arg > 1.0:
+      throw Exception("Domain error")
+    return math.acos(arg) * fromRad
+  if name == "atan":
+    return math.atan(arg) * fromRad
+  if name == "sqrt":
+    if arg < 0.0:
+      throw Exception("Negative root")
+    return math.sqrt(arg)
+  if name == "ln":
+    if arg <= 0.0:
+      throw Exception("Log domain")
+    return math.log(arg)
+  if name == "log":
+    if arg <= 0.0:
+      throw Exception("Log domain")
+    return math.log(arg) / _LN10()
+  if name == "exp":
+    return math.exp(arg)
+  if name == "abs":
+    if arg < 0.0:
+      return -arg
+    return arg
+  if name == "inv":
+    if arg == 0.0:
+      throw Exception("Division by zero")
+    return 1.0 / arg
+  if name == "sq":
+    return arg * arg
+  if name == "cb":
+    return arg * arg * arg
+  if name == "fact":
+    return _factorial(arg)
+  throw Exception("Unknown function: {name}")
+
+_peek(tokens: List, pos: List) -> String:
+  idx = pos[0]
+  if idx < tokens.length:
+    return "{tokens[idx]}"
+  return ""
+
+_parsePrimary(tokens: List, pos: List, degMode: bool) -> double:
+  tok = _peek(tokens, pos)
+  if tok.startsWith("N:"):
+    pos[0] = pos[0] + 1
+    parsed = double.tryParse(tok.substring(2))
+    if parsed == null:
+      throw Exception("Invalid number")
+    return parsed
+  if tok == "C:pi":
+    pos[0] = pos[0] + 1
+    return _PI()
+  if tok == "C:e":
+    pos[0] = pos[0] + 1
+    return _E()
+  if tok.startsWith("F:"):
+    fnName = tok.substring(2)
+    pos[0] = pos[0] + 1
+    var val = 0.0
+    if _peek(tokens, pos) == "O:(":
+      pos[0] = pos[0] + 1
+      val = _parseExpr(tokens, pos, degMode)
+      if _peek(tokens, pos) == "O:)":
+        pos[0] = pos[0] + 1
+    else:
+      val = _parseUnary(tokens, pos, degMode)
+    return _applyFunc(fnName, val, degMode)
+  if tok == "O:(":
+    pos[0] = pos[0] + 1
+    val = _parseExpr(tokens, pos, degMode)
+    if _peek(tokens, pos) == "O:)":
+      pos[0] = pos[0] + 1
+    return val
+  throw Exception("Syntax error")
+
+_parsePostfix(tokens: List, pos: List, degMode: bool) -> double:
+  var val = _parsePrimary(tokens, pos, degMode)
+  while true:
+    tok = _peek(tokens, pos)
+    if tok == "O:!":
+      pos[0] = pos[0] + 1
+      val = _factorial(val)
+    else if tok == "O:%":
+      pos[0] = pos[0] + 1
+      val = val / 100.0
+    else:
+      break
+  return val
+
+_parseUnary(tokens: List, pos: List, degMode: bool) -> double:
+  tok = _peek(tokens, pos)
+  if tok == "O:-":
+    pos[0] = pos[0] + 1
+    return -_parseUnary(tokens, pos, degMode)
+  if tok == "O:+":
+    pos[0] = pos[0] + 1
+    return _parseUnary(tokens, pos, degMode)
+  return _parsePostfix(tokens, pos, degMode)
+
+_parsePower(tokens: List, pos: List, degMode: bool) -> double:
+  base = _parseUnary(tokens, pos, degMode)
+  if _peek(tokens, pos) == "O:^":
+    pos[0] = pos[0] + 1
+    expVal = _parsePower(tokens, pos, degMode)
+    return math.pow(base, expVal) * 1.0
+  return base
+
+_parseTerm(tokens: List, pos: List, degMode: bool) -> double:
+  var left = _parsePower(tokens, pos, degMode)
+  while true:
+    tok = _peek(tokens, pos)
+    if tok == "O:*":
+      pos[0] = pos[0] + 1
+      left = left * _parsePower(tokens, pos, degMode)
+    else if tok == "O:/":
+      pos[0] = pos[0] + 1
+      denom = _parsePower(tokens, pos, degMode)
+      if denom == 0.0:
+        throw Exception("Division by zero")
+      left = left / denom
+    else:
+      break
+  return left
+
+_parseExpr(tokens: List, pos: List, degMode: bool) -> double:
+  var left = _parseTerm(tokens, pos, degMode)
+  while true:
+    tok = _peek(tokens, pos)
+    if tok == "O:+":
+      pos[0] = pos[0] + 1
+      left = left + _parseTerm(tokens, pos, degMode)
+    else if tok == "O:-":
+      pos[0] = pos[0] + 1
+      left = left - _parseTerm(tokens, pos, degMode)
+    else:
+      break
+  return left
+
+evaluateExpression(expr: String, degMode: bool) -> double:
+  trimmed = expr.trim()
+  if trimmed.isEmpty:
+    return 0.0
+  tokens = _tokenize(trimmed)
+  if tokens.isEmpty:
+    return 0.0
+  var pos = [0]
+  res = _parseExpr(tokens, pos, degMode)
+  if res.isNaN or res.isInfinite:
+    throw Exception("Math overflow")
+  return res
+
+formatNumber(val: double, precision: int) -> String:
+  if val.isNaN or val.isInfinite:
+    return "Error"
+  cleaned = if (val).abs() < 0.000000000001: 0.0 else: val
+  roundedInt = cleaned.round()
+  if (cleaned - roundedInt).abs() < 0.000000001 and cleaned.abs() < 1000000000000.0:
+    return "{roundedInt}"
+  s = cleaned.toStringAsFixed(precision)
+  if s.contains("."):
+    var end = s.length
+    while end > 1 and s.substring(end - 1, end) == "0":
+      end -= 1
+    if end > 1 and s.substring(end - 1, end) == ".":
+      end -= 1
+    return s.substring(0, end)
+  return s
+
+_savePersisted(data: Map) -> void:
+  storage.set("ar", data["ar"] == true)
+  storage.set("degMode", data["degMode"] == true)
+  storage.set("precision", data["precision"] ?? 6)
+  storage.set("memory", data["memory"] ?? 0.0)
+  storage.set("transition", "{data["transition"] ?? "fadeThrough"}")
+  storage.set("showSciMobile", data["showSciMobile"] == true)
+  storage.set("expr", "{data["expr"] ?? ""}")
+  storage.set("result", "{data["result"] ?? "0"}")
+  storage.set("lastEquation", "{data["lastEquation"] ?? ""}")
+  storage.set("histCount", data["histCount"] ?? 0)
+  var i = 0
+  while i < 8:
+    storage.set("hExpr_{i}", "{data["hExpr_{i}"] ?? ""}")
+    storage.set("hRes_{i}", "{data["hRes_{i}"] ?? ""}")
+    i += 1
+
+ensureState(data: Map) -> Map:
+  if data["initialized"] == true:
+    return data
+  data["initialized"] = true
+  data["screen"] = "calc"
+  savedAr = storage.get("ar", null)
+  data["ar"] = if savedAr != null: (savedAr == true) else: (data["ar"] ?? true)
+  data["degMode"] = storage.get("degMode", true) == true
+  data["precision"] = storage.get("precision", 6)
+  data["memory"] = storage.get("memory", 0.0)
+  data["transition"] = "{storage.get("transition", "fadeThrough")}"
+  data["showSciMobile"] = storage.get("showSciMobile", true) == true
+  data["expr"] = "{storage.get("expr", "")}"
+  data["result"] = "{storage.get("result", "0")}"
+  data["lastEquation"] = "{storage.get("lastEquation", "")}"
+  data["errorMsg"] = ""
+  data["justEvaluated"] = false
+  data["histCount"] = storage.get("histCount", 0)
+  var i = 0
+  while i < 8:
+    data["hExpr_{i}"] = "{storage.get("hExpr_{i}", "")}"
+    data["hRes_{i}"] = "{storage.get("hRes_{i}", "")}"
+    i += 1
+  # Unit converter defaults
+  data["unitCat"] = "length"
+  data["unitInput"] = 100.0
+  data["unitSwapped"] = false
+  return data
+
+_pushHistory(data: Map, eq: String, resStr: String) -> void:
+  var idx = 7
+  while idx > 0:
+    prev = idx - 1
+    data["hExpr_{idx}"] = "{data["hExpr_{prev}"] ?? ""}"
+    data["hRes_{idx}"] = "{data["hRes_{prev}"] ?? ""}"
+    idx -= 1
+  data["hExpr_0"] = eq
+  data["hRes_0"] = resStr
+  cnt = (data["histCount"] ?? 0) + 1
+  data["histCount"] = if cnt > 8: 8 else: cnt
+
+_currentNumericValue(data: Map) -> double:
+  expr = "{data["expr"] ?? ""}".trim()
+  if expr.isNotEmpty:
+    try:
+      return evaluateExpression(expr, data["degMode"] == true)
+    catch e:
+      noop = 0
+  parsed = double.tryParse("{data["result"] ?? "0"}")
+  return parsed ?? 0.0
+
+reduceAction(action: String, data: Map, payload: Map) -> Map:
+  ensureState(data)
+  var shouldPersist = false
+  data["errorMsg"] = ""
+
+  if action.startsWith("nav:"):
+    data["screen"] = action.substring(4)
+  else if action == "toggle_lang":
+    data["ar"] = not (data["ar"] == true)
+    shouldPersist = true
+  else if action == "toggle_angle":
+    data["degMode"] = not (data["degMode"] == true)
+    shouldPersist = true
+  else if action == "toggle_sci":
+    data["showSciMobile"] = not (data["showSciMobile"] == true)
+    shouldPersist = true
+  else if action.startsWith("prec:"):
+    p = int.tryParse(action.substring(5)) ?? 6
+    data["precision"] = p
+    shouldPersist = true
+  else if action.startsWith("trans:"):
+    data["transition"] = action.substring(6)
+    shouldPersist = true
+  else if action == "clear":
+    data["expr"] = ""
+    data["result"] = "0"
+    data["lastEquation"] = ""
+    data["justEvaluated"] = false
+    shouldPersist = true
+  else if action == "backspace":
+    cur = "{data["expr"] ?? ""}"
+    if cur.isNotEmpty:
+      data["expr"] = cur.substring(0, cur.length - 1)
+    data["justEvaluated"] = false
+  else if action == "negate":
+    cur = "{data["expr"] ?? ""}"
+    if cur.startsWith("-"):
+      data["expr"] = cur.substring(1)
+    else if cur.isNotEmpty:
+      data["expr"] = "-({cur})"
+    else:
+      res = "{data["result"] ?? "0"}"
+      if res != "0":
+        data["expr"] = if res.startsWith("-"): res.substring(1) else: "-{res}"
+  else if action.startsWith("key:"):
+    tok = action.substring(4)
+    isOp = tok == "+" or tok == "-" or tok == "*" or tok == "/" or tok == "^" or tok == "%" or tok == "!"
+    var cur = "{data["expr"] ?? ""}"
+    if data["justEvaluated"] == true:
+      if isOp:
+        cur = "{data["result"] ?? "0"}"
+      else:
+        cur = ""
+      data["justEvaluated"] = false
+    data["expr"] = "{cur}{tok}"
+  else if action.startsWith("fn:"):
+    fnName = action.substring(3)
+    var cur = "{data["expr"] ?? ""}"
+    if data["justEvaluated"] == true:
+      res = "{data["result"] ?? "0"}"
+      data["expr"] = "{fnName}({res})"
+      data["justEvaluated"] = false
+    else:
+      data["expr"] = "{cur}{fnName}("
+  else if action == "eval":
+    expr = "{data["expr"] ?? ""}".trim()
+    if expr.isNotEmpty:
+      try:
+        val = evaluateExpression(expr, data["degMode"] == true)
+        prec = data["precision"] ?? 6
+        resStr = formatNumber(val, prec)
+        data["lastEquation"] = "{expr} ="
+        data["result"] = resStr
+        data["justEvaluated"] = true
+        _pushHistory(data, expr, resStr)
+        shouldPersist = true
+      catch e:
+        data["errorMsg"] = "{e}"
+        data["result"] = "Error"
+  else if action == "mem:mc":
+    data["memory"] = 0.0
+    shouldPersist = true
+  else if action == "mem:mr":
+    memVal = (data["memory"] ?? 0.0) * 1.0
+    prec = data["precision"] ?? 6
+    memStr = formatNumber(memVal, prec)
+    if data["justEvaluated"] == true:
+      data["expr"] = memStr
+      data["justEvaluated"] = false
+    else:
+      data["expr"] = "{data["expr"] ?? ""}{memStr}"
+  else if action == "mem:mplus":
+    v = _currentNumericValue(data)
+    data["memory"] = ((data["memory"] ?? 0.0) * 1.0) + v
+    shouldPersist = true
+  else if action == "mem:mminus":
+    v = _currentNumericValue(data)
+    data["memory"] = ((data["memory"] ?? 0.0) * 1.0) - v
+    shouldPersist = true
+  else if action.startsWith("recall:"):
+    idx = int.tryParse(action.substring(7)) ?? 0
+    valStr = "{data["hRes_{idx}"] ?? ""}"
+    if valStr.isNotEmpty:
+      data["expr"] = valStr
+      data["result"] = valStr
+      data["screen"] = "calc"
+      data["justEvaluated"] = false
+  else if action == "clear_history":
+    data["histCount"] = 0
+    var j = 0
+    while j < 8:
+      data["hExpr_{j}"] = ""
+      data["hRes_{j}"] = ""
+      j += 1
+    shouldPersist = true
+  else if action.startsWith("unit_cat:"):
+    data["unitCat"] = action.substring(9)
+  else if action == "unit_swap":
+    data["unitSwapped"] = not (data["unitSwapped"] == true)
+  else if action.startsWith("unit_set:"):
+    v = double.tryParse(action.substring(9)) ?? 1.0
+    data["unitInput"] = v
+  else if action == "unit_inc":
+    data["unitInput"] = ((data["unitInput"] ?? 100.0) * 1.0) + 10.0
+  else if action == "unit_dec":
+    data["unitInput"] = ((data["unitInput"] ?? 100.0) * 1.0) - 10.0
+  else if action == "unit_slider":
+    data["unitInput"] = (payload["value"] ?? 100.0) * 1.0
+
+  if shouldPersist:
+    _savePersisted(data)
+  return data

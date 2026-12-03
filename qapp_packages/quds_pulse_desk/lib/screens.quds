@@ -167,23 +167,33 @@ _buildSettingsScreen(data: Map, isDesktop: bool) -> Map:
   plat = "{data["_platform"] ?? "runtime"}"
   layoutName = if isDesktop: _tr(data, "سطح مكتب (شريط جانبي + عرض منقسم)", "Desktop (Sidebar Rail + Split View)") else: _tr(data, "جوال (شريط سفلي + تنقل متدرّج)", "Mobile (Bottom Bar + Drill-Down)")
 
-  tAr = ui.toggle(key: "toggle_ar", label: _tr(data, "اللغة العربية (RTL)", "Arabic Language (RTL)"), subtitle: _tr(data, "تبديل فوري للاتجاه واللغة داخل الحزمة", "Instant language & RTL switch inside the .qapp"), value: data["ar"] == true, onChanged: "toggle_lang")
+  tAr = ui.toggle(key: "toggle_ar", label: _tr(data, "اللغة العربية (RTL)", "Arabic Language (RTL)"), subtitle: _tr(data, "تبديل فوري للاتجاه واللغة مع الحفظ الدائم", "Instant RTL/LTR language switch persisted across restarts"), value: data["ar"] == true, onChanged: "toggle_lang")
   tCmp = ui.toggle(key: "toggle_compact", label: _tr(data, "الوضع المضغوط", "Compact Density"), subtitle: _tr(data, "تقليل المسافات للشاشات الصغيرة", "Tighter spacing for small screens"), value: data["compactMode"] == true, onChanged: "toggle_compact")
-  prefCard = ui.card(title: _tr(data, "تفضيلات الواجهة", "Interface Preferences"), body: ui.column(gap: 8.0, children: [tAr, tCmp]))
+  curTr = "{data["transition"] ?? "fadeThrough"}"
+  trChips = ui.row(gap: 6.0, wrap: true, children: [ui.chip(label: "FadeThrough", selected: curTr == "fadeThrough", onTap: "trans:fadeThrough"), ui.chip(label: "Slide", selected: curTr == "slide", onTap: "trans:slide"), ui.chip(label: "SlideUp", selected: curTr == "slideUp", onTap: "trans:slideUp"), ui.chip(label: "Scale", selected: curTr == "scale", onTap: "trans:scale"), ui.chip(label: _tr(data, "مخصّص", "Custom"), selected: curTr == "custom", onTap: "trans:custom")])
+  prefCard = ui.card(title: _tr(data, "تفضيلات الواجهة والتنقلات", "Interface & Transitions"), body: ui.column(gap: 8.0, children: [tAr, tCmp, ui.text(_tr(data, "حركة التنقل بين الشاشات:", "Screen Transition Style:"), size: 12.5, bold: true, color: "#94A3B8"), trChips]))
 
   r1 = ui.listTile(title: _tr(data, "النظام الحالي", "Host Platform"), subtitle: plat, icon: "planet")
   r2 = ui.listTile(title: _tr(data, "الأبعاد الحية للشاشة", "Live Viewport Size"), subtitle: "{vpW.toInt()} × {vpH.toInt()} px · {layoutName}", icon: "sparkle")
-  r3 = ui.listTile(title: _tr(data, "معيار الحزمة", "Package Standard"), subtitle: "QAPP1 · Ed25519 Signed · minRuntime >= 1.2.0 · ABI v1", icon: "shield")
+  r3 = ui.listTile(title: _tr(data, "التخزين المحلي والتوقيع", "Storage & Package Standard"), subtitle: "quds:storage · QAPP1 · Ed25519 · minRuntime >= 1.2.0", icon: "shield")
   infoCard = ui.card(title: _tr(data, "معلومات حزمة .qapp المتجاوبة", "Responsive .qapp Runtime Info"), body: ui.column(gap: 8.0, children: [r1, r2, r3]))
 
   return ui.column(gap: 14.0, padding: if isDesktop: 20.0 else: 14.0, scroll: true, children: [ui.heading(_tr(data, "الإعدادات وفحص بيئة التشغيل", "Settings & Runtime Inspector"), level: 2), prefCard, infoCard])
+
+_wrapTransition(data: Map, routeKey: String, screenNode: Map) -> Map:
+  kind = "{data["transition"] ?? "fadeThrough"}"
+  if kind == "custom":
+    return ui.transition(routeKey: routeKey, preset: "custom", durationMs: 320, curve: "easeOutBack", beginOffsetX: 0.08, beginOffsetY: 0.05, beginScale: 0.94, beginOpacity: 0.0, child: screenNode)
+  return ui.transition(routeKey: routeKey, preset: kind, durationMs: 260, curve: "easeOutCubic", child: screenNode)
 
 buildAppRoot(data: Map) -> Map:
   store.ensureState(data)
   vpW = data["_width"] ?? 390.0
   isDesktop = vpW >= 740.0
   scr = "{data["screen"] ?? "dashboard"}"
+  detailKey = if data["showDetailMobile"] == true: "{scr}_detail_{data["selectedTask"] ?? 0}" else: scr
   activeScreen = if scr == "tasks": _buildTasksScreen(data, isDesktop) else if scr == "finance": _buildFinanceScreen(data, isDesktop) else if scr == "settings": _buildSettingsScreen(data, isDesktop) else: _buildDashboardScreen(data, isDesktop)
+  animatedScreen = _wrapTransition(data, detailKey, activeScreen)
 
   inputFld = ui.textField(key: "input_task_title", label: _tr(data, "عنوان المهمة", "Task Title"), hint: _tr(data, "مثلاً: اختبار الحزمة على ويندوز", "e.g. Test .qapp on Windows"), value: "{data["draftTitle"] ?? ""}", onChanged: "draft_changed", onSubmit: "save_new_task")
   btnCancel = ui.button(label: _tr(data, "إلغاء", "Cancel"), outlined: true, onTap: "close_add_dialog")
@@ -197,11 +207,11 @@ buildAppRoot(data: Map) -> Map:
     n3 = _buildNavItem(data, "settings", "الإعدادات", "Settings", "settings", true)
     sideCol = ui.column(gap: 8.0, mainSize: "max", children: [ui.text(_tr(data, "نبض الأعمال", "Quds Pulse Desk"), size: 17.0, bold: true, color: "#F8FAFC"), ui.badge(label: _tr(data, "حزمة .qapp · سطح المكتب", "Desktop .qapp"), tone: "accent"), ui.divider(height: 16.0), n0, n1, n2, n3])
     sidebar = ui.box(width: 252.0, bg: "#0D1522", borderColor: "#1E293B", borderWidth: 1.0, padding: 14.0, child: sideCol)
-    return ui.page(rtl: data["ar"] == true, bg: "#080D14", dialog: addDlg, body: ui.row(mainSize: "max", crossAlign: "stretch", children: [sidebar, ui.expanded(child: activeScreen)]))
+    return ui.page(theme: "dark", rtl: data["ar"] == true, bg: "#080D14", dialog: addDlg, body: ui.row(mainSize: "max", crossAlign: "stretch", children: [sidebar, ui.expanded(child: animatedScreen)]))
 
   m0 = _buildNavItem(data, "dashboard", "الرئيسية", "Home", "home", false)
   m1 = _buildNavItem(data, "tasks", "المهام", "Tasks", "check", false)
   m2 = _buildNavItem(data, "finance", "الميزانية", "Budget", "coin", false)
   m3 = _buildNavItem(data, "settings", "الإعدادات", "Settings", "settings", false)
   bottomNav = ui.box(bg: "#0D1522", borderColor: "#1E293B", borderWidth: 1.0, px: 8.0, py: 6.0, child: ui.row(gap: 4.0, children: [m0, m1, m2, m3]))
-  return ui.page(rtl: data["ar"] == true, bg: "#080D14", dialog: addDlg, bottomBar: bottomNav, body: activeScreen)
+  return ui.page(theme: "dark", rtl: data["ar"] == true, bg: "#080D14", dialog: addDlg, bottomBar: bottomNav, body: animatedScreen)

@@ -1,4 +1,20 @@
-# حالة التطبيق ومنطق الإجراءات لحزمة نبض الأعمال (.qapp) — Quds 1.2
+# حالة التطبيق ومنطق الإجراءات مع التخزين الدائم (quds:storage) لحزمة نبض الأعمال (.qapp) — Quds 1.2
+use quds:storage as storage
+
+_savePersisted(data: Map) -> void:
+  storage.set("ar", data["ar"] == true)
+  storage.set("compactMode", data["compactMode"] == true)
+  storage.set("transition", "{data["transition"] ?? "fadeThrough"}")
+  storage.set("budgetGoal", data["budgetGoal"] ?? 12000.0)
+  storage.set("balance", data["balance"] ?? 8450.0)
+  storage.set("expenses", data["expenses"] ?? 2150.0)
+  storage.set("t0Done", data["t0Done"] == true)
+  storage.set("t1Done", data["t1Done"] == true)
+  storage.set("t2Done", data["t2Done"] == true)
+  storage.set("t3Done", data["t3Done"] == true)
+  storage.set("extraCount", data["extraCount"] ?? 0)
+  storage.set("extraTitle", "{data["extraTitle"] ?? ""}")
+  storage.set("extraDone", data["extraDone"] == true)
 
 ensureState(data: Map) -> Map:
   if data["initialized"] == true:
@@ -10,38 +26,40 @@ ensureState(data: Map) -> Map:
   data["showDetailMobile"] = false
   data["dialogOpen"] = false
   data["draftTitle"] = ""
-  data["budgetGoal"] = 12000.0
-  data["balance"] = 8450.0
-  data["expenses"] = 2150.0
-  data["compactMode"] = false
-  data["ar"] = true
+  savedAr = storage.get("ar", null)
+  data["ar"] = if savedAr != null: (savedAr == true) else: (data["ar"] ?? true)
+  data["compactMode"] = storage.get("compactMode", false) == true
+  data["transition"] = "{storage.get("transition", "fadeThrough")}"
+  data["budgetGoal"] = storage.get("budgetGoal", 12000.0)
+  data["balance"] = storage.get("balance", 8450.0)
+  data["expenses"] = storage.get("expenses", 2150.0)
   data["t0Title"] = "تصميم حزمة .qapp موقّعة بأيقونة مدمجة"
   data["t0TitleEn"] = "Design signed .qapp package with embedded icon"
   data["t0Owner"] = "فريق النواة"
   data["t0Priority"] = "عاجل"
-  data["t0Done"] = true
+  data["t0Done"] = storage.get("t0Done", true) == true
   data["t0Notes"] = "التحقق من توقيع Ed25519 وتوليد أيقونات Windows .ico وmacOS .icns وAndroid."
   data["t1Title"] = "مراجعة تجربة الشاشات المتجاوبة للجوال والديسكتوب"
   data["t1TitleEn"] = "Review responsive Mobile & Desktop multi-screen UX"
   data["t1Owner"] = "فريق الواجهات"
   data["t1Priority"] = "مرتفع"
-  data["t1Done"] = false
+  data["t1Done"] = storage.get("t1Done", false) == true
   data["t1Notes"] = "التأكد من تحوّل شريط التنقل السفلي في الجوال إلى قائمة جانبية وعرض منقسم في الديسكتوب."
   data["t2Title"] = "إطلاق لوحة تحليلات الميزانية والتقارير الشهرية"
   data["t2TitleEn"] = "Launch monthly budget & KPI analytics screen"
   data["t2Owner"] = "فريق المالية"
   data["t2Priority"] = "متوسط"
-  data["t2Done"] = false
+  data["t2Done"] = storage.get("t2Done", false) == true
   data["t2Notes"] = "ربط مؤشر الهدف المالي التفاعلي مع أزرار الإيرادات والمصروفات السريعة."
   data["t3Title"] = "توثيق أوامر quds app pack و quds run"
   data["t3TitleEn"] = "Document quds app pack and quds run workflow"
   data["t3Owner"] = "فريق التوثيق"
   data["t3Priority"] = "عادي"
-  data["t3Done"] = true
+  data["t3Done"] = storage.get("t3Done", true) == true
   data["t3Notes"] = "تضمين أمثلة تشغيل الحزمة على أندرويد وويندوز ولينكس وماك."
-  data["extraCount"] = 0
-  data["extraTitle"] = ""
-  data["extraDone"] = false
+  data["extraCount"] = storage.get("extraCount", 0)
+  data["extraTitle"] = "{storage.get("extraTitle", "")}"
+  data["extraDone"] = storage.get("extraDone", false) == true
   return data
 
 countDone(data: Map) -> int:
@@ -63,6 +81,7 @@ countTotal(data: Map) -> int:
 
 reduceAction(action: String, data: Map, payload: Map) -> Map:
   ensureState(data)
+  var shouldPersist = false
   if action.startsWith("nav:"):
     data["screen"] = action.substring(4)
     data["showDetailMobile"] = false
@@ -94,6 +113,7 @@ reduceAction(action: String, data: Map, payload: Map) -> Map:
       data["t3Done"] = not (data["t3Done"] == true)
     else if idx == 4:
       data["extraDone"] = not (data["extraDone"] == true)
+    shouldPersist = true
   else if action == "open_add_dialog":
     data["dialogOpen"] = true
   else if action == "close_add_dialog":
@@ -107,17 +127,28 @@ reduceAction(action: String, data: Map, payload: Map) -> Map:
       data["extraCount"] = 1
       data["extraDone"] = false
       data["selectedTask"] = 4
+      shouldPersist = true
     data["draftTitle"] = ""
     data["dialogOpen"] = false
   else if action == "add_income":
     data["balance"] = (data["balance"] ?? 8450.0) + 500.0
+    shouldPersist = true
   else if action == "add_expense":
     data["expenses"] = (data["expenses"] ?? 2150.0) + 150.0
     data["balance"] = (data["balance"] ?? 8450.0) - 150.0
+    shouldPersist = true
   else if action == "set_goal":
     data["budgetGoal"] = payload["value"] ?? 12000.0
+    shouldPersist = true
   else if action == "toggle_lang":
     data["ar"] = not (data["ar"] == true)
+    shouldPersist = true
   else if action == "toggle_compact":
     data["compactMode"] = payload["value"] ?? (not (data["compactMode"] == true))
+    shouldPersist = true
+  else if action.startsWith("trans:"):
+    data["transition"] = action.substring(6)
+    shouldPersist = true
+  if shouldPersist:
+    _savePersisted(data)
   return data

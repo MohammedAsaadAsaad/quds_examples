@@ -2,15 +2,16 @@
   "id": "quds_pulse_desk",
   "name": "Quds Pulse Desk",
   "nameAr": "نبض الأعمال · متعدد الشاشات",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "Quds Language Team",
-  "description": "Responsive 4-screen productivity & finance .qapp — adapts automatically between Mobile bottom-bar/drill-down and Desktop sidebar/split-view, and runs on CLI runtime.",
-  "descriptionAr": "تطبيق .qapp متعدد الشاشات ومتجاوب بالكامل (4 شاشات + نافذة منبثقة) — يتكيّف تلقائياً بين شريط الجوال السفلي ولوحة الديسكتوب الجانبية المنقسمة، ويعمل على البيئتين.",
+  "description": "Responsive 4-screen productivity & finance .qapp with persisted storage (quds:storage) and smooth screen transitions on Mobile & Desktop.",
+  "descriptionAr": "تطبيق .qapp متعدد الشاشات ومتجاوب بالكامل مع حفظ دائم للبيانات (quds:storage) وتنقلات سلسة بين الشاشات للجوال وسطح المكتب.",
   "category": "app",
   "accentColor": "#14B8A6",
   "entryPoint": "main.quds",
   "runtimeType": "ui",
   "profile": "arcade",
+  "supportedPlatforms": ["all"],
   "compactControls": false,
   "iconPath": "assets/icon.png",
   "compatibility": {
@@ -21,7 +22,8 @@
   },
   "requiredCapabilities": [
     "quds:ui@1",
-    "quds:math@1"
+    "quds:math@1",
+    "quds:storage@1"
   ],
   "optionalCapabilities": []
 }

@@ -1,0 +1,19 @@
+# آلة قدس العلمية (Quds Prism Calc) — حزمة .qapp متألقة بالوضع الفاتح ومتعددة الشاشات — 100% Quds 1.2
+use quds:ui as ui
+use lib/calc_engine as eng
+use lib/calc_screens as screens
+
+render(state: Map) -> Map:
+  return screens.buildAppRoot(state)
+
+onAction(action: String, state: Map, payload: Map) -> Map:
+  return eng.reduceAction(action, state, payload)
+
+# نقطة التحقق عند التشغيل عبر CLI على سطح المكتب (`quds run quds_prism_calc.qapp`)
+_sin30 = eng.formatNumber(eng.evaluateExpression("sin(30) + cos(60)", true), 6)
+_fact5 = eng.formatNumber(eng.evaluateExpression("5! + sqrt(144)", true), 6)
+_log1k = eng.formatNumber(eng.evaluateExpression("log(1000) + 2^8", true), 6)
+print("Quds Prism Calc (.qapp) — Light-Mode Scientific Calculator Ready!")
+print("  sin(30°) + cos(60°) = {_sin30}")
+print("  5! + √144           = {_fact5}")
+print("  log(1000) + 2^8     = {_log1k}")

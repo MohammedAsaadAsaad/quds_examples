@@ -1,0 +1,237 @@
+# واجهات آلة قدس العلمية المتألقة بالوضع الفاتح (4 شاشات + تنقلات سلسة) — 100% Quds 1.2
+use quds:ui as ui
+use lib/calc_engine as eng
+
+_tr(data: Map, ar: String, en: String) -> String:
+  if data["ar"] == true:
+    return ar
+  return en
+
+_navItem(data: Map, id: String, arLbl: String, enLbl: String, iconName: String, isDesktop: bool) -> Map:
+  active = data["screen"] == id
+  lbl = _tr(data, arLbl, enLbl)
+  bg = if active: "#EFF6FF" else: "#00000000"
+  borderCol = if active: "#93C5FD" else: "#00000000"
+  fg = if active: "#1D4ED8" else: "#64748B"
+  if isDesktop:
+    row = ui.row(gap: 10.0, crossAlign: "center", children: [ui.icon(iconName, size: 19.0, color: fg), ui.expanded(child: ui.text(lbl, size: 13.5, bold: active, color: fg, maxLines: 1))])
+    return ui.box(key: "calc_nav_desktop_{id}", bg: bg, borderColor: borderCol, borderWidth: 1.0, radius: 12.0, px: 12.0, py: 10.0, onTap: "nav:{id}", child: row)
+  col = ui.column(gap: 3.0, crossAlign: "center", children: [ui.icon(iconName, size: 20.0, color: fg), ui.text(lbl, size: 10.5, bold: active, color: fg, maxLines: 1)])
+  box = ui.box(key: "calc_nav_mobile_{id}", bg: bg, borderColor: borderCol, borderWidth: 1.0, radius: 12.0, py: 7.0, onTap: "nav:{id}", child: col)
+  return ui.expanded(child: box)
+
+_pill(lbl: String, fg: String, bg: String, borderCol: String, onTap: String) -> Map:
+  return ui.box(bg: bg, borderColor: borderCol, borderWidth: 1.0, radius: 999.0, px: 10.0, py: 5.0, onTap: onTap, child: ui.text(lbl, size: 11.0, bold: true, color: fg))
+
+_keyBtn(keyId: String, lbl: String, action: String, bg: String, fg: String, borderCol: String, height: double, fontSize: double, flex: int) -> Map:
+  box = ui.box(key: keyId, height: height, bg: bg, borderColor: borderCol, borderWidth: 1.0, radius: 14.0, align: "center", shadowColor: "#0F172A0B", shadowBlur: 6.0, onTap: action, child: ui.text(lbl, size: fontSize, bold: true, color: fg))
+  return ui.expanded(flex: flex, child: box)
+
+_equalsBtn(height: double) -> Map:
+  box = ui.box(key: "calc_key_eval", height: height, gradient: ["#2563EB", "#1D4ED8"], gradientDir: "tlbr", radius: 14.0, align: "center", shadowColor: "#2563EB44", shadowBlur: 12.0, onTap: "eval", child: ui.text("=", size: 24.0, bold: true, color: "#FFFFFF"))
+  return ui.expanded(flex: 1, child: box)
+
+_sciBtn(lbl: String, action: String, bg: String, fg: String, borderCol: String, height: double) -> Map:
+  box = ui.box(height: height, bg: bg, borderColor: borderCol, borderWidth: 1.0, radius: 11.0, align: "center", onTap: action, child: ui.text(lbl, size: 12.5, bold: true, color: fg))
+  return ui.expanded(flex: 1, child: box)
+
+_buildDisplayCard(data: Map, isDesktop: bool) -> Map:
+  deg = data["degMode"] == true
+  memVal = (data["memory"] ?? 0.0) * 1.0
+  prec = data["precision"] ?? 6
+  hasMem = memVal.abs() > 0.00000001
+  showSci = data["showSciMobile"] == true
+
+  degPill = _pill(if deg: "DEG °" else: "RAD", if deg: "#047857" else: "#1D4ED8", if deg: "#ECFDF5" else: "#EFF6FF", if deg: "#A7F3D0" else: "#BFDBFE", "toggle_angle")
+  precPill = _pill("{prec}d", "#475569", "#F1F5F9", "#CBD5E1", "nav:settings")
+  var pills: List<Map> = [degPill, precPill]
+  if hasMem:
+    memTxt = eng.formatNumber(memVal, 4)
+    pills.add(_pill("M: {memTxt}", "#B45309", "#FFFBEB", "#FDE68A", "mem:mr"))
+  if not isDesktop:
+    sciLbl = if showSci: "f(x) ✓" else: "f(x)"
+    pills.add(_pill(sciLbl, if showSci: "#6D28D9" else: "#475569", if showSci: "#F5F3FF" else: "#F8FAFC", if showSci: "#DDD6FE" else: "#CBD5E1", "toggle_sci"))
+
+  topRow = ui.row(gap: 6.0, wrap: true, children: pills)
+  expr = "{data["expr"] ?? ""}"
+  lastEq = "{data["lastEquation"] ?? ""}"
+  res = "{data["result"] ?? "0"}"
+  err = "{data["errorMsg"] ?? ""}"
+
+  subLine = if err.isNotEmpty: err else if lastEq.isNotEmpty: lastEq else: _tr(data, "أدخل معادلة علمية", "Enter a scientific expression")
+  subCol = if err.isNotEmpty: "#DC2626" else: "#64748B"
+  mainLine = if expr.isNotEmpty and data["justEvaluated"] != true: expr else: res
+
+  readout = ui.ltr(child: ui.column(gap: 4.0, crossAlign: "end", children: [ui.text(subLine, size: 13.0, color: subCol, align: "end", maxLines: 1), ui.text(mainLine, size: if isDesktop: 38.0 else: 34.0, bold: true, color: "#0F172A", align: "end", tabular: true, maxLines: 2)]))
+
+  var livePreview = ""
+  if expr.isNotEmpty and data["justEvaluated"] != true:
+    try:
+      pv = eng.evaluateExpression(expr, deg)
+      livePreview = "= {eng.formatNumber(pv, prec)}"
+    catch e:
+      livePreview = ""
+
+  var cardChildren: List<Map> = [topRow, ui.sizedBox(height: 10.0), readout]
+  if livePreview.isNotEmpty:
+    cardChildren.add(ui.ltr(child: ui.text(livePreview, size: 15.0, bold: true, color: "#2563EB", align: "end", tabular: true, maxLines: 1)))
+
+  return ui.box(bg: "#FFFFFF", borderColor: "#DBEAFE", borderWidth: 1.5, radius: 22.0, padding: if isDesktop: 20.0 else: 16.0, shadowColor: "#1E3A8A14", shadowBlur: 18.0, child: ui.column(gap: 4.0, children: cardChildren))
+
+_buildMemoryRow() -> Map:
+  b0 = _sciBtn("MC", "mem:mc", "#F8FAFC", "#475569", "#E2E8F0", 36.0)
+  b1 = _sciBtn("MR", "mem:mr", "#F8FAFC", "#1D4ED8", "#DBEAFE", 36.0)
+  b2 = _sciBtn("M+", "mem:mplus", "#F8FAFC", "#047857", "#D1FAE5", 36.0)
+  b3 = _sciBtn("M−", "mem:mminus", "#F8FAFC", "#B45309", "#FDE68A", 36.0)
+  return ui.ltr(child: ui.row(gap: 7.0, children: [b0, b1, b2, b3]))
+
+_buildScientificPad(btnH: double) -> Map:
+  r1 = ui.row(gap: 7.0, children: [_sciBtn("sin", "fn:sin", "#ECFDF5", "#047857", "#A7F3D0", btnH), _sciBtn("cos", "fn:cos", "#ECFDF5", "#047857", "#A7F3D0", btnH), _sciBtn("tan", "fn:tan", "#ECFDF5", "#047857", "#A7F3D0", btnH), _sciBtn("√", "fn:sqrt", "#ECFDF5", "#047857", "#A7F3D0", btnH), _sciBtn("x²", "fn:sq", "#ECFDF5", "#047857", "#A7F3D0", btnH)])
+  r2 = ui.row(gap: 7.0, children: [_sciBtn("asin", "fn:asin", "#F0F9FF", "#0369A1", "#BAE6FD", btnH), _sciBtn("acos", "fn:acos", "#F0F9FF", "#0369A1", "#BAE6FD", btnH), _sciBtn("atan", "fn:atan", "#F0F9FF", "#0369A1", "#BAE6FD", btnH), _sciBtn("ln", "fn:ln", "#F0F9FF", "#0369A1", "#BAE6FD", btnH), _sciBtn("log", "fn:log", "#F0F9FF", "#0369A1", "#BAE6FD", btnH)])
+  r3 = ui.row(gap: 7.0, children: [_sciBtn("(", "key:(", "#F5F3FF", "#6D28D9", "#DDD6FE", btnH), _sciBtn(")", "key:)", "#F5F3FF", "#6D28D9", "#DDD6FE", btnH), _sciBtn("xʸ", "key:^", "#F5F3FF", "#6D28D9", "#DDD6FE", btnH), _sciBtn("π", "key:pi", "#F5F3FF", "#6D28D9", "#DDD6FE", btnH), _sciBtn("e", "key:e", "#F5F3FF", "#6D28D9", "#DDD6FE", btnH)])
+  r4 = ui.row(gap: 7.0, children: [_sciBtn("n!", "key:!", "#FFFBEB", "#B45309", "#FDE68A", btnH), _sciBtn("1/x", "fn:inv", "#FFFBEB", "#B45309", "#FDE68A", btnH), _sciBtn("|x|", "fn:abs", "#FFFBEB", "#B45309", "#FDE68A", btnH), _sciBtn("eˣ", "fn:exp", "#FFFBEB", "#B45309", "#FDE68A", btnH), _sciBtn("%", "key:%", "#FFFBEB", "#B45309", "#FDE68A", btnH)])
+  return ui.ltr(child: ui.column(gap: 7.0, children: [r1, r2, r3, r4]))
+
+_buildStandardPad(btnH: double) -> Map:
+  r1 = ui.row(gap: 8.0, children: [_keyBtn("calc_key_clear", "C", "clear", "#FEF2F2", "#DC2626", "#FECACA", btnH, 18.0, 1), _keyBtn("calc_key_back", "⌫", "backspace", "#FFF1F2", "#E11D48", "#FECDD3", btnH, 18.0, 1), _keyBtn("calc_key_neg", "±", "negate", "#EFF6FF", "#1D4ED8", "#BFDBFE", btnH, 18.0, 1), _keyBtn("calc_key_div", "÷", "key:/", "#EFF6FF", "#2563EB", "#BFDBFE", btnH, 22.0, 1)])
+  r2 = ui.row(gap: 8.0, children: [_keyBtn("calc_key_7", "7", "key:7", "#FFFFFF", "#0F172A", "#E2E8F0", btnH, 20.0, 1), _keyBtn("calc_key_8", "8", "key:8", "#FFFFFF", "#0F172A", "#E2E8F0", btnH, 20.0, 1), _keyBtn("calc_key_9", "9", "key:9", "#FFFFFF", "#0F172A", "#E2E8F0", btnH, 20.0, 1), _keyBtn("calc_key_mul", "×", "key:*", "#EFF6FF", "#2563EB", "#BFDBFE", btnH, 22.0, 1)])
+  r3 = ui.row(gap: 8.0, children: [_keyBtn("calc_key_4", "4", "key:4", "#FFFFFF", "#0F172A", "#E2E8F0", btnH, 20.0, 1), _keyBtn("calc_key_5", "5", "key:5", "#FFFFFF", "#0F172A", "#E2E8F0", btnH, 20.0, 1), _keyBtn("calc_key_6", "6", "key:6", "#FFFFFF", "#0F172A", "#E2E8F0", btnH, 20.0, 1), _keyBtn("calc_key_sub", "−", "key:-", "#EFF6FF", "#2563EB", "#BFDBFE", btnH, 22.0, 1)])
+  r4 = ui.row(gap: 8.0, children: [_keyBtn("calc_key_1", "1", "key:1", "#FFFFFF", "#0F172A", "#E2E8F0", btnH, 20.0, 1), _keyBtn("calc_key_2", "2", "key:2", "#FFFFFF", "#0F172A", "#E2E8F0", btnH, 20.0, 1), _keyBtn("calc_key_3", "3", "key:3", "#FFFFFF", "#0F172A", "#E2E8F0", btnH, 20.0, 1), _keyBtn("calc_key_add", "+", "key:+", "#EFF6FF", "#2563EB", "#BFDBFE", btnH, 22.0, 1)])
+  r5 = ui.row(gap: 8.0, children: [_keyBtn("calc_key_0", "0", "key:0", "#FFFFFF", "#0F172A", "#E2E8F0", btnH, 20.0, 2), _keyBtn("calc_key_dot", ".", "key:.", "#FFFFFF", "#0F172A", "#E2E8F0", btnH, 22.0, 1), _equalsBtn(btnH)])
+  return ui.ltr(child: ui.column(gap: 8.0, children: [r1, r2, r3, r4, r5]))
+
+_buildHistoryListWidget(data: Map, compact: bool) -> Map:
+  cnt = data["histCount"] ?? 0
+  if cnt <= 0:
+    empty = ui.column(gap: 6.0, crossAlign: "center", children: [ui.icon("history", size: 32.0, color: "#94A3B8"), ui.text(_tr(data, "لا توجد عمليات محفوظة بعد", "No saved calculations yet"), size: 13.0, color: "#64748B", align: "center")])
+    return ui.box(bg: "#FFFFFF", borderColor: "#E2E8F0", borderWidth: 1.0, radius: 16.0, padding: 20.0, child: empty)
+  var items: List<Map> = []
+  var i = 0
+  while i < cnt:
+    ex = "{data["hExpr_{i}"] ?? ""}"
+    rs = "{data["hRes_{i}"] ?? ""}"
+    if ex.isNotEmpty:
+      row = ui.ltr(child: ui.column(gap: 2.0, crossAlign: "end", children: [ui.text("{ex} =", size: 12.0, color: "#64748B", align: "end", maxLines: 1), ui.text(rs, size: if compact: 17.0 else: 20.0, bold: true, color: "#1D4ED8", align: "end", tabular: true, maxLines: 1)]))
+      items.add(ui.box(key: "hist_item_{i}", bg: "#FFFFFF", borderColor: "#E2E8F0", borderWidth: 1.0, radius: 14.0, px: 14.0, py: 10.0, onTap: "recall:{i}", child: row))
+    i += 1
+  return ui.column(gap: 8.0, children: items)
+
+_buildCalcScreen(data: Map, isDesktop: bool) -> Map:
+  display = _buildDisplayCard(data, isDesktop)
+  memRow = _buildMemoryRow()
+  if isDesktop:
+    leftCol = ui.column(gap: 12.0, children: [display, memRow, _buildScientificPad(44.0), _buildStandardPad(52.0)])
+    tapeHeader = ui.row(gap: 8.0, align: "between", crossAlign: "center", children: [ui.expanded(child: ui.text(_tr(data, "السجل الحي", "Live Tape"), size: 14.0, bold: true, color: "#0F172A", maxLines: 1)), ui.button(label: _tr(data, "مسح", "Clear"), icon: "delete", outlined: true, onTap: "clear_history")])
+    rightPanel = ui.box(bg: "#F8FAFC", borderColor: "#E2E8F0", borderWidth: 1.0, radius: 20.0, padding: 14.0, child: ui.column(gap: 10.0, children: [tapeHeader, _buildHistoryListWidget(data, true)]))
+    return ui.column(gap: 14.0, padding: 18.0, scroll: true, children: [ui.row(gap: 16.0, crossAlign: "start", children: [ui.expanded(flex: 3, child: leftCol), ui.expanded(flex: 2, child: rightPanel)])])
+
+  var mobileChildren: List<Map> = [display, memRow]
+  if data["showSciMobile"] == true:
+    mobileChildren.add(_buildScientificPad(32.0))
+  mobileChildren.add(_buildStandardPad(42.0))
+  return ui.column(gap: 7.0, padding: 10.0, scroll: true, children: mobileChildren)
+
+_unitResultRow(lbl: String, valueText: String, accent: String) -> Map:
+  return ui.box(bg: "#FFFFFF", borderColor: "#E2E8F0", borderWidth: 1.0, radius: 14.0, px: 14.0, py: 12.0, child: ui.row(gap: 8.0, align: "between", crossAlign: "center", children: [ui.expanded(child: ui.text(lbl, size: 13.0, bold: true, color: "#334155", maxLines: 1)), ui.text(valueText, size: 16.0, bold: true, color: accent, tabular: true, maxLines: 1)]))
+
+_buildUnitsScreen(data: Map, isDesktop: bool) -> Map:
+  cat = "{data["unitCat"] ?? "length"}"
+  inp = (data["unitInput"] ?? 100.0) * 1.0
+  swapped = data["unitSwapped"] == true
+  prec = data["precision"] ?? 4
+
+  cats = ui.row(gap: 6.0, wrap: true, children: [ui.chip(label: _tr(data, "الطول", "Length"), selected: cat == "length", onTap: "unit_cat:length"), ui.chip(label: _tr(data, "الكتلة", "Mass"), selected: cat == "mass", onTap: "unit_cat:mass"), ui.chip(label: _tr(data, "الحرارة", "Temp"), selected: cat == "temp", onTap: "unit_cat:temp"), ui.chip(label: _tr(data, "البيانات", "Data"), selected: cat == "data", onTap: "unit_cat:data"), ui.chip(label: _tr(data, "السرعة", "Speed"), selected: cat == "speed", onTap: "unit_cat:speed")])
+
+  presets = ui.row(gap: 6.0, wrap: true, children: [ui.chip(label: "1", onTap: "unit_set:1"), ui.chip(label: "10", onTap: "unit_set:10"), ui.chip(label: "25", onTap: "unit_set:25"), ui.chip(label: "100", onTap: "unit_set:100"), ui.chip(label: "500", onTap: "unit_set:500"), ui.button(label: _tr(data, "عكس", "Swap"), icon: "swap", outlined: true, onTap: "unit_swap")])
+
+  valCard = ui.box(bg: "#FFFFFF", borderColor: "#DBEAFE", borderWidth: 1.5, radius: 18.0, padding: 16.0, child: ui.column(gap: 10.0, children: [ui.row(gap: 8.0, align: "between", children: [ui.expanded(child: ui.text(_tr(data, "القيمة المدخلة", "Input Value"), size: 13.0, bold: true, color: "#475569", maxLines: 1)), ui.text(eng.formatNumber(inp, 2), size: 24.0, bold: true, color: "#1D4ED8", tabular: true)]), ui.slider(key: "unit_slider", value: if inp < 0.0: 0.0 else if inp > 1000.0: 1000.0 else: inp, min: 0.0, max: 1000.0, divisions: 100, label: eng.formatNumber(inp, 1), onChanged: "unit_slider"), presets]))
+
+  var rows: List<Map> = []
+  if cat == "length":
+    if not swapped:
+      rows.add(_unitResultRow(_tr(data, "متر (m) → كيلومتر (km)", "Meters → Kilometers"), "{eng.formatNumber(inp / 1000.0, prec)} km", "#2563EB"))
+      rows.add(_unitResultRow(_tr(data, "متر (m) → قدم (ft)", "Meters → Feet"), "{eng.formatNumber(inp * 3.28084, prec)} ft", "#059669"))
+      rows.add(_unitResultRow(_tr(data, "متر (m) → ميل (mi)", "Meters → Miles"), "{eng.formatNumber(inp * 0.000621371, prec)} mi", "#7C3AED"))
+      rows.add(_unitResultRow(_tr(data, "متر (m) → بوصة (in)", "Meters → Inches"), "{eng.formatNumber(inp * 39.3701, prec)} in", "#D97706"))
+    else:
+      rows.add(_unitResultRow(_tr(data, "ميل (mi) → كيلومتر (km)", "Miles → Kilometers"), "{eng.formatNumber(inp * 1.60934, prec)} km", "#2563EB"))
+      rows.add(_unitResultRow(_tr(data, "قدم (ft) → متر (m)", "Feet → Meters"), "{eng.formatNumber(inp * 0.3048, prec)} m", "#059669"))
+      rows.add(_unitResultRow(_tr(data, "بوصة (in) → سنتيمتر (cm)", "Inches → Centimeters"), "{eng.formatNumber(inp * 2.54, prec)} cm", "#7C3AED"))
+  else if cat == "mass":
+    if not swapped:
+      rows.add(_unitResultRow(_tr(data, "كغ (kg) → باوند (lb)", "Kilograms → Pounds"), "{eng.formatNumber(inp * 2.20462, prec)} lb", "#2563EB"))
+      rows.add(_unitResultRow(_tr(data, "كغ (kg) → غرام (g)", "Kilograms → Grams"), "{eng.formatNumber(inp * 1000.0, prec)} g", "#059669"))
+      rows.add(_unitResultRow(_tr(data, "كغ (kg) → أونصة (oz)", "Kilograms → Ounces"), "{eng.formatNumber(inp * 35.274, prec)} oz", "#7C3AED"))
+    else:
+      rows.add(_unitResultRow(_tr(data, "باوند (lb) → كغ (kg)", "Pounds → Kilograms"), "{eng.formatNumber(inp * 0.453592, prec)} kg", "#2563EB"))
+      rows.add(_unitResultRow(_tr(data, "أونصة (oz) → غرام (g)", "Ounces → Grams"), "{eng.formatNumber(inp * 28.3495, prec)} g", "#059669"))
+  else if cat == "temp":
+    if not swapped:
+      rows.add(_unitResultRow(_tr(data, "مئوي (°C) → فهرنهايت (°F)", "Celsius → Fahrenheit"), "{eng.formatNumber(inp * 1.8 + 32.0, prec)} °F", "#DC2626"))
+      rows.add(_unitResultRow(_tr(data, "مئوي (°C) → كلفن (K)", "Celsius → Kelvin"), "{eng.formatNumber(inp + 273.15, prec)} K", "#2563EB"))
+    else:
+      rows.add(_unitResultRow(_tr(data, "فهرنهايت (°F) → مئوي (°C)", "Fahrenheit → Celsius"), "{eng.formatNumber((inp - 32.0) * 5.0 / 9.0, prec)} °C", "#2563EB"))
+      rows.add(_unitResultRow(_tr(data, "كلفن (K) → مئوي (°C)", "Kelvin → Celsius"), "{eng.formatNumber(inp - 273.15, prec)} °C", "#059669"))
+  else if cat == "data":
+    rows.add(_unitResultRow(_tr(data, "ميجابايت (MB) → جيجابايت (GB)", "MB → GB"), "{eng.formatNumber(inp / 1024.0, prec)} GB", "#2563EB"))
+    rows.add(_unitResultRow(_tr(data, "ميجابايت (MB) → كيلوبايت (KB)", "MB → KB"), "{eng.formatNumber(inp * 1024.0, prec)} KB", "#059669"))
+    rows.add(_unitResultRow(_tr(data, "جيجابايت (GB) → تيرابايت (TB)", "GB → TB"), "{eng.formatNumber(inp / 1024.0, prec)} TB", "#7C3AED"))
+  else:
+    rows.add(_unitResultRow(_tr(data, "كم/س → ميل/س (mph)", "km/h → mph"), "{eng.formatNumber(inp * 0.621371, prec)} mph", "#2563EB"))
+    rows.add(_unitResultRow(_tr(data, "كم/س → متر/ثانية (m/s)", "km/h → m/s"), "{eng.formatNumber(inp / 3.6, prec)} m/s", "#059669"))
+    rows.add(_unitResultRow(_tr(data, "عقدة (kt) → كم/س", "Knots → km/h"), "{eng.formatNumber(inp * 1.852, prec)} km/h", "#D97706"))
+
+  return ui.column(gap: 12.0, padding: if isDesktop: 20.0 else: 14.0, scroll: true, children: [ui.heading(_tr(data, "محوّل الوحدات العلمي", "Scientific Unit Converter"), level: 2), cats, valCard, ui.column(gap: 8.0, children: rows)])
+
+_buildHistoryScreen(data: Map, isDesktop: bool) -> Map:
+  header = ui.row(gap: 8.0, align: "between", crossAlign: "center", children: [ui.expanded(child: ui.heading(_tr(data, "سجل العمليات المحفوظة", "Saved History"), level: 2)), ui.button(key: "btn_clear_hist", label: _tr(data, "مسح الكل", "Clear All"), icon: "delete", outlined: true, onTap: "clear_history")])
+  hint = ui.text(_tr(data, "اضغط على أي نتيجة لاستدعائها مباشرة في الحاسبة. يُحفظ السجل تلقائياً في مجلد التطبيق.", "Tap any saved result to recall it into the calculator. Persisted via quds:storage."), size: 12.5, color: "#64748B")
+  return ui.column(gap: 12.0, padding: if isDesktop: 20.0 else: 14.0, scroll: true, children: [header, hint, _buildHistoryListWidget(data, false)])
+
+_buildSettingsScreen(data: Map, isDesktop: bool) -> Map:
+  prec = data["precision"] ?? 6
+  trStyle = "{data["transition"] ?? "fadeThrough"}"
+  deg = data["degMode"] == true
+
+  tAr = ui.toggle(key: "calc_toggle_ar", label: _tr(data, "اللغة العربية واتجاه RTL", "Arabic Language & RTL"), subtitle: _tr(data, "تبديل فوري بين العربية والإنجليزية مع حفظ دائم", "Instant RTL/LTR switch persisted across restarts"), value: data["ar"] == true, onChanged: "toggle_lang")
+  tDeg = ui.toggle(key: "calc_toggle_deg", label: _tr(data, "وحدة الزوايا: الدرجات (DEG)", "Angle Mode: Degrees (DEG)"), subtitle: _tr(data, "عند الإيقاف تعمل الدوال المثلثية بالراديان (RAD)", "Switch off to evaluate trigonometry in Radians (RAD)"), value: deg, onChanged: "toggle_angle")
+
+  precRow = ui.row(gap: 6.0, wrap: true, children: [ui.chip(label: "2", selected: prec == 2, onTap: "prec:2"), ui.chip(label: "4", selected: prec == 4, onTap: "prec:4"), ui.chip(label: "6", selected: prec == 6, onTap: "prec:6"), ui.chip(label: "8", selected: prec == 8, onTap: "prec:8")])
+  trRow = ui.row(gap: 6.0, wrap: true, children: [ui.chip(label: "FadeThrough", selected: trStyle == "fadeThrough", onTap: "trans:fadeThrough"), ui.chip(label: "Slide", selected: trStyle == "slide", onTap: "trans:slide"), ui.chip(label: "SlideUp", selected: trStyle == "slideUp", onTap: "trans:slideUp"), ui.chip(label: "Scale", selected: trStyle == "scale", onTap: "trans:scale"), ui.chip(label: _tr(data, "انتقال مخصّص", "Custom Spring"), selected: trStyle == "custom", onTap: "trans:custom")])
+
+  card1 = ui.card(title: _tr(data, "اللغة والزوايا والدقة", "Language, Angles & Precision"), body: ui.column(gap: 8.0, children: [tAr, tDeg, ui.text(_tr(data, "عدد الخانات العشرية:", "Decimal Precision:"), size: 12.5, bold: true, color: "#475569"), precRow]))
+  card2 = ui.card(title: _tr(data, "حركات التنقل بين الشاشات", "Screen Transitions (ui.transition)"), subtitle: _tr(data, "جرّب حركات فلاتر الجاهزة أو الانتقال المخصّص من المطوّر", "Choose built-in Flutter transitions or developer custom animation"), body: trRow)
+  card3 = ui.card(title: _tr(data, "عن آلة قدس العلمية (.qapp)", "About Quds Prism Calc (.qapp)"), body: ui.column(gap: 6.0, children: [ui.listTile(title: _tr(data, "الواجهة والتصميم", "Light Mode UI"), subtitle: _tr(data, "واجهة نهارية فاتحة متجاوبة للجوال وسطح المكتب", "Radiant light theme responsive for Mobile & Desktop"), icon: "sparkle"), ui.listTile(title: _tr(data, "التخزين المحلي الدائم", "Persistent Storage"), subtitle: "quds:storage · QAPP1 · Ed25519 Signed", icon: "shield")]))
+
+  return ui.column(gap: 12.0, padding: if isDesktop: 20.0 else: 14.0, scroll: true, children: [ui.heading(_tr(data, "الإعدادات والتخصيص", "Settings & Personalization"), level: 2), card1, card2, card3])
+
+_wrapTransition(data: Map, routeKey: String, screenNode: Map) -> Map:
+  kind = "{data["transition"] ?? "fadeThrough"}"
+  if kind == "custom":
+    return ui.transition(routeKey: routeKey, preset: "custom", durationMs: 320, curve: "easeOutBack", beginOffsetX: 0.09, beginOffsetY: 0.04, beginScale: 0.93, beginOpacity: 0.0, child: screenNode)
+  return ui.transition(routeKey: routeKey, preset: kind, durationMs: 250, curve: "easeOutCubic", child: screenNode)
+
+buildAppRoot(data: Map) -> Map:
+  eng.ensureState(data)
+  vpW = data["_width"] ?? 390.0
+  isDesktop = vpW >= 740.0
+  scr = "{data["screen"] ?? "calc"}"
+  rawScreen = if scr == "units": _buildUnitsScreen(data, isDesktop) else if scr == "history": _buildHistoryScreen(data, isDesktop) else if scr == "settings": _buildSettingsScreen(data, isDesktop) else: _buildCalcScreen(data, isDesktop)
+  animatedScreen = _wrapTransition(data, scr, rawScreen)
+
+  if isDesktop:
+    n0 = _navItem(data, "calc", "الحاسبة العلمية", "Scientific Calc", "calculate", true)
+    n1 = _navItem(data, "units", "محوّل الوحدات", "Unit Converter", "swap", true)
+    n2 = _navItem(data, "history", "سجل العمليات", "History Tape", "history", true)
+    n3 = _navItem(data, "settings", "الإعدادات", "Settings", "settings", true)
+    brand = ui.row(gap: 8.0, crossAlign: "center", children: [ui.icon("science", size: 22.0, color: "#2563EB"), ui.expanded(child: ui.text(_tr(data, "آلة قدس العلمية", "Quds Prism Calc"), size: 16.0, bold: true, color: "#0F172A", maxLines: 1))])
+    sideCol = ui.column(gap: 8.0, mainSize: "max", children: [brand, ui.badge(label: _tr(data, "وضع نهاري فاتح · .qapp", "Light Mode · .qapp"), tone: "accent"), ui.divider(height: 16.0), n0, n1, n2, n3])
+    sidebar = ui.box(width: 244.0, bg: "#FFFFFF", borderColor: "#E2E8F0", borderWidth: 1.0, padding: 14.0, child: sideCol)
+    return ui.page(theme: "light", rtl: data["ar"] == true, bg: "#F4F7FC", body: ui.row(mainSize: "max", crossAlign: "stretch", children: [sidebar, ui.expanded(child: animatedScreen)]))
+
+  m0 = _navItem(data, "calc", "الحاسبة", "Calc", "calculate", false)
+  m1 = _navItem(data, "units", "الوحدات", "Units", "swap", false)
+  m2 = _navItem(data, "history", "السجل", "History", "history", false)
+  m3 = _navItem(data, "settings", "الإعدادات", "Settings", "settings", false)
+  bottomBar = ui.box(bg: "#FFFFFF", borderColor: "#E2E8F0", borderWidth: 1.0, px: 8.0, py: 6.0, child: ui.row(gap: 4.0, children: [m0, m1, m2, m3]))
+  return ui.page(theme: "light", rtl: data["ar"] == true, bg: "#F4F7FC", bottomBar: bottomBar, body: animatedScreen)

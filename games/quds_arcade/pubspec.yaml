@@ -1,7 +1,7 @@
 name: quds_arcade
-description: Quds Arcade — Unified Categorized Gaming Hub bringing together Quds Horizon 3D, 5 brand-new RPG games, and all 72+ Quds Studio 2D & 3D games in a high-craft gaming UI.
+description: Quds Arcade — Curated, duplicate-free 2D & 3D flagship Quds gaming gallery with a calm editorial UI, full Studio-grade project file explorer & code editor, and standalone .qpkg/.zip/.qproj game packaging & export (100% written in Quds).
 publish_to: none
-version: 1.0.0+1
+version: 2.0.0+2
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -9,6 +9,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  path_provider: ^2.1.6
   quds:
     git:
       url: https://github.com/MohammedAsaadAsaad/quds_lang.git
@@ -40,6 +41,14 @@ flutter:
     - assets/arcade/rpg_chronicles.jpg
     - assets/arcade/rpg_sky.jpg
     - assets/arcade/rpg_cyber.jpg
+    - assets/arcade/cover_sky_kingdom_3d.jpg
+    - assets/arcade/cover_open_rally_3d.jpg
+    - assets/arcade/cover_billiards_3d.jpg
+    - assets/arcade/cover_canyon_golf_3d.jpg
+    - assets/arcade/cover_citadel_defense_2d.jpg
+    - assets/arcade/cover_cavern_climber_2d.jpg
+    - assets/arcade/cover_prism_laser_2d.jpg
+    - assets/arcade/cover_archer_siege_2d.jpg
     - assets/textures/hero_icon.jpg
     - assets/textures/splash_hero.jpg
     - assets/textures/road_dawn.jpg

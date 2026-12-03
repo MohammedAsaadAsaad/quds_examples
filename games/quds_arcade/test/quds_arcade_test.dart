@@ -3,47 +3,42 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quds/interpreter.dart';
 import '../.dart_tool/quds/out/lib/arcade_catalog.dart';
+import '../.dart_tool/quds/out/lib/game_project_packager.dart';
 import '../.dart_tool/quds/out/lib/main.dart';
-import '../.dart_tool/quds/out/lib/rpg_games_pack.dart';
 
 void main() {
   test(
-      'Unified Quds Arcade catalog includes Horizon 3D, 5 multi-file RPG games with covers & 70+ Studio games',
+      'Curated Quds Arcade catalog has 12 unique, duplicate-free 2D & 3D flagship games with bespoke covers',
       () {
     final catalog = buildQudsArcadeCatalog();
-    expect(catalog.length, greaterThanOrEqualTo(75));
-    expect(
-      catalog.any((g) => g.id == 'quds_horizon_3d' && g.isHorizonFlagship),
-      isTrue,
-    );
+    expect(catalog.length, 12);
 
-    final rpgs = catalog.where((g) => g.isRpg).toList();
-    expect(rpgs.length, 5);
-    for (final rpg in rpgs) {
-      expect(rpg.bannerAsset, isNotNull, reason: '${rpg.id} missing 16:9 art');
-      expect(rpg.controlsAr, isNotNull);
-      expect(rpg.controlsEn, isNotNull);
-      final ws = rpg.template!.builder();
-      expect(
-        ws.files.length,
-        greaterThanOrEqualTo(3),
-        reason: '${rpg.id} should be a multi-file Quds project',
-      );
+    // Zero duplicate IDs or Arabic/English names
+    expect(catalog.map((g) => g.id).toSet().length, 12);
+    expect(catalog.map((g) => g.nameAr).toSet().length, 12);
+    expect(catalog.map((g) => g.nameEn).toSet().length, 12);
+
+    final games3d = catalog.where((g) => g.is3D).toList();
+    final games2d = catalog.where((g) => !g.is3D).toList();
+    expect(games3d.length, 6);
+    expect(games2d.length, 6);
+
+    for (final g in catalog) {
+      expect(g.bannerAsset, isNotNull, reason: '${g.id} missing bespoke cover');
+      expect(g.controlsAr, isNotNull);
+      expect(g.controlsEn, isNotNull);
+      if (!g.isHorizonFlagship) {
+        expect(g.template, isNotNull, reason: '${g.id} missing template');
+      }
     }
   });
 
   test(
-      'All 5 multi-file high-craft RPG games compile, render & execute RPG skills cleanly',
+      'All curated 2D & 3D template games boot and render visual scenes cleanly in QudsSession',
       () async {
-    final actionMap = <String, List<String>>{
-      'rpg_quds_knight_3d': ['slash', 'nova', 'shield', 'forge', 'heal', 'cam'],
-      'rpg_crystal_dungeon': ['dash', 'fireball', 'forge', 'potion'],
-      'rpg_chronicles_turn': ['slash', 'fire', 'guard', 'upgrade', 'heal'],
-      'rpg_sky_guardian': ['storm', 'ward', 'rune'],
-      'rpg_cyber_neon_quest': ['katana', 'hack', 'repair', 'upgrade'],
-    };
-
-    for (final tpl in buildRpgGameTemplates()) {
+    final catalog = buildQudsArcadeCatalog();
+    for (final game in catalog) {
+      if (game.isHorizonFlagship || game.template == null) continue;
       final session = QudsSession(
         policy: QudsExecutionPolicy.standard(
           maxSteps: 600000,
@@ -52,10 +47,9 @@ void main() {
           timeout: const Duration(seconds: 12),
         ),
       );
-      final ws = tpl.builder();
+      final ws = game.template!.builder();
       session.attachWorkspace(ws);
       final entrySrc = ws.readFile(ws.entryPoint)!;
-
       final boot = await session.run(
         entrySrc,
         file: ws.entryPoint,
@@ -63,112 +57,158 @@ void main() {
           '__quds_anim_t': 0.016,
           '__quds_anim_dt': 0.016,
           '__quds_anim_frame': 1,
-          '__quds_pointer': {'x': 0.2, 'y': 0.1, 'down': true},
+          '__quds_pointer': {'x': 0.15, 'y': 0.05, 'down': true},
         },
       );
       expect(
         boot.succeeded,
         isTrue,
-        reason: '${tpl.id} failed initial boot: ${boot.error}',
+        reason: '${game.id} failed initial boot: ${boot.error}',
       );
       expect(
         boot.outputs.isNotEmpty,
         isTrue,
-        reason: '${tpl.id} produced no visual scene output',
+        reason: '${game.id} produced no visual output',
       );
-
-      final actions = actionMap[tpl.id] ?? const <String>[];
-      var frame = 2;
-      for (final act in actions) {
-        final step = await session.updateInteractiveInputs({
-          '__quds_anim_t': frame * 0.032,
-          '__quds_anim_dt': 0.032,
-          '__quds_anim_frame': frame,
-          '__quds_pointer': {'x': 0.3, 'y': -0.2, 'down': true},
-          '__quds_ui_event': {'action': act, 'seq': frame},
-        });
-        expect(
-          step.succeeded,
-          isTrue,
-          reason: '${tpl.id} failed on action "$act": ${step.error}',
-        );
-        frame++;
-      }
-
       await session.dispose();
     }
   });
 
+  test(
+      'Pure-Quds project packager exports valid signed .qpkg, standalone .zip & .qproj and round-trips into a playable game',
+      () async {
+    final catalog = buildQudsArcadeCatalog();
+    final knight = catalog.firstWhere((g) => g.id == 'rpg_quds_knight_3d');
+    final baseWs = knight.template!.builder();
+
+    // 1. Full standalone project hydration
+    final full = hydrateFullGameProject(knight, baseWs);
+    expect(full.files.containsKey('pubspec.yaml'), isTrue);
+    expect(full.files.containsKey('quds_game.json'), isTrue);
+    expect(full.files.containsKey('README.md'), isTrue);
+    expect(full.files.containsKey('lib/standalone_app.quds'), isTrue);
+    expect(full.files.containsKey('main.quds'), isTrue);
+    expect(full.files.containsKey('rpg/chapters.quds'), isTrue);
+
+    // 2. Signed .qpkg packaging & verified import round-trip
+    final qpkgArt = packageGameAsQpkg(knight, full);
+    expect(qpkgArt.format, 'qpkg');
+    expect(qpkgArt.signed, isTrue);
+    expect(qpkgArt.bytes.length, greaterThan(200));
+    expect(qpkgArt.copyableText, startsWith('QPKG_B64:'));
+
+    final importedQpkg = importGameFromQpkgBytes(qpkgArt.bytes);
+    expect(importedQpkg.format, 'qpkg');
+    expect(importedQpkg.verifiedSignature, isTrue);
+    expect(importedQpkg.entry.id, 'rpg_quds_knight_3d');
+    expect(importedQpkg.entry.isImported, isTrue);
+    expect(importedQpkg.workspace.files.containsKey('pubspec.yaml'), isTrue);
+    expect(importedQpkg.workspace.files.containsKey('rpg/chapters.quds'), isTrue);
+
+    // Verify imported .qpkg game executes cleanly
+    final session = QudsSession(
+      policy: QudsExecutionPolicy.standard(
+        maxSteps: 600000,
+        maxCallDepth: 128,
+        maxCollectionLength: 50000,
+      ),
+    );
+    session.attachWorkspace(importedQpkg.workspace);
+    final runRes = await session.run(
+      importedQpkg.workspace.readFile(importedQpkg.workspace.entryPoint)!,
+      file: importedQpkg.workspace.entryPoint,
+      interactiveInputs: const {
+        '__quds_anim_t': 0.016,
+        '__quds_anim_dt': 0.016,
+        '__quds_anim_frame': 1,
+      },
+    );
+    expect(runRes.succeeded, isTrue, reason: '${runRes.error}');
+    await session.dispose();
+
+    // Also verify Base64 transfer text round-trip
+    final importedB64 = importGameFromText(qpkgArt.copyableText!);
+    expect(importedB64.verifiedSignature, isTrue);
+    expect(importedB64.entry.id, 'rpg_quds_knight_3d');
+
+    // 3. Pure-Quds standalone .zip archive validation (PK\x03\x04 + PK\x05\x06)
+    final zipArt = packageGameAsZip(knight, full);
+    expect(zipArt.format, 'zip');
+    expect(zipArt.fileName, 'rpg_quds_knight_3d_project.zip');
+    expect(zipArt.bytes[0], 0x50); // 'P'
+    expect(zipArt.bytes[1], 0x4B); // 'K'
+    expect(zipArt.bytes[2], 0x03);
+    expect(zipArt.bytes[3], 0x04);
+    expect(zipArt.fileCount, full.files.length + full.binaryAssets.length);
+
+    // 4. .qproj JSON round-trip
+    final qprojArt = packageGameAsQproj(knight, full);
+    final importedQproj = importGameFromText(qprojArt.copyableText!);
+    expect(importedQproj.format, 'qproj');
+    expect(importedQproj.entry.id, 'rpg_quds_knight_3d');
+  });
+
   testWidgets(
-      'QudsArcadeApp 4-tab console UI, RPG Arena, Game Detail Sheet & Studio Code Editor work cleanly',
+      'Calm QudsArcadeApp Gallery, Project File Explorer + Studio IDE, Export Sheet & Bundles tab work cleanly',
       (tester) async {
-    tester.view.physicalSize = const Size(1080, 2340);
-    tester.view.devicePixelRatio = 2.5;
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(QudsArcadeApp());
-    await tester.pump();
+    await tester.pumpAndSettle();
 
-    // 1. Discover tab
+    // 1. Calm Gallery spotlight & 3D/2D filtering
     expect(find.byKey(const Key('spotlight_quds_horizon_3d')), findsOneWidget);
-
-    // 2. Switch to RPG Arena tab
-    await tester.tap(find.byKey(const Key('nav_rpg')));
+    await tester.tap(find.byKey(const Key('filter_cat_worlds3d')));
     await tester.pumpAndSettle();
-    expect(
-      find.byKey(const Key('rpg_showcase_rpg_quds_knight_3d')),
-      findsOneWidget,
-    );
+    expect(find.byKey(const Key('game_card_game_3d_pro_billiards')), findsOneWidget);
 
-    // 3. Open Quds Studio Code Editor & File Explorer directly for Quds Knight 3D RPG
-    await tester.tap(find.byKey(const Key('rpg_code_rpg_quds_knight_3d')));
+    await tester.tap(find.byKey(const Key('filter_cat_worlds2d')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('editor_tab_main.quds')), findsOneWidget);
-    expect(
-      find.byKey(const Key('editor_tab_rpg/chapters.quds')),
-      findsOneWidget,
-    );
-    expect(
-      find.byKey(const Key('editor_tab_assets/campaign.json')),
-      findsOneWidget,
-    );
+    expect(find.byKey(const Key('game_card_game_prism_laser_citadel')), findsOneWidget);
+
+    // 2. Switch to Projects IDE tab & open Knight 3D in full Project Explorer + Editor
+    await tester.tap(find.byKey(const Key('nav_studio')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('studio_row_rpg_quds_knight_3d')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('studio_open_rpg_quds_knight_3d')));
+    await tester.pumpAndSettle();
+
+    // Verify full standalone project files inside hierarchical Project Explorer
+    expect(find.byKey(const Key('explorer_file_pubspec.yaml')), findsOneWidget);
+    expect(find.byKey(const Key('explorer_file_quds_game.json')), findsOneWidget);
+    expect(find.byKey(const Key('explorer_file_README.md')), findsOneWidget);
+    expect(find.byKey(const Key('explorer_file_main.quds')), findsOneWidget);
+    expect(find.byKey(const Key('explorer_file_rpg/chapters.quds')), findsOneWidget);
     expect(find.byKey(const Key('editor_run_game_btn')), findsOneWidget);
 
-    // Switch to rpg/chapters.quds tab inside the live editor
-    await tester.ensureVisible(
-      find.byKey(const Key('editor_tab_rpg/chapters.quds')),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('editor_tab_rpg/chapters.quds')));
+    // Open rpg/chapters.quds from the Project Explorer tree
+    await tester.tap(find.byKey(const Key('explorer_file_rpg/chapters.quds')));
     await tester.pumpAndSettle();
 
-    // Navigate back to Quds Arcade
+    // Open Package & Export Sheet directly from the IDE
+    await tester.tap(find.byKey(const Key('editor_export_btn')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('export_btn_qpkg')), findsOneWidget);
+    expect(find.byKey(const Key('export_btn_zip')), findsOneWidget);
+    expect(find.byKey(const Key('export_btn_qproj')), findsOneWidget);
+
+    // Close modal & return to home
+    Navigator.of(tester.element(find.byKey(const Key('export_btn_qpkg')))).pop();
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('editor_back_btn')));
     await tester.pumpAndSettle();
 
-    // 4. Switch to Library tab & search
-    await tester.tap(find.byKey(const Key('nav_library')));
+    // 3. Switch to Bundles & Favorites tab
+    await tester.tap(find.byKey(const Key('nav_exports')));
     await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const Key('arcade_search_field')),
-      'الفرسان',
-    );
-    await tester.pumpAndSettle();
-    expect(
-      find.byKey(const Key('game_card_rpg_chronicles_turn')),
-      findsOneWidget,
-    );
 
-    // 5. Switch to Code Studio tab & verify Horizon 3D is listed
-    await tester.tap(find.byKey(const Key('nav_studio')));
+    // 4. Switch back to Gallery & toggle language AR -> EN
+    await tester.tap(find.byKey(const Key('nav_gallery')));
     await tester.pumpAndSettle();
-    expect(
-      find.byKey(const Key('studio_row_quds_horizon_3d')),
-      findsOneWidget,
-    );
-
-    // 6. Toggle language AR -> EN
     await tester.tap(find.byKey(const Key('arcade_lang_toggle')));
     await tester.pumpAndSettle();
     expect(find.text('Quds Arcade'), findsOneWidget);

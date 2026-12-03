@@ -1,0 +1,1104 @@
+# نظام تحزيم وتصدير واستيراد ألعاب قدس كمشاريع مستقلة (.qpkg / .zip / .qproj) — مكتوب 100% بلغة قدس (Quds 1.2)
+use dart:convert
+use dart:io
+use dart:typed_data
+use package:flutter/material.dart
+use package:flutter/services.dart
+use package:path_provider/path_provider.dart
+use package:quds/interpreter.dart
+use package:quds_studio/project_templates.dart
+use arcade_catalog
+
+class GameBundleArtifact:
+  format: String required
+  fileName: String required
+  bytes: Uint8List required
+  sha256Hex: String required
+  fileCount: int required
+  signed: bool = false
+  savedPath: String? = null
+  copyableText: String? = null
+
+class SavedBundleRecord:
+  fileName: String required
+  path: String required
+  format: String required
+  byteSize: int required
+
+class ImportedGameResult:
+  entry: ArcadeGameEntry required
+  workspace: QudsWorkspace required
+  format: String required
+  verifiedSignature: bool = false
+  sha256Hex: String = ""
+
+_sanitizePackageName(raw: String) -> String:
+  lower = raw.toLowerCase()
+  buf = StringBuffer()
+  var i = 0
+  while i < lower.length:
+    code = lower.codeUnitAt(i)
+    isAlpha = code >= 97 and code <= 122
+    isDigit = code >= 48 and code <= 57
+    if isAlpha or isDigit or code == 95:
+      buf.writeCharCode(code)
+    else:
+      buf.write("_")
+    i += 1
+  out = buf.toString()
+  if out.isEmpty:
+    return "quds_standalone_game"
+  first = out.codeUnitAt(0)
+  if first >= 48 and first <= 57:
+    return "game_{out}"
+  return out
+
+_buildStandalonePubspec(game: ArcadeGameEntry, pkgName: String) -> String:
+  return """name: {pkgName}
+description: {game.nameEn} — Standalone Quds 1.2 game project exported from Quds Arcade.
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  quds:
+    git:
+      url: https://github.com/MohammedAsaadAsaad/quds_lang.git
+  quds_game_flutter:
+    git:
+      url: https://github.com/MohammedAsaadAsaad/quds_lang.git
+      path: packages/quds_game_flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+"""
+
+_buildGameManifestJson(game: ArcadeGameEntry, entryPoint: String) -> String:
+  data = Map<String, Object?>()
+  data["schema"] = "quds.game.project/v1"
+  data["id"] = game.id
+  data["nameAr"] = game.nameAr
+  data["nameEn"] = game.nameEn
+  data["subtitleAr"] = game.subtitleAr
+  data["subtitleEn"] = game.subtitleEn
+  data["genreAr"] = game.genreAr
+  data["genreEn"] = game.genreEn
+  data["dimension"] = (if game.is3D: "3D" else: "2D")
+  data["is3D"] = game.is3D
+  data["isRpg"] = game.isRpg
+  data["stagesCount"] = game.stagesCount
+  data["entryPoint"] = entryPoint
+  data["controlsAr"] = game.controlsAr ?? ""
+  data["controlsEn"] = game.controlsEn ?? ""
+  data["language"] = "quds-1.2"
+  encoder = JsonEncoder.withIndent("  ")
+  return "{encoder.convert(data)}\n"
+
+_buildGameReadme(game: ArcadeGameEntry, pkgName: String, entryPoint: String) -> String:
+  dim = if game.is3D: "3D" else: "2D"
+  ctrlAr = game.controlsAr ?? "اللمس أو أزرار التحكم داخل الشاشة"
+  ctrlEn = game.controlsEn ?? "Touch or on-screen game controls"
+  return """# {game.nameAr} · {game.nameEn}
+
+> مشروع لعبة قدس مستقلة ({dim} · {game.genreAr} · {game.stagesCount} مراحل) — مكتوبة بالكامل بلغة **قدس (Quds 1.2)**.
+
+## نبذة عن اللعبة
+- **العربية**: {game.subtitleAr}
+- **English**: {game.subtitleEn}
+
+## التحكم (Controls)
+- **AR**: {ctrlAr}
+- **EN**: {ctrlEn}
+
+## بنية المشروع (Project Layout)
+- `pubspec.yaml` — تعريف الحزمة المستقلة وتبعيات قدس
+- `quds_game.json` — بيانات اللعبة الوصفية ونقطة البداية (`{entryPoint}`)
+- `lib/standalone_app.quds` — مشغّل اللعبة المستقل بلغة قدس
+- `{entryPoint}` — الملف الرئيسي لمنطق ومحرك اللعبة
+- `assets/` — ملفات التكوين والموارد الخاصة باللعبة
+
+## التشغيل أو البناء على جهاز آخر
+1. عبر **أركيد قدس / استوديو قدس**: استورد حزمة `.qpkg` أو `.qproj` مباشرة للعب الفوري أو التعديل.
+2. عبر **سطر الأوامر (`quds` CLI)** بعد فك ضغط `.zip`:
+   ```bash
+   cd {pkgName}
+   flutter pub get
+   quds run
+   quds build apk --release
+   ```
+"""
+
+_buildStandaloneLauncherQuds(game: ArcadeGameEntry, entryPoint: String) -> String:
+  return """# مشغّل مستقل للعبة {game.nameEn} — مكتوب بلغة قدس (Quds 1.2)
+# يعمل عبر `quds run` أو `quds build apk` بعد استخراج حزمة المشروع (.zip)
+use package:flutter/material.dart
+use package:quds/interpreter.dart
+
+const gameId = "{game.id}"
+const gameEntryPoint = "{entryPoint}"
+
+main() -> void:
+  WidgetsFlutterBinding.ensureInitialized()
+  runApp(StandaloneQudsGameApp())
+
+class StandaloneQudsGameApp extends StatelessWidget:
+  build(context: BuildContext) -> Widget:
+    return MaterialApp(
+      title: "{game.nameEn}",
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData.dark(useMaterial3: true),
+      home: Scaffold(
+        backgroundColor: Color(0xFF0B0F14),
+        appBar: AppBar(
+          title: Text("{game.nameAr}"),
+          backgroundColor: Color(0xFF0E131B),
+        ),
+        body: Center(
+          child: Padding(
+            padding: EdgeInsets.all(24.0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  "{game.nameAr}",
+                  style: TextStyle(fontSize: 22.0, fontWeight: FontWeight.w700),
+                ),
+                SizedBox(height: 10.0),
+                Text(
+                  "Entry: {entryPoint}",
+                  style: TextStyle(color: Color(0xFF2DD4BF), fontSize: 13.0),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    )
+"""
+
+hydrateFullGameProject(game: ArcadeGameEntry, base: QudsWorkspace) -> QudsWorkspace:
+  pkgName = _sanitizePackageName(game.id)
+  entry = base.entryPoint
+  ws = QudsWorkspace(name: pkgName, entryPoint: entry)
+
+  for e in base.files.entries:
+    ws.writeFile(e.key, e.value)
+  for a in base.binaryAssets.entries:
+    ws.writeAssetBytes(a.key, a.value)
+
+  if not ws.files.containsKey("pubspec.yaml"):
+    ws.writeFile("pubspec.yaml", _buildStandalonePubspec(game, pkgName))
+  if not ws.files.containsKey("quds_game.json"):
+    ws.writeFile("quds_game.json", _buildGameManifestJson(game, entry))
+  if not ws.files.containsKey("README.md"):
+    ws.writeFile("README.md", _buildGameReadme(game, pkgName, entry))
+  if not ws.files.containsKey("lib/standalone_app.quds"):
+    ws.writeFile(
+      "lib/standalone_app.quds",
+      _buildStandaloneLauncherQuds(game, entry),
+    )
+  return ws
+
+_buildSigningSeed() -> Uint8List:
+  # بذرة توقيع حتمية 32 بايت لحزم أركيد قدس لتسهيل التحقق الفوري على الأجهزة الأخرى
+  return qudsSha256Bytes(
+    Uint8List.fromList(utf8.encode("quds.arcade.standalone.signer.v1")),
+  )
+
+packageGameAsQpkg(game: ArcadeGameEntry, workspace: QudsWorkspace) -> GameBundleArtifact:
+  full = hydrateFullGameProject(game, workspace)
+  pkgName = _sanitizePackageName(game.id)
+  entry = full.entryPoint
+
+  qudsSources = Map<String, String>()
+  assetsMap = Map<String, Uint8List>()
+
+  for f in full.files.entries:
+    if f.key.endsWith(".quds") and f.key != "lib/standalone_app.quds":
+      qudsSources[f.key] = f.value
+    else:
+      assetsMap[f.key] = Uint8List.fromList(utf8.encode(f.value))
+
+  for b in full.binaryAssets.entries:
+    assetsMap[b.key] = b.value
+
+  if not qudsSources.containsKey(entry):
+    qudsSources[entry] = full.readFile(entry) ?? "# {game.nameEn}\n"
+
+  manifest = QudsPluginManifest(
+    id: pkgName,
+    name: game.nameEn,
+    version: "1.0.0",
+    author: "Quds Arcade",
+    description: game.subtitleEn,
+    entryPoint: entry,
+    hooks: ["main"],
+    requestedCapabilities: (if game.is3D: ["quds:engine3d", "quds:game", "quds:audio"] else: ["quds:game", "quds:physics", "quds:audio"]),
+    maxSteps: 600000,
+    timeoutMs: 12000,
+  )
+
+  meta = Map<String, Object?>()
+  meta["id"] = game.id
+  meta["nameAr"] = game.nameAr
+  meta["nameEn"] = game.nameEn
+  meta["subtitleAr"] = game.subtitleAr
+  meta["subtitleEn"] = game.subtitleEn
+  meta["genreAr"] = game.genreAr
+  meta["genreEn"] = game.genreEn
+  meta["is3D"] = game.is3D
+  meta["isRpg"] = game.isRpg
+  meta["stagesCount"] = game.stagesCount
+  meta["controlsAr"] = game.controlsAr ?? ""
+  meta["controlsEn"] = game.controlsEn ?? ""
+  meta["entryPoint"] = entry
+
+  var pkg: QpkgPackage? = null
+  try:
+    pkg = QpkgPackage.build(
+      manifest: manifest,
+      files: qudsSources,
+      assets: assetsMap,
+      metadata: meta,
+      includeBytecode: true,
+    )
+  catch e:
+    pkg = QpkgPackage.build(
+      manifest: manifest,
+      files: qudsSources,
+      assets: assetsMap,
+      metadata: meta,
+      includeBytecode: false,
+    )
+
+  seed = _buildSigningSeed()
+  encoded = QpkgCodec.encode(pkg, signingSeed: seed)
+  sha = qudsSha256Hex(encoded)
+  b64 = "QPKG_B64:{base64Encode(encoded)}"
+  return GameBundleArtifact(
+    format: "qpkg",
+    fileName: "{pkgName}.qpkg",
+    bytes: encoded,
+    sha256Hex: sha,
+    fileCount: qudsSources.length + assetsMap.length,
+    signed: true,
+    copyableText: b64,
+  )
+
+_crc32(data: Uint8List) -> int:
+  var crc = 0xFFFFFFFF
+  var i = 0
+  while i < data.length:
+    crc = crc ^ data[i]
+    var bit = 0
+    while bit < 8:
+      if (crc & 1) == 1:
+        crc = (crc >> 1) ^ 0xEDB88320
+      else:
+        crc = crc >> 1
+      bit += 1
+    i += 1
+  return (crc ^ 0xFFFFFFFF) & 0xFFFFFFFF
+
+_writeU16(out: List<int>, v: int) -> void:
+  out.add(v & 0xFF)
+  out.add((v >> 8) & 0xFF)
+
+_writeU32(out: List<int>, v: int) -> void:
+  out.add(v & 0xFF)
+  out.add((v >> 8) & 0xFF)
+  out.add((v >> 16) & 0xFF)
+  out.add((v >> 24) & 0xFF)
+
+_buildZipBytes(entries: Map<String, Uint8List>) -> Uint8List:
+  var local: List<int> = []
+  var central: List<int> = []
+  var offset = 0
+  keys = entries.keys.toList()
+  keys.sort()
+
+  for rawName in keys:
+    data = entries[rawName]!
+    nameBytes = utf8.encode(rawName.replaceAll("\\", "/"))
+    crc = _crc32(data)
+    len = data.length
+
+    var hdr: List<int> = []
+    _writeU32(hdr, 0x04034B50)
+    _writeU16(hdr, 20)
+    _writeU16(hdr, 0x0800)
+    _writeU16(hdr, 0)
+    _writeU16(hdr, 0)
+    _writeU16(hdr, 0)
+    _writeU32(hdr, crc)
+    _writeU32(hdr, len)
+    _writeU32(hdr, len)
+    _writeU16(hdr, nameBytes.length)
+    _writeU16(hdr, 0)
+    hdr.addAll(nameBytes)
+    local.addAll(hdr)
+    local.addAll(data)
+
+    var cd: List<int> = []
+    _writeU32(cd, 0x02014B50)
+    _writeU16(cd, 20)
+    _writeU16(cd, 20)
+    _writeU16(cd, 0x0800)
+    _writeU16(cd, 0)
+    _writeU16(cd, 0)
+    _writeU16(cd, 0)
+    _writeU32(cd, crc)
+    _writeU32(cd, len)
+    _writeU32(cd, len)
+    _writeU16(cd, nameBytes.length)
+    _writeU16(cd, 0)
+    _writeU16(cd, 0)
+    _writeU16(cd, 0)
+    _writeU16(cd, 0)
+    _writeU32(cd, 0)
+    _writeU32(cd, offset)
+    cd.addAll(nameBytes)
+    central.addAll(cd)
+
+    offset += hdr.length + len
+
+  var eocd: List<int> = []
+  _writeU32(eocd, 0x06054B50)
+  _writeU16(eocd, 0)
+  _writeU16(eocd, 0)
+  _writeU16(eocd, keys.length)
+  _writeU16(eocd, keys.length)
+  _writeU32(eocd, central.length)
+  _writeU32(eocd, local.length)
+  _writeU16(eocd, 0)
+
+  var archive: List<int> = []
+  archive.addAll(local)
+  archive.addAll(central)
+  archive.addAll(eocd)
+  return Uint8List.fromList(archive)
+
+packageGameAsZip(game: ArcadeGameEntry, workspace: QudsWorkspace) -> GameBundleArtifact:
+  full = hydrateFullGameProject(game, workspace)
+  pkgName = _sanitizePackageName(game.id)
+  entries = Map<String, Uint8List>()
+
+  for f in full.files.entries:
+    entries["{pkgName}/{f.key}"] = Uint8List.fromList(utf8.encode(f.value))
+  for b in full.binaryAssets.entries:
+    entries["{pkgName}/{b.key}"] = b.value
+
+  zipBytes = _buildZipBytes(entries)
+  sha = qudsSha256Hex(zipBytes)
+  return GameBundleArtifact(
+    format: "zip",
+    fileName: "{pkgName}_project.zip",
+    bytes: zipBytes,
+    sha256Hex: sha,
+    fileCount: entries.length,
+    signed: false,
+    copyableText: full.toJsonString(),
+  )
+
+packageGameAsQproj(game: ArcadeGameEntry, workspace: QudsWorkspace) -> GameBundleArtifact:
+  full = hydrateFullGameProject(game, workspace)
+  pkgName = _sanitizePackageName(game.id)
+  jsonText = full.toJsonString()
+  bytes = Uint8List.fromList(utf8.encode(jsonText))
+  sha = qudsSha256Hex(bytes)
+  return GameBundleArtifact(
+    format: "qproj",
+    fileName: "{pkgName}.qproj",
+    bytes: bytes,
+    sha256Hex: sha,
+    fileCount: full.files.length + full.binaryAssets.length,
+    signed: false,
+    copyableText: jsonText,
+  )
+
+resolveExportDirectory() async -> Future<Directory>:
+  if Platform.isAndroid:
+    dl = Directory("/storage/emulated/0/Download/QudsGames")
+    try:
+      if not dl.existsSync():
+        dl.createSync(recursive: true)
+      probe = File("{dl.path}/.quds_write_probe")
+      probe.writeAsStringSync("ok")
+      probe.deleteSync()
+      return dl
+    catch e:
+      noop = 0
+  try:
+    docs = await getApplicationDocumentsDirectory()
+    out = Directory("{docs.path}/quds_exports")
+    if not out.existsSync():
+      out.createSync(recursive: true)
+    return out
+  catch e:
+    tmp = Directory("{Directory.systemTemp.path}/quds_exports")
+    if not tmp.existsSync():
+      tmp.createSync(recursive: true)
+    return tmp
+
+saveBundleToDevice(artifact: GameBundleArtifact) async -> Future<GameBundleArtifact>:
+  dir = await resolveExportDirectory()
+  file = File("{dir.path}/{artifact.fileName}")
+  await file.writeAsBytes(artifact.bytes, flush: true)
+  return GameBundleArtifact(
+    format: artifact.format,
+    fileName: artifact.fileName,
+    bytes: artifact.bytes,
+    sha256Hex: artifact.sha256Hex,
+    fileCount: artifact.fileCount,
+    signed: artifact.signed,
+    savedPath: file.path,
+    copyableText: artifact.copyableText,
+  )
+
+listSavedGameBundles() async -> Future<List<SavedBundleRecord>>:
+  var out: List<SavedBundleRecord> = []
+  try:
+    dir = await resolveExportDirectory()
+    if not dir.existsSync():
+      return out
+    items = dir.listSync()
+    for item in items:
+      if item is File:
+        f = item as File
+        p = f.path
+        name = f.uri.pathSegments.last
+        var fmt = ""
+        if name.endsWith(".qpkg"):
+          fmt = "qpkg"
+        else if name.endsWith(".zip"):
+          fmt = "zip"
+        else if name.endsWith(".qproj"):
+          fmt = "qproj"
+        if fmt.isNotEmpty:
+          out.add(
+            SavedBundleRecord(
+              fileName: name,
+              path: p,
+              format: fmt,
+              byteSize: f.lengthSync(),
+            ),
+          )
+  catch e:
+    return out
+  return out
+
+_entryFromWorkspace(ws: QudsWorkspace, fallbackId: String, fallbackName: String, meta: Map<String, Object?>? = null) -> ArcadeGameEntry:
+  m = Map<String, Object?>()
+  if meta != null:
+    for e in meta.entries:
+      m[e.key] = e.value
+
+  manifestRaw = ws.readFile("quds_game.json")
+  if manifestRaw != null:
+    try:
+      decoded = jsonDecode(manifestRaw)
+      if decoded is Map:
+        for e in (decoded as Map).entries:
+          m["{e.key}"] = e.value
+    catch e:
+      noop = 0
+
+  id = "{m["id"] ?? fallbackId}"
+  nameAr = "{m["nameAr"] ?? fallbackName}"
+  nameEn = "{m["nameEn"] ?? fallbackName}"
+  subtitleAr = "{m["subtitleAr"] ?? "لعبة قدس مستقلة مستوردة جاهزة للعب والتعديل"}"
+  subtitleEn = "{m["subtitleEn"] ?? "Imported standalone Quds game ready to play & edit"}"
+  is3D = m["is3D"] == true or "{m["dimension"] ?? ""}" == "3D"
+  isRpg = m["isRpg"] == true
+  genreAr = "{m["genreAr"] ?? (if is3D: "مستوردة 3D" else: "مستوردة 2D")}"
+  genreEn = "{m["genreEn"] ?? (if is3D: "Imported 3D" else: "Imported 2D")}"
+  controlsAr = "{m["controlsAr"] ?? "اللمس أو أزرار التحكم داخل اللعبة"}"
+  controlsEn = "{m["controlsEn"] ?? "Touch or on-screen game controls"}"
+
+  cats = Set<ArcadeCategory>.from([
+    ArcadeCategory.all,
+    ArcadeCategory.imported,
+    (if is3D: ArcadeCategory.worlds3d else: ArcadeCategory.worlds2d),
+  ])
+  if isRpg:
+    cats.add(ArcadeCategory.rpg)
+
+  snapshotJson = ws.toJsonString()
+  tpl = StudioProjectTemplate(
+    id: id,
+    nameAr: nameAr,
+    nameEn: nameEn,
+    subtitleAr: subtitleAr,
+    subtitleEn: subtitleEn,
+    icon: (if is3D: Icons.view_in_ar_rounded else: Icons.sports_esports_outlined),
+    accentColor: Color(0xFF60A5FA),
+    section: WorkspaceSection.gamesHub,
+    gameGenre: (if is3D: GameGenre.games3d else: GameGenre.arcadeMind),
+    stagesCount: 5,
+    builder: () -> QudsWorkspace.fromJsonString(snapshotJson),
+  )
+
+  return ArcadeGameEntry(
+    id: id,
+    nameAr: nameAr,
+    nameEn: nameEn,
+    subtitleAr: subtitleAr,
+    subtitleEn: subtitleEn,
+    genreAr: genreAr,
+    genreEn: genreEn,
+    icon: (if is3D: Icons.view_in_ar_rounded else: Icons.sports_esports_outlined),
+    accentColor: Color(0xFF60A5FA),
+    primaryCategory: ArcadeCategory.imported,
+    categories: cats,
+    stagesCount: 5,
+    is3D: is3D,
+    isRpg: isRpg,
+    isNew: true,
+    isImported: true,
+    controlsAr: controlsAr,
+    controlsEn: controlsEn,
+    template: tpl,
+    customWorkspace: ws,
+  )
+
+importGameFromQpkgBytes(bytes: Uint8List) -> ImportedGameResult:
+  decoded = QpkgCodec.decode(bytes, requireSignature: false, verifyEmbeddedBytecode: false)
+  pkg = decoded.package
+  ws = QudsWorkspace(name: pkg.manifest.id, entryPoint: pkg.manifest.entryPoint)
+  for f in pkg.bundle.files.entries:
+    ws.writeFile(f.key, f.value)
+  for a in pkg.assets.entries:
+    path = a.key
+    isText = path.endsWith(".quds") or path.endsWith(".json") or path.endsWith(".yaml") or path.endsWith(".md") or path.endsWith(".txt") or path.endsWith(".obj")
+    if isText:
+      try:
+        ws.writeFile(path, utf8.decode(a.value))
+      catch e:
+        ws.writeAssetBytes(path, a.value)
+    else:
+      ws.writeAssetBytes(path, a.value)
+
+  entry = _entryFromWorkspace(ws, pkg.manifest.id, pkg.manifest.name, meta: pkg.metadata)
+  return ImportedGameResult(
+    entry: entry,
+    workspace: ws,
+    format: "qpkg",
+    verifiedSignature: decoded.signatureVerified,
+    sha256Hex: decoded.payloadSha256Hex,
+  )
+
+importGameFromText(raw: String) -> ImportedGameResult:
+  trimmed = raw.trim()
+  if trimmed.startsWith("QPKG_B64:"):
+    b64 = trimmed.substring(9).trim()
+    bytes = base64Decode(b64)
+    return importGameFromQpkgBytes(bytes)
+
+  ws = QudsWorkspace.fromJsonString(trimmed)
+  sha = qudsSha256Hex(Uint8List.fromList(utf8.encode(trimmed)))
+  entry = _entryFromWorkspace(ws, ws.name, ws.name)
+  return ImportedGameResult(
+    entry: entry,
+    workspace: ws,
+    format: "qproj",
+    verifiedSignature: false,
+    sha256Hex: sha,
+  )
+
+importGameFromFilePath(path: String) async -> Future<ImportedGameResult>:
+  file = File(path.trim())
+  if not file.existsSync():
+    throw Exception("File not found: {path}")
+  if path.trim().endsWith(".qpkg"):
+    bytes = await file.readAsBytes()
+    return importGameFromQpkgBytes(bytes)
+  text = await file.readAsString()
+  return importGameFromText(text)
+
+formatByteSize(bytes: int) -> String:
+  if bytes < 1024:
+    return "{bytes} B"
+  kb = bytes / 1024.0
+  if kb < 1024.0:
+    return "{kb.toStringAsFixed(1)} KB"
+  mb = kb / 1024.0
+  return "{mb.toStringAsFixed(2)} MB"
+
+showGameExportSheet(
+  context: BuildContext,
+  game: ArcadeGameEntry,
+  workspace: QudsWorkspace,
+  isArabic: bool,
+  onExported: (() -> void)? = null,
+) async -> Future<void>:
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (_: BuildContext) -> _GameExportSheet(
+      game: game,
+      workspace: workspace,
+      isArabic: isArabic,
+      onExported: onExported,
+    ),
+  )
+
+class _GameExportSheet extends StatefulWidget:
+  game: ArcadeGameEntry required
+  workspace: QudsWorkspace required
+  isArabic: bool required
+  onExported: (() -> void)? = null
+
+  createState() -> State<_GameExportSheet> = _GameExportSheetState()
+
+class _GameExportSheetState extends State<_GameExportSheet>:
+  var lastArtifact: GameBundleArtifact? = null
+  var busy: bool = false
+  var statusMsg: String = ""
+
+  t(ar: String, en: String) -> String:
+    if widget.isArabic:
+      return ar
+    return en
+
+  _runExport(fmt: String) async -> Future<void>:
+    setBusy = () -> :
+      busy = true
+      statusMsg = t("جاري تحزيم مشروع اللعبة...", "Packaging game project...")
+    setState(setBusy)
+    try:
+      var art: GameBundleArtifact = packageGameAsQproj(widget.game, widget.workspace)
+      if fmt == "qpkg":
+        art = packageGameAsQpkg(widget.game, widget.workspace)
+      else if fmt == "zip":
+        art = packageGameAsZip(widget.game, widget.workspace)
+      saved = await saveBundleToDevice(art)
+      if not mounted:
+        return
+      setDone = () -> :
+        busy = false
+        lastArtifact = saved
+        statusMsg = t("تم تحزيم اللعبة وحفظها بنجاح", "Game packaged and saved successfully")
+      setState(setDone)
+      cb = widget.onExported
+      if cb != null:
+        cb()
+    catch e:
+      if not mounted:
+        return
+      setErr = () -> :
+        busy = false
+        statusMsg = "{e}"
+      setState(setErr)
+
+  _copyBundle() -> void:
+    art = lastArtifact
+    if art != null and art.copyableText != null:
+      Clipboard.setData(ClipboardData(text: art.copyableText!))
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(t("تم نسخ الحزمة المحمولة للحافظة", "Portable bundle copied to clipboard")),
+          behavior: SnackBarBehavior.floating,
+        ),
+      )
+
+  build(context: BuildContext) -> Widget:
+    art = lastArtifact
+    return Directionality(
+      textDirection: (if widget.isArabic: TextDirection.rtl else: TextDirection.ltr),
+      child: Container(
+        margin: EdgeInsets.fromLTRB(12.0, 48.0, 12.0, 12.0),
+        padding: EdgeInsets.all(20.0),
+        decoration: BoxDecoration(
+          color: Color(0xFF121821),
+          borderRadius: BorderRadius.circular(24.0),
+          border: Border.all(color: Color(0xFF1E293B)),
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.inventory_2_outlined, color: Color(0xFF2DD4BF), size: 22.0),
+                  SizedBox(width: 10.0),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          t("تحزيم وتصدير اللعبة المستقلة", "Package & Export Standalone Game"),
+                          style: TextStyle(
+                            color: Color(0xFFF1F5F9),
+                            fontSize: 16.0,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          if widget.isArabic: widget.game.nameAr else: widget.game.nameEn,
+                          style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12.0),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () -> Navigator.of(context).pop(),
+                    icon: Icon(Icons.close_rounded, color: Color(0xFF94A3B8)),
+                  ),
+                ],
+              ),
+              SizedBox(height: 14.0),
+              Text(
+                t(
+                  "اختر صيغة التحزيم لنقل اللعبة لجهاز آخر أو تشغيلها كمشروع قدس مستقل بالكامل:",
+                  "Choose a package format to transfer to another device or build as a standalone Quds project:",
+                ),
+                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12.5, height: 1.45),
+              ),
+              SizedBox(height: 16.0),
+              _exportOptionTile(
+                key: Key("export_btn_qpkg"),
+                icon: Icons.verified_outlined,
+                accent: Color(0xFF2DD4BF),
+                title: t("حزمة قدس الموقّعة (.qpkg)", "Signed Quds Package (.qpkg)"),
+                subtitle: t(
+                  "ملف واحد مضغوط وموقّع بـ Ed25519 + SHA-256 للنقل الفوري واللعب على أي جهاز آخر",
+                  "Single Ed25519 + SHA-256 verified file for instant transfer & play on any device",
+                ),
+                busy: busy,
+                onTap: () -> _runExport("qpkg"),
+              ),
+              SizedBox(height: 10.0),
+              _exportOptionTile(
+                key: Key("export_btn_zip"),
+                icon: Icons.folder_zip_outlined,
+                accent: Color(0xFFD4A853),
+                title: t("مشروع قدس كامل (.zip)", "Complete Standalone Project (.zip)"),
+                subtitle: t(
+                  "أرشيف مشروع كامل (pubspec.yaml + lib/*.quds + assets + README) للبناء بـ quds build apk",
+                  "Full standalone project archive (pubspec.yaml + lib/*.quds + assets + README) for quds build apk",
+                ),
+                busy: busy,
+                onTap: () -> _runExport("zip"),
+              ),
+              SizedBox(height: 10.0),
+              _exportOptionTile(
+                key: Key("export_btn_qproj"),
+                icon: Icons.code_rounded,
+                accent: Color(0xFF60A5FA),
+                title: t("حزمة نصية محمولة (.qproj JSON)", "Portable JSON Bundle (.qproj)"),
+                subtitle: t(
+                  "نسخ فوري للحافظة أو حفظ كملف نصي لمشاركته بسهولة عبر أي تطبيق مراسلة",
+                  "Instant clipboard share or file save for effortless transfer via any messenger",
+                ),
+                busy: busy,
+                onTap: () -> _runExport("qproj"),
+              ),
+              if statusMsg.isNotEmpty:
+                Padding(
+                  padding: EdgeInsets.only(top: 14.0),
+                  child: Container(
+                    width: double.infinity,
+                    padding: EdgeInsets.all(14.0),
+                    decoration: BoxDecoration(
+                      color: Color(0xFF0E141D),
+                      borderRadius: BorderRadius.circular(14.0),
+                      border: Border.all(
+                        color: (if art != null: Color(0xFF2DD4BF).withValues(alpha: 0.45) else: Color(0xFF334155)),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          statusMsg,
+                          style: TextStyle(
+                            color: (if art != null: Color(0xFF2DD4BF) else: Color(0xFFF1F5F9)),
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13.0,
+                          ),
+                        ),
+                        if art != null:
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SizedBox(height: 8.0),
+                              Text(
+                                "{art.fileName} · {formatByteSize(art.bytes.length)} · {art.fileCount} {t("ملفات", "files")}",
+                                style: TextStyle(color: Color(0xFFE2E8F0), fontSize: 12.0),
+                              ),
+                              if art.savedPath != null:
+                                Padding(
+                                  padding: EdgeInsets.only(top: 4.0),
+                                  child: Directionality(
+                                    textDirection: TextDirection.ltr,
+                                    child: Text(
+                                      art.savedPath!,
+                                      style: TextStyle(
+                                        color: Color(0xFF94A3B8),
+                                        fontSize: 11.0,
+                                        fontFamily: "JetBrainsMono",
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              SizedBox(height: 4.0),
+                              Directionality(
+                                textDirection: TextDirection.ltr,
+                                child: Text(
+                                  "SHA-256: {art.sha256Hex.substring(0, 20)}...",
+                                  style: TextStyle(
+                                    color: Color(0xFF64748B),
+                                    fontSize: 10.5,
+                                    fontFamily: "JetBrainsMono",
+                                  ),
+                                ),
+                              ),
+                              SizedBox(height: 10.0),
+                              if art.copyableText != null:
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: OutlinedButton.icon(
+                                    key: Key("export_copy_bundle_btn"),
+                                    onPressed: _copyBundle,
+                                    icon: Icon(Icons.copy_rounded, size: 15.0),
+                                    label: Text(
+                                      t("نسخ الحزمة للنقل", "Copy Transfer Bundle"),
+                                      style: TextStyle(fontSize: 12.0),
+                                    ),
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: Color(0xFF2DD4BF),
+                                      side: BorderSide(color: Color(0xFF2DD4BF).withValues(alpha: 0.45)),
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    )
+
+_exportOptionTile(
+  key: Key,
+  icon: IconData,
+  accent: Color,
+  title: String,
+  subtitle: String,
+  busy: bool,
+  onTap: () -> void,
+) -> Widget:
+  return Material(
+    color: Color(0xFF17202C),
+    borderRadius: BorderRadius.circular(16.0),
+    child: InkWell(
+      key: key,
+      borderRadius: BorderRadius.circular(16.0),
+      onTap: (if busy: null else: onTap),
+      child: Container(
+        padding: EdgeInsets.all(14.0),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16.0),
+          border: Border.all(color: Color(0xFF1E293B)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 42.0,
+              height: 42.0,
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(12.0),
+              ),
+              child: Icon(icon, color: accent, size: 21.0),
+            ),
+            SizedBox(width: 12.0),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      color: Color(0xFFF1F5F9),
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13.5,
+                    ),
+                  ),
+                  SizedBox(height: 2.0),
+                  Text(
+                    subtitle,
+                    style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5, height: 1.35),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.arrow_forward_ios_rounded, size: 14.0, color: Color(0xFF64748B)),
+          ],
+        ),
+      ),
+    ),
+  )
+
+showGameImportDialog(
+  context: BuildContext,
+  isArabic: bool,
+  onImported: (ImportedGameResult) -> void,
+) async -> Future<void>:
+  await showDialog<void>(
+    context: context,
+    builder: (_: BuildContext) -> _GameImportDialog(
+      isArabic: isArabic,
+      onImported: onImported,
+    ),
+  )
+
+class _GameImportDialog extends StatefulWidget:
+  isArabic: bool required
+  onImported: (ImportedGameResult) -> void required
+
+  createState() -> State<_GameImportDialog> = _GameImportDialogState()
+
+class _GameImportDialogState extends State<_GameImportDialog>:
+  inputCtrl: TextEditingController = TextEditingController()
+  var errorText: String = ""
+
+  t(ar: String, en: String) -> String:
+    if widget.isArabic:
+      return ar
+    return en
+
+  dispose() -> void:
+    inputCtrl.dispose()
+    super.dispose()
+
+  _setError(msg: String) -> void:
+    upd = () -> :
+      errorText = msg
+    setState(upd)
+
+  _confirmImport() async -> Future<void>:
+    raw = inputCtrl.text.trim()
+    if raw.isEmpty:
+      _setError(t("أدخل محتوى الحزمة أو مسار الملف أولاً", "Please paste bundle data or enter a file path"))
+      return
+    try:
+      var res: ImportedGameResult? = null
+      if raw.startsWith("\{") or raw.startsWith("QPKG_B64:"):
+        res = importGameFromText(raw)
+      else:
+        res = await importGameFromFilePath(raw)
+      if not mounted:
+        return
+      Navigator.of(context).pop()
+      widget.onImported(res)
+    catch e:
+      if not mounted:
+        return
+      _setError("{e}")
+
+  build(context: BuildContext) -> Widget:
+    return Directionality(
+      textDirection: (if widget.isArabic: TextDirection.rtl else: TextDirection.ltr),
+      child: AlertDialog(
+        backgroundColor: Color(0xFF121821),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20.0),
+          side: BorderSide(color: Color(0xFF1E293B)),
+        ),
+        title: Row(
+          children: [
+            Icon(Icons.file_download_outlined, color: Color(0xFF2DD4BF), size: 22.0),
+            SizedBox(width: 8.0),
+            Expanded(
+              child: Text(
+                t("استيراد لعبة قدس مستقلة", "Import Standalone Quds Game"),
+                style: TextStyle(color: Color(0xFFF1F5F9), fontSize: 16.0, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
+        ),
+        content: SizedBox(
+          width: 440.0,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                t(
+                  "الصق حزمة (.qproj JSON أو QPKG_B64:...) أو أدخل مسار ملف (.qpkg / .qproj) على الجهاز:",
+                  "Paste a portable bundle (.qproj JSON or QPKG_B64:...) or enter a local .qpkg / .qproj file path:",
+                ),
+                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12.0, height: 1.45),
+              ),
+              SizedBox(height: 12.0),
+              Directionality(
+                textDirection: TextDirection.ltr,
+                child: TextField(
+                  key: Key("import_bundle_field"),
+                  controller: inputCtrl,
+                  maxLines: 5,
+                  minLines: 3,
+                  style: TextStyle(
+                    color: Color(0xFFF1F5F9),
+                    fontSize: 12.0,
+                    fontFamily: "JetBrainsMono",
+                  ),
+                  decoration: InputDecoration(
+                    hintText: "/path/to/game.qpkg  or  QPKG_B64:...  or  \{ \"files\": ... \}",
+                    hintStyle: TextStyle(color: Color(0xFF475569), fontSize: 11.5),
+                    filled: true,
+                    fillColor: Color(0xFF0B0F14),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12.0),
+                      borderSide: BorderSide(color: Color(0xFF1E293B)),
+                    ),
+                  ),
+                ),
+              ),
+              if errorText.isNotEmpty:
+                Padding(
+                  padding: EdgeInsets.only(top: 8.0),
+                  child: Text(
+                    errorText,
+                    style: TextStyle(color: Color(0xFFF87171), fontSize: 11.5),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () -> Navigator.of(context).pop(),
+            child: Text(t("إلغاء", "Cancel"), style: TextStyle(color: Color(0xFF94A3B8))),
+          ),
+          FilledButton(
+            key: Key("confirm_import_bundle_btn"),
+            onPressed: _confirmImport,
+            style: FilledButton.styleFrom(
+              backgroundColor: Color(0xFF2DD4BF),
+              foregroundColor: Color(0xFF0B0F14),
+            ),
+            child: Text(
+              t("استيراد وإضافة للمكتبة", "Import to Library"),
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    )

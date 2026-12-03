@@ -1,11 +1,12 @@
-# الواجهة الرئيسية لأركيد قدس (4 تبويبات: الرئيسية + عالم RPG + المكتبة + محرر الكود) — مكتوبة 100% بلغة قدس (Quds 1.2)
+# الواجهة الرئيسية الهادئة لأركيد قدس (المعرض + المشاريع والمحرر + المفضلة والحزم) — مكتوبة 100% بلغة قدس (Quds 1.2)
 use package:flutter/material.dart
-use package:flutter/rendering.dart
+use package:flutter/services.dart
 use package:quds/interpreter.dart
 use package:quds_studio/standalone_app_page.dart
 use arcade_catalog
 use arcade_code_editor_page
 use game_detail_sheet
+use game_project_packager
 use horizon_launcher_page
 
 class QudsArcadeHomePage extends StatefulWidget:
@@ -15,18 +16,15 @@ class QudsArcadeHomePage extends StatefulWidget:
   createState() -> State<QudsArcadeHomePage> = _QudsArcadeHomePageState()
 
 class _QudsArcadeHomePageState extends State<QudsArcadeHomePage>:
-  var catalog: List<ArcadeGameEntry> = []
   searchCtrl: TextEditingController = TextEditingController()
-  codeSearchCtrl: TextEditingController = TextEditingController()
-  heroCtrl: PageController = PageController(viewportFraction: 0.90)
+  studioSearchCtrl: TextEditingController = TextEditingController()
 
+  var catalog: List<ArcadeGameEntry> = []
+  var savedBundles: List<SavedBundleRecord> = []
   var navTab: int = 0
   var selectedCategory: ArcadeCategory = ArcadeCategory.all
   var searchQuery: String = ""
-  var codeQuery: String = ""
-  var favoritesOnly: bool = false
-  var heroPage: int = 0
-  var playerXp: int = 140
+  var studioQuery: String = ""
   var favorites: Set<String> = Set<String>.from([
     "quds_horizon_3d",
     "rpg_quds_knight_3d",
@@ -42,39 +40,28 @@ class _QudsArcadeHomePageState extends State<QudsArcadeHomePage>:
   initState() -> void:
     super.initState()
     catalog = buildQudsArcadeCatalog()
+    _refreshSavedBundles()
 
   dispose() -> void:
     searchCtrl.dispose()
-    codeSearchCtrl.dispose()
-    heroCtrl.dispose()
+    studioSearchCtrl.dispose()
     super.dispose()
 
-  _spotlightGames() -> List<ArcadeGameEntry>:
-    ids = [
-      "quds_horizon_3d",
-      "rpg_quds_knight_3d",
-      "rpg_chronicles_turn",
-      "rpg_crystal_dungeon",
-      "rpg_cyber_neon_quest",
-    ]
-    var out: List<ArcadeGameEntry> = []
-    for id in ids:
-      for g in catalog:
-        if g.id == id:
-          out.add(g)
-    return out
+  _refreshSavedBundles() async -> Future<void>:
+    bundles = await listSavedGameBundles()
+    if not mounted:
+      return
+    upd = () -> :
+      savedBundles = bundles
+    setState(upd)
 
-  _rpgGames() -> List<ArcadeGameEntry>:
+  _filteredGames(rawQuery: String, category: ArcadeCategory? = null) -> List<ArcadeGameEntry>:
+    q = rawQuery.trim().toLowerCase()
     var out: List<ArcadeGameEntry> = []
     for g in catalog:
-      if g.isRpg:
-        out.add(g)
-    return out
-
-  _world3dGames() -> List<ArcadeGameEntry>:
-    var out: List<ArcadeGameEntry> = []
-    for g in catalog:
-      if g.is3D:
+      if category != null and not g.categories.contains(category):
+        continue
+      if q.isEmpty or g.nameAr.toLowerCase().contains(q) or g.nameEn.toLowerCase().contains(q) or g.subtitleAr.toLowerCase().contains(q) or g.subtitleEn.toLowerCase().contains(q) or g.genreAr.toLowerCase().contains(q) or g.genreEn.toLowerCase().contains(q):
         out.add(g)
     return out
 
@@ -85,147 +72,393 @@ class _QudsArcadeHomePageState extends State<QudsArcadeHomePage>:
         count += 1
     return count
 
-  _filterList(rawQuery: String, category: ArcadeCategory? = null, favOnly: bool = false) -> List<ArcadeGameEntry>:
-    q = rawQuery.trim().toLowerCase()
-    var out: List<ArcadeGameEntry> = []
-    for g in catalog:
-      if category != null and not g.categories.contains(category):
-        continue
-      if favOnly and not favorites.contains(g.id):
-        continue
-      if q.isEmpty or g.nameAr.toLowerCase().contains(q) or g.nameEn.toLowerCase().contains(q) or g.subtitleAr.toLowerCase().contains(q) or g.subtitleEn.toLowerCase().contains(q):
-        out.add(g)
-    return out
-
-  _playerLevel() -> int:
-    return (playerXp ~/ 100) + 1
-
-  _playerRank() -> String:
-    if playerXp >= 400:
-      return t("أسطورة قدس", "Quds Legend")
-    if playerXp >= 220:
-      return t("فارس الأركيد", "Arcade Knight")
-    return t("مستكشف الأفق", "Horizon Explorer")
-
   _toggleFavorite(id: String) -> void:
-    updateFav = () -> :
+    upd = () -> :
       if not favorites.remove(id):
         favorites.add(id)
-    setState(updateFav)
+    setState(upd)
 
-  _openCodeEditor(game: ArcadeGameEntry) -> void:
-    routeBuilder = (_: BuildContext) -> ArcadeCodeEditorPage(
-      game: game,
-      isArabic: widget.isArabic,
-    )
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: routeBuilder),
-    )
+  _recordPlayed(id: String) -> void:
+    upd = () -> :
+      recentlyPlayed.remove(id)
+      recentlyPlayed.insert(0, id)
+      while recentlyPlayed.length > 8:
+        recentlyPlayed.removeLast()
+    setState(upd)
+
+  _buildWorkspaceForGame(game: ArcadeGameEntry) async -> Future<QudsWorkspace>:
+    customWs = game.customWorkspace
+    if customWs != null:
+      return hydrateFullGameProject(game, customWs)
+    if game.isHorizonFlagship:
+      base = QudsWorkspace(
+        name: "quds_horizon_3d",
+        entryPoint: "quds/baseline/main.quds",
+      )
+      assetFiles = [
+        "quds/baseline/main.quds",
+        "quds/baseline/hud.quds",
+        "quds/ota_releases/v1_1_0/main.quds",
+        "quds/ota_releases/v1_1_0/hud.quds",
+        "quds/ota_releases/v1_2_0/main.quds",
+        "quds/ota_releases/v1_2_0/hud.quds",
+      ]
+      for path in assetFiles:
+        try:
+          src = await rootBundle.loadString(path)
+          base.writeFile(path, src)
+        catch e:
+          noop = 0
+      if base.files.isEmpty:
+        base.writeFile("quds/baseline/main.quds", "# Quds Horizon 3D\n")
+      return hydrateFullGameProject(game, base)
+    tpl = game.template
+    if tpl != null:
+      return hydrateFullGameProject(game, tpl.builder())
+    fallback = QudsWorkspace(name: game.id, entryPoint: "main.quds")
+    fallback.writeFile("main.quds", "# {game.nameEn}\n")
+    return hydrateFullGameProject(game, fallback)
 
   _launchGame(game: ArcadeGameEntry) -> void:
-    recordPlay = () -> :
-      playerXp += 25
-      recentlyPlayed.remove(game.id)
-      recentlyPlayed.insert(0, game.id)
-      if recentlyPlayed.length > 8:
-        recentlyPlayed.removeLast()
-    setState(recordPlay)
-
-    openCodeAct = () -> :
-      _openCodeEditor(game)
-
+    _recordPlayed(game.id)
     if game.isHorizonFlagship:
-      horizonBuilder = (_: BuildContext) -> HorizonArcadeLauncherPage(
-        isArabic: widget.isArabic,
-        onOpenCodeEditor: openCodeAct,
-      )
       Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: horizonBuilder),
+        MaterialPageRoute<void>(
+          builder: (_: BuildContext) -> HorizonArcadeLauncherPage(isArabic: widget.isArabic),
+        ),
       )
       return
-
+    customWs = game.customWorkspace
     tpl = game.template
-    if tpl == null:
+    if customWs != null:
+      ws = customWs
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_: BuildContext) -> QudsStandaloneAppPage(
+            title: (if widget.isArabic: game.nameAr else: game.nameEn),
+            accentColor: game.accentColor,
+            workspace: ws,
+            isArabic: widget.isArabic,
+            isDark: true,
+          ),
+        ),
+      )
       return
-    ws = tpl.builder()
-    titleText = if widget.isArabic: tpl.nameAr else: tpl.nameEn
-    tplIcon = tpl.icon
-    tplAccent = tpl.accentColor
-    tplSys = tpl.usesSystemBridgePolicy
-    tplBench = tpl.usesBenchmarkPolicy
-    standaloneBuilder = (_: BuildContext) -> QudsStandaloneAppPage(
-      title: titleText,
-      isArabic: widget.isArabic,
-      isDark: true,
-      workspace: ws,
-      icon: tplIcon,
-      accentColor: tplAccent,
-      usesSystemBridge: tplSys,
-      usesBenchmarkPolicy: tplBench,
-      onOpenSourceCode: openCodeAct,
-    )
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: standaloneBuilder),
-    )
+    if tpl != null:
+      ws = tpl.builder()
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_: BuildContext) -> QudsStandaloneAppPage(
+            title: (if widget.isArabic: game.nameAr else: game.nameEn),
+            accentColor: game.accentColor,
+            workspace: ws,
+            isArabic: widget.isArabic,
+            isDark: true,
+          ),
+        ),
+      )
 
-  _showGameDetail(game: ArcadeGameEntry) -> void:
-    sheetBuilder = (_: BuildContext) -> :
-      innerBuilder = (ctx: BuildContext, setSheetState: StateSetter) -> :
-        toggleFavAct = () -> :
-          _toggleFavorite(game.id)
-          noop = () -> :
-            navTab = navTab
-          setSheetState(noop)
-        playAct = () -> :
-          _launchGame(game)
-        codeAct = () -> :
-          _openCodeEditor(game)
-        return ArcadeGameDetailSheet(
+  _openProjectIde(game: ArcadeGameEntry) -> void:
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_: BuildContext) -> ArcadeCodeEditorPage(
           game: game,
           isArabic: widget.isArabic,
-          isFavorite: favorites.contains(game.id),
-          onToggleFavorite: toggleFavAct,
-          onPlay: playAct,
-          onOpenCodeEditor: codeAct,
-        )
-      return StatefulBuilder(builder: innerBuilder)
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: sheetBuilder,
+          onBundleExported: () -> _refreshSavedBundles(),
+        ),
+      ),
     )
 
-  build(context: BuildContext) -> Widget:
-    return Directionality(
-      textDirection: if widget.isArabic: TextDirection.rtl else: TextDirection.ltr,
-      child: Scaffold(
-        backgroundColor: Color(0xFF040712),
-        body: Container(
-          decoration: BoxDecoration(
-            gradient: RadialGradient(
-              center: Alignment(0.0, -0.9),
-              radius: 1.35,
-              colors: [
-                Color(0xFF121C3D),
-                Color(0xFF070C1E),
-                Color(0xFF040712),
+  _exportGame(game: ArcadeGameEntry) async -> Future<void>:
+    ws = await _buildWorkspaceForGame(game)
+    if not mounted:
+      return
+    await showGameExportSheet(
+      context,
+      game,
+      ws,
+      widget.isArabic,
+      onExported: () -> _refreshSavedBundles(),
+    )
+
+  _openDetail(game: ArcadeGameEntry) -> void:
+    showGameDetailSheet(
+      context,
+      game,
+      widget.isArabic,
+      favorites.contains(game.id),
+      () -> _toggleFavorite(game.id),
+      () -> _launchGame(game),
+      () -> _openProjectIde(game),
+      () -> _exportGame(game),
+    )
+
+  _handleImportedGame(res: ImportedGameResult) -> void:
+    upd = () -> :
+      catalog.removeWhere((g: ArcadeGameEntry) -> g.id == res.entry.id)
+      catalog.insert(0, res.entry)
+      selectedCategory = ArcadeCategory.all
+    setState(upd)
+    sigNote = if res.verifiedSignature: t(" (توقيع Ed25519 موثّق)", " (Ed25519 Verified)") else: ""
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          t(
+            "تم استيراد «{res.entry.nameAr}» بنجاح{sigNote}",
+            "Imported \"{res.entry.nameEn}\" successfully{sigNote}",
+          ),
+        ),
+        behavior: SnackBarBehavior.floating,
+      ),
+    )
+
+  _openImportDialog() -> void:
+    showGameImportDialog(
+      context,
+      widget.isArabic,
+      (res: ImportedGameResult) -> _handleImportedGame(res),
+    )
+
+  _importFromSavedBundle(rec: SavedBundleRecord) async -> Future<void>:
+    if rec.format == "zip":
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            t(
+              "حزمة .zip محفوظة للبناء المستقل عبر quds build apk في: {rec.path}",
+              ".zip project archive saved for standalone quds build apk at: {rec.path}",
+            ),
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      )
+      return
+    try:
+      res = await importGameFromFilePath(rec.path)
+      if not mounted:
+        return
+      _handleImportedGame(res)
+      _launchGame(res.entry)
+    catch e:
+      if not mounted:
+        return
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text("{e}"), behavior: SnackBarBehavior.floating),
+      )
+
+  _buildTopHeader() -> Widget:
+    count3d = _countFor(ArcadeCategory.worlds3d)
+    count2d = _countFor(ArcadeCategory.worlds2d)
+    return Padding(
+      padding: EdgeInsets.fromLTRB(18.0, 14.0, 18.0, 8.0),
+      child: Row(
+        children: [
+          Container(
+            width: 38.0,
+            height: 38.0,
+            decoration: BoxDecoration(
+              color: Color(0xFF121821),
+              borderRadius: BorderRadius.circular(11.0),
+              border: Border.all(color: Color(0xFF1E293B)),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Image.asset("assets/arcade/arcade_icon.jpg", fit: BoxFit.cover),
+          ),
+          SizedBox(width: 12.0),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  t("أركيد قدس", "Quds Arcade"),
+                  style: TextStyle(
+                    color: Color(0xFFF1F5F9),
+                    fontSize: 18.0,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.2,
+                  ),
+                ),
+                Text(
+                  t(
+                    "{catalog.length} لعبة نوعية · {count3d} ثلاثية الأبعاد · {count2d} ثنائية الأبعاد",
+                    "{catalog.length} Curated Games · {count3d} 3D · {count2d} 2D",
+                  ),
+                  style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
+                ),
               ],
             ),
           ),
-          child: SafeArea(
-            bottom: false,
-            child: Column(
+          IconButton(
+            key: Key("arcade_import_btn"),
+            tooltip: t("استيراد لعبة مستقلة", "Import Standalone Game"),
+            onPressed: _openImportDialog,
+            style: IconButton.styleFrom(
+              backgroundColor: Color(0xFF121821),
+              side: BorderSide(color: Color(0xFF1E293B)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11.0)),
+            ),
+            icon: Icon(Icons.file_download_outlined, color: Color(0xFF2DD4BF), size: 19.0),
+          ),
+          SizedBox(width: 8.0),
+          InkWell(
+            key: Key("arcade_lang_toggle"),
+            onTap: widget.onToggleLanguage,
+            borderRadius: BorderRadius.circular(11.0),
+            child: Container(
+              padding: EdgeInsets.symmetric(horizontal: 11.0, vertical: 8.0),
+              decoration: BoxDecoration(
+                color: Color(0xFF121821),
+                borderRadius: BorderRadius.circular(11.0),
+                border: Border.all(color: Color(0xFF1E293B)),
+              ),
+              child: Text(
+                if widget.isArabic: "EN" else: "عربي",
+                style: TextStyle(
+                  color: Color(0xFFE2E8F0),
+                  fontSize: 12.0,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    )
+
+  _buildFeaturedSpotlight() -> Widget:
+    if catalog.isEmpty:
+      return SizedBox.shrink()
+    var featured = catalog.first
+    for g in catalog:
+      if g.id == "quds_horizon_3d":
+        featured = g
+        break
+    title = if widget.isArabic: featured.nameAr else: featured.nameEn
+    subtitle = if widget.isArabic: featured.subtitleAr else: featured.subtitleEn
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(18.0, 8.0, 18.0, 14.0),
+      child: Material(
+        color: Color(0xFF121821),
+        borderRadius: BorderRadius.circular(20.0),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: Key("spotlight_{featured.id}"),
+          onTap: () -> _openDetail(featured),
+          child: Container(
+            height: 215.0,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20.0),
+              border: Border.all(color: Color(0xFF1E293B)),
+            ),
+            child: Stack(
+              fit: StackFit.expand,
               children: [
-                _buildTopBar(),
-                Expanded(
-                  child: IndexedStack(
-                    index: navTab,
+                if featured.bannerAsset != null:
+                  Image.asset(featured.bannerAsset!, fit: BoxFit.cover),
+                Container(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Color(0xFF0B0F14).withValues(alpha: 0.18),
+                        Color(0xFF0B0F14).withValues(alpha: 0.92),
+                      ],
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: EdgeInsets.all(18.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _buildDiscoverTab(),
-                      _buildRpgArenaTab(),
-                      _buildLibraryTab(),
-                      _buildCodeStudioTab(),
+                      Row(
+                        children: [
+                          Container(
+                            padding: EdgeInsets.symmetric(horizontal: 10.0, vertical: 4.0),
+                            decoration: BoxDecoration(
+                              color: Color(0xFF0B0F14).withValues(alpha: 0.78),
+                              borderRadius: BorderRadius.circular(20.0),
+                              border: Border.all(color: Color(0xFF334155)),
+                            ),
+                            child: Text(
+                              t("مختارة · 3D", "FEATURED · 3D"),
+                              style: TextStyle(
+                                color: Color(0xFF2DD4BF),
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.4,
+                              ),
+                            ),
+                          ),
+                          Spacer(),
+                          Container(
+                            padding: EdgeInsets.symmetric(horizontal: 9.0, vertical: 4.0),
+                            decoration: BoxDecoration(
+                              color: Color(0xFF0B0F14).withValues(alpha: 0.72),
+                              borderRadius: BorderRadius.circular(20.0),
+                            ),
+                            child: Text(
+                              t("100% قدس", "100% Quds"),
+                              style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 10.5, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ],
+                      ),
+                      Spacer(),
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Color(0xFFF1F5F9),
+                          fontSize: 19.0,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      SizedBox(height: 4.0),
+                      Text(
+                        subtitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 12.0, height: 1.4),
+                      ),
+                      SizedBox(height: 12.0),
+                      Row(
+                        children: [
+                          FilledButton.icon(
+                            onPressed: () -> _launchGame(featured),
+                            icon: Icon(Icons.play_arrow_rounded, size: 18.0),
+                            label: Text(
+                              t("العب الآن", "Play"),
+                              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                            ),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: Color(0xFF2DD4BF),
+                              foregroundColor: Color(0xFF0B0F14),
+                              padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 9.0),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11.0)),
+                            ),
+                          ),
+                          SizedBox(width: 8.0),
+                          OutlinedButton.icon(
+                            onPressed: () -> _openProjectIde(featured),
+                            icon: Icon(Icons.folder_copy_outlined, size: 15.0),
+                            label: Text(
+                              t("ملفات المشروع", "Project IDE"),
+                              style: TextStyle(fontSize: 12.0, fontWeight: FontWeight.w600),
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: Color(0xFFE2E8F0),
+                              backgroundColor: Color(0xFF0B0F14).withValues(alpha: 0.55),
+                              side: BorderSide(color: Color(0xFF334155)),
+                              padding: EdgeInsets.symmetric(horizontal: 12.0, vertical: 9.0),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11.0)),
+                            ),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
@@ -233,564 +466,129 @@ class _QudsArcadeHomePageState extends State<QudsArcadeHomePage>:
             ),
           ),
         ),
-        bottomNavigationBar: _buildBottomNav(),
       ),
     )
 
-  _buildTopBar() -> Widget:
-    rpgLen = _rpgGames().length
-    d3Len = _world3dGames().length
-    gamesWord = t("لعبة", "Games")
-    lv = _playerLevel()
-    rank = _playerRank()
-    return Padding(
-      padding: EdgeInsets.fromLTRB(16.0, 10.0, 16.0, 8.0),
-      child: Row(
-        children: [
-          Container(
-            width: 44.0,
-            height: 44.0,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(13.0),
-              border: Border.all(color: Color(0xAA06B6D4), width: 1.4),
-              boxShadow: [
-                BoxShadow(color: Color(0x4406B6D4), blurRadius: 14.0),
-              ],
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Image.asset("assets/arcade/arcade_icon.jpg", fit: BoxFit.cover),
-          ),
-          SizedBox(width: 11.0),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        t("أركيد قدس", "Quds Arcade"),
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 18.0,
-                          fontWeight: FontWeight.w900,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    SizedBox(width: 7.0),
-                    Container(
-                      padding: EdgeInsets.symmetric(horizontal: 7.0, vertical: 2.0),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [Color(0xFF06B6D4), Color(0xFF8B5CF6)],
-                        ),
-                        borderRadius: BorderRadius.circular(10.0),
-                      ),
-                      child: Text(
-                        "{catalog.length} {gamesWord}",
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 10.0,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                SizedBox(height: 2.0),
-                Text(
-                  "LV {lv} · {rank} · {rpgLen} RPG · {d3Len} 3D",
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.65),
-                    fontSize: 11.0,
-                    fontWeight: FontWeight.w700,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-          ),
-          SizedBox(width: 6.0),
-          _iconActionBtn(
-            btnKey: Key("arcade_lang_toggle"),
-            icon: Icons.translate_rounded,
-            color: Color(0xFF38BDF8),
-            active: false,
-            onTap: widget.onToggleLanguage,
-          ),
-        ],
-      ),
-    )
+  _selectCategory(cat: ArcadeCategory) -> void:
+    upd = () -> :
+      selectedCategory = cat
+    setState(upd)
 
-  _iconActionBtn(
-    btnKey: Key,
-    icon: IconData,
-    color: Color,
-    active: bool,
-    onTap: () -> void,
-  ) -> Widget:
+  _setSearchQuery(v: String) -> void:
+    upd = () -> :
+      searchQuery = v
+    setState(upd)
+
+  _clearSearch() -> void:
+    searchCtrl.clear()
+    _setSearchQuery("")
+
+  _setStudioQuery(v: String) -> void:
+    upd = () -> :
+      studioQuery = v
+    setState(upd)
+
+  _selectNavTab(idx: int) -> void:
+    upd = () -> :
+      navTab = idx
+    setState(upd)
+    if idx == 2:
+      _refreshSavedBundles()
+
+  _buildFilterChip(cat: ArcadeCategory) -> Widget:
+    selected = cat == selectedCategory
+    cnt = _countFor(cat)
     return InkWell(
-      key: btnKey,
-      borderRadius: BorderRadius.circular(12.0),
-      onTap: onTap,
+      key: Key("filter_cat_{cat.name}"),
+      onTap: () -> _selectCategory(cat),
+      borderRadius: BorderRadius.circular(20.0),
       child: Container(
-        width: 38.0,
-        height: 38.0,
+        padding: EdgeInsets.symmetric(horizontal: 14.0),
+        alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: if active: color.withValues(alpha: 0.22) else: Color(0xFF0E162E),
-          borderRadius: BorderRadius.circular(12.0),
-          border: Border.all(color: if active: color else: Colors.white12),
-        ),
-        child: Icon(icon, size: 19.0, color: color),
-      ),
-    )
-
-  _buildDiscoverTab() -> Widget:
-    spotlights = _spotlightGames()
-    rpgs = _rpgGames()
-    worlds3d = _world3dGames()
-    browseCats = [
-      ArcadeCategory.rpg,
-      ArcadeCategory.worlds3d,
-      ArcadeCategory.actionSpace,
-      ArcadeCategory.racingPlatformer,
-      ArcadeCategory.defensePhysics,
-      ArcadeCategory.puzzlesLogic,
-      ArcadeCategory.boardStrategy,
-      ArcadeCategory.arcadeMind,
-    ]
-
-    var dots: List<Widget> = []
-    var di = 0
-    while di < spotlights.length:
-      isAct = heroPage == di
-      dots.add(
-        AnimatedContainer(
-          duration: Duration(milliseconds: 220),
-          margin: EdgeInsets.symmetric(horizontal: 3.0),
-          width: if isAct: 22.0 else: 7.0,
-          height: 6.0,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(4.0),
-            color: if isAct: spotlights[di].accentColor else: Colors.white24,
+          color: (if selected: Color(0xFF2DD4BF).withValues(alpha: 0.16) else: Color(0xFF121821)),
+          borderRadius: BorderRadius.circular(20.0),
+          border: Border.all(
+            color: (if selected: Color(0xFF2DD4BF).withValues(alpha: 0.65) else: Color(0xFF1E293B)),
           ),
         ),
-      )
-      di += 1
-
-    var catTiles: List<Widget> = []
-    for cat in browseCats:
-      col = arcadeCategoryColor(cat)
-      cnt = _countFor(cat)
-      tapCat = () -> :
-        applyCat = () -> :
-          if cat == ArcadeCategory.rpg:
-            navTab = 1
-          else:
-            selectedCategory = cat
-            navTab = 2
-        setState(applyCat)
-      catTiles.add(
-        InkWell(
-          borderRadius: BorderRadius.circular(16.0),
-          onTap: tapCat,
-          child: Container(
-            padding: EdgeInsets.symmetric(horizontal: 13.0, vertical: 10.0),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [col.withValues(alpha: 0.24), Color(0xFF0C142B)],
-              ),
-              borderRadius: BorderRadius.circular(16.0),
-              border: Border.all(color: col.withValues(alpha: 0.5)),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(arcadeCategoryIcon(cat), size: 17.0, color: col),
-                SizedBox(width: 7.0),
-                Text(
-                  arcadeCategoryTitle(cat, widget.isArabic),
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 12.0,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                SizedBox(width: 6.0),
-                Text(
-                  "({cnt})",
-                  style: TextStyle(
-                    color: col,
-                    fontSize: 11.0,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      )
-
-    onHeroChanged = (i: int) -> :
-      setHero = () -> :
-        heroPage = i
-      setState(setHero)
-    heroItemBuilder = (_: BuildContext, i: int) -> _buildCinematicSpotlight(spotlights[i])
-
-    var items: List<Widget> = [
-      SizedBox(
-        height: 222.0,
-        child: PageView.builder(
-          controller: heroCtrl,
-          itemCount: spotlights.length,
-          onPageChanged: onHeroChanged,
-          itemBuilder: heroItemBuilder,
-        ),
-      ),
-      SizedBox(height: 9.0),
-      Row(mainAxisAlignment: MainAxisAlignment.center, children: dots),
-    ]
-
-    if recentlyPlayed.isNotEmpty:
-      items.add(SizedBox(height: 18.0))
-      items.add(_sectionHeader(t("⏱️ أكمل اللعب", "⏱️ Continue Playing")))
-      items.add(SizedBox(height: 8.0))
-      recentSep = (_: BuildContext, __: int) -> SizedBox(width: 8.0)
-      recentBuilder = (_: BuildContext, idx: int) -> :
-        rid = recentlyPlayed[idx]
-        var g = catalog.first
-        for entry in catalog:
-          if entry.id == rid:
-            g = entry
-        launchThis = () -> :
-          _launchGame(g)
-        return InkWell(
-          borderRadius: BorderRadius.circular(14.0),
-          onTap: launchThis,
-          child: Container(
-            padding: EdgeInsets.symmetric(horizontal: 12.0),
-            decoration: BoxDecoration(
-              color: Color(0xFF0E1730),
-              borderRadius: BorderRadius.circular(14.0),
-              border: Border.all(color: g.accentColor.withValues(alpha: 0.6)),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(g.icon, size: 18.0, color: g.accentColor),
-                SizedBox(width: 7.0),
-                Text(
-                  if widget.isArabic: g.nameAr else: g.nameEn,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 12.0,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        )
-      items.add(
-        SizedBox(
-          height: 50.0,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: EdgeInsets.symmetric(horizontal: 16.0),
-            itemCount: recentlyPlayed.length,
-            separatorBuilder: recentSep,
-            itemBuilder: recentBuilder,
-          ),
-        ),
-      )
-
-    openRpgTab = () -> :
-      goRpg = () -> :
-        navTab = 1
-      setState(goRpg)
-    rpgSep = (_: BuildContext, __: int) -> SizedBox(width: 12.0)
-    rpgRailBuilder = (_: BuildContext, i: int) -> _buildWideRpgRailCard(rpgs[i])
-
-    items.add(SizedBox(height: 20.0))
-    items.add(
-      _sectionHeader(
-        t("⚔️ عالم تقمّص الأدوار RPG ({rpgs.length})", "⚔️ Featured RPG Games ({rpgs.length})"),
-        actionText: t("عرض الكل", "See All"),
-        onAction: openRpgTab,
-      ),
-    )
-    items.add(SizedBox(height: 10.0))
-    items.add(
-      SizedBox(
-        height: 204.0,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          padding: EdgeInsets.symmetric(horizontal: 16.0),
-          itemCount: rpgs.length,
-          separatorBuilder: rpgSep,
-          itemBuilder: rpgRailBuilder,
-        ),
-      ),
-    )
-
-    open3dTab = () -> :
-      go3d = () -> :
-        selectedCategory = ArcadeCategory.worlds3d
-        navTab = 2
-      setState(go3d)
-    d3Sep = (_: BuildContext, __: int) -> SizedBox(width: 10.0)
-    d3RailBuilder = (_: BuildContext, i: int) -> _buildCompactRailCard(worlds3d[i])
-
-    items.add(SizedBox(height: 20.0))
-    items.add(
-      _sectionHeader(
-        t("🧊 ألعاب ثلاثية الأبعاد 3D ({worlds3d.length})", "🧊 True 3D Worlds ({worlds3d.length})"),
-        actionText: t("المكتبة 3D", "All 3D"),
-        onAction: open3dTab,
-      ),
-    )
-    items.add(SizedBox(height: 10.0))
-    items.add(
-      SizedBox(
-        height: 158.0,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          padding: EdgeInsets.symmetric(horizontal: 16.0),
-          itemCount: worlds3d.length,
-          separatorBuilder: d3Sep,
-          itemBuilder: d3RailBuilder,
-        ),
-      ),
-    )
-
-    items.add(SizedBox(height: 20.0))
-    items.add(_sectionHeader(t("📂 تصفّح حسب التصنيف", "📂 Browse by Genre")))
-    items.add(SizedBox(height: 10.0))
-    items.add(
-      Padding(
-        padding: EdgeInsets.symmetric(horizontal: 16.0),
-        child: Wrap(spacing: 10.0, runSpacing: 10.0, children: catTiles),
-      ),
-    )
-
-    return ListView(
-      padding: EdgeInsets.only(bottom: 24.0),
-      children: items,
-    )
-
-  _sectionHeader(title: String, actionText: String? = null, onAction: (() -> void)? = null) -> Widget:
-    var rowChildren: List<Widget> = [
-      Expanded(
         child: Text(
-          title,
+          "{arcadeCategoryTitle(cat, widget.isArabic)} ({cnt})",
           style: TextStyle(
-            color: Colors.white,
-            fontSize: 15.5,
-            fontWeight: FontWeight.w900,
-          ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ),
-    ]
-    if actionText != null and onAction != null:
-      rowChildren.add(
-        TextButton(
-          onPressed: onAction,
-          style: TextButton.styleFrom(
-            padding: EdgeInsets.symmetric(horizontal: 8.0),
-            minimumSize: Size(0.0, 28.0),
-          ),
-          child: Text(
-            actionText,
-            style: TextStyle(
-              color: Color(0xFF38BDF8),
-              fontSize: 12.0,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ),
-      )
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: 16.0),
-      child: Row(children: rowChildren),
-    )
-
-  _buildCinematicSpotlight(game: ArcadeGameEntry) -> Widget:
-    accent = game.accentColor
-    banner = game.bannerAsset
-    var bg: Widget = Container(color: Color(0xFF0E162E))
-    if banner != null:
-      bg = Image.asset(banner, fit: BoxFit.cover)
-    var chips: List<Widget> = [
-      _badgeChip(
-        if game.isHorizonFlagship: t("⭐ العنوان الرئيسي 3D", "⭐ FLAGSHIP 3D") else: t("⚔️ RPG · 5 فصول", "⚔️ RPG · 5 CHAPTERS"),
-        accent,
-      ),
-    ]
-    if game.is3D:
-      chips.add(_badgeChip("3D · 60 FPS", Color(0xFF0EA5E9)))
-
-    showDetailAct = () -> :
-      _showGameDetail(game)
-    playAct = () -> :
-      _launchGame(game)
-    codeAct = () -> :
-      _openCodeEditor(game)
-
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: 5.0),
-      child: InkWell(
-        key: Key("spotlight_{game.id}"),
-        borderRadius: BorderRadius.circular(24.0),
-        onTap: showDetailAct,
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24.0),
-            border: Border.all(color: accent.withValues(alpha: 0.72), width: 1.4),
-            boxShadow: [
-              BoxShadow(
-                color: accent.withValues(alpha: 0.28),
-                blurRadius: 18.0,
-                offset: Offset(0.0, 6.0),
-              ),
-            ],
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              bg,
-              Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0x28000000), Color(0xEC040814)],
-                  ),
-                ),
-              ),
-              Padding(
-                padding: EdgeInsets.all(15.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Wrap(spacing: 6.0, runSpacing: 4.0, children: chips),
-                    Spacer(),
-                    Text(
-                      if widget.isArabic: game.nameAr else: game.nameEn,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 17.5,
-                        fontWeight: FontWeight.w900,
-                        shadows: [Shadow(color: Colors.black, blurRadius: 12.0)],
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    SizedBox(height: 3.0),
-                    Text(
-                      if widget.isArabic: game.subtitleAr else: game.subtitleEn,
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.85),
-                        fontSize: 11.4,
-                        fontWeight: FontWeight.w600,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    SizedBox(height: 10.0),
-                    Row(
-                      children: [
-                        FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: accent,
-                            foregroundColor: Colors.white,
-                            padding: EdgeInsets.symmetric(horizontal: 14.0, vertical: 7.0),
-                            minimumSize: Size(0.0, 34.0),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12.0),
-                            ),
-                          ),
-                          onPressed: playAct,
-                          icon: Icon(Icons.play_arrow_rounded, size: 18.0),
-                          label: Text(
-                            t("العب الآن", "Play"),
-                            style: TextStyle(fontSize: 12.0, fontWeight: FontWeight.w900),
-                          ),
-                        ),
-                        SizedBox(width: 8.0),
-                        OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: Colors.white,
-                            side: BorderSide(color: Colors.white38),
-                            backgroundColor: Colors.black38,
-                            padding: EdgeInsets.symmetric(horizontal: 11.0, vertical: 7.0),
-                            minimumSize: Size(0.0, 34.0),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12.0),
-                            ),
-                          ),
-                          onPressed: codeAct,
-                          icon: Icon(Icons.code_rounded, size: 16.0, color: Color(0xFF38BDF8)),
-                          label: Text(
-                            t("الكود", "Code"),
-                            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
+            color: (if selected: Color(0xFF2DD4BF) else: Color(0xFF94A3B8)),
+            fontSize: 12.0,
+            fontWeight: (if selected: FontWeight.w700 else: FontWeight.w500),
           ),
         ),
       ),
     )
 
-  _buildWideRpgRailCard(game: ArcadeGameEntry) -> Widget:
-    accent = game.accentColor
-    banner = game.bannerAsset
-    chLbl = t("فصول", "CH")
-    var coverImg: Widget = Container(color: Color(0xFF0E162E))
-    if banner != null:
-      coverImg = Image.asset(banner, fit: BoxFit.cover)
-    showDetailAct = () -> :
-      _showGameDetail(game)
-    playAct = () -> :
-      _launchGame(game)
-    codeAct = () -> :
-      _openCodeEditor(game)
+  _buildFilterStrip() -> Widget:
+    var cats: List<ArcadeCategory> = [
+      ArcadeCategory.all,
+      ArcadeCategory.worlds3d,
+      ArcadeCategory.worlds2d,
+      ArcadeCategory.rpg,
+      ArcadeCategory.adventureRace,
+      ArcadeCategory.strategyPuzzle,
+    ]
+    if _countFor(ArcadeCategory.imported) > 0:
+      cats.add(ArcadeCategory.imported)
+
     return SizedBox(
-      width: 248.0,
+      height: 38.0,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: EdgeInsets.symmetric(horizontal: 18.0),
+        itemCount: cats.length,
+        separatorBuilder: (_: BuildContext, __: int) -> SizedBox(width: 8.0),
+        itemBuilder: (_: BuildContext, idx: int) -> _buildFilterChip(cats[idx]),
+      ),
+    )
+
+  _buildGameCard(game: ArcadeGameEntry) -> Widget:
+    title = if widget.isArabic: game.nameAr else: game.nameEn
+    genre = if widget.isArabic: game.genreAr else: game.genreEn
+    subtitle = if widget.isArabic: game.subtitleAr else: game.subtitleEn
+    var coverWidget: Widget = Container(
+      color: Color(0xFF17202C),
+      child: Center(
+        child: Icon(game.icon, size: 36.0, color: game.accentColor.withValues(alpha: 0.75)),
+      ),
+    )
+    if game.bannerAsset != null:
+      coverWidget = Image.asset(game.bannerAsset!, fit: BoxFit.cover)
+
+    return Material(
+      color: Color(0xFF121821),
+      borderRadius: BorderRadius.circular(18.0),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
-        borderRadius: BorderRadius.circular(18.0),
-        onTap: showDetailAct,
+        key: Key("game_card_{game.id}"),
+        onTap: () -> _openDetail(game),
         child: Container(
           decoration: BoxDecoration(
-            color: Color(0xFF0B1226),
             borderRadius: BorderRadius.circular(18.0),
-            border: Border.all(color: accent.withValues(alpha: 0.55)),
+            border: Border.all(color: Color(0xFF1E293B)),
           ),
-          clipBehavior: Clip.antiAlias,
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(
-                height: 112.0,
+              AspectRatio(
+                aspectRatio: 16.0 / 9.5,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    coverImg,
+                    coverWidget,
                     Container(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
-                          colors: [Colors.transparent, Color(0xD80B1226)],
+                          colors: [
+                            Colors.transparent,
+                            Color(0xFF121821).withValues(alpha: 0.75),
+                          ],
                         ),
                       ),
                     ),
@@ -800,9 +598,35 @@ class _QudsArcadeHomePageState extends State<QudsArcadeHomePage>:
                       right: 8.0,
                       child: Row(
                         children: [
-                          _badgeChip(if game.is3D: "3D RPG" else: "RPG", accent),
+                          Container(
+                            padding: EdgeInsets.symmetric(horizontal: 8.0, vertical: 3.0),
+                            decoration: BoxDecoration(
+                              color: Color(0xFF0B0F14).withValues(alpha: 0.78),
+                              borderRadius: BorderRadius.circular(14.0),
+                              border: Border.all(color: Color(0xFF334155)),
+                            ),
+                            child: Text(
+                              if game.is3D: "3D" else: "2D",
+                              style: TextStyle(
+                                color: (if game.is3D: Color(0xFF38BDF8) else: Color(0xFF34D399)),
+                                fontSize: 10.0,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
                           Spacer(),
-                          _badgeChip("5 {chLbl}", Colors.black54),
+                          if game.isImported:
+                            Container(
+                              padding: EdgeInsets.symmetric(horizontal: 7.0, vertical: 3.0),
+                              decoration: BoxDecoration(
+                                color: Color(0xFF0B0F14).withValues(alpha: 0.78),
+                                borderRadius: BorderRadius.circular(14.0),
+                              ),
+                              child: Text(
+                                t("مستوردة", "IMPORTED"),
+                                style: TextStyle(color: Color(0xFF60A5FA), fontSize: 9.0, fontWeight: FontWeight.w700),
+                              ),
+                            ),
                         ],
                       ),
                     ),
@@ -811,54 +635,75 @@ class _QudsArcadeHomePageState extends State<QudsArcadeHomePage>:
               ),
               Expanded(
                 child: Padding(
-                  padding: EdgeInsets.fromLTRB(10.0, 6.0, 10.0, 8.0),
+                  padding: EdgeInsets.fromLTRB(12.0, 10.0, 12.0, 10.0),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        if widget.isArabic: game.nameAr else: game.nameEn,
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 12.8,
-                          fontWeight: FontWeight.w900,
-                        ),
+                        genre,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: game.accentColor,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      SizedBox(height: 3.0),
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Color(0xFFF1F5F9),
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      SizedBox(height: 4.0),
+                      Text(
+                        subtitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.0, height: 1.35),
                       ),
                       Spacer(),
                       Row(
                         children: [
                           Expanded(
                             child: FilledButton(
+                              onPressed: () -> _launchGame(game),
                               style: FilledButton.styleFrom(
-                                backgroundColor: accent,
-                                foregroundColor: Colors.white,
-                                padding: EdgeInsets.zero,
+                                backgroundColor: Color(0xFF1A2433),
+                                foregroundColor: Color(0xFF2DD4BF),
+                                elevation: 0.0,
+                                padding: EdgeInsets.symmetric(vertical: 7.0),
                                 minimumSize: Size(0.0, 32.0),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(10.0),
+                                  side: BorderSide(color: Color(0xFF2DD4BF).withValues(alpha: 0.28)),
                                 ),
                               ),
-                              onPressed: playAct,
                               child: Text(
-                                t("▶ العب", "▶ Play"),
-                                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900),
+                                t("العب", "Play"),
+                                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
                               ),
                             ),
                           ),
                           SizedBox(width: 6.0),
                           InkWell(
+                            key: Key("card_code_{game.id}"),
+                            onTap: () -> _openProjectIde(game),
                             borderRadius: BorderRadius.circular(10.0),
-                            onTap: codeAct,
                             child: Container(
-                              width: 34.0,
+                              width: 32.0,
                               height: 32.0,
                               decoration: BoxDecoration(
-                                color: Color(0xFF132040),
+                                color: Color(0xFF0E141D),
                                 borderRadius: BorderRadius.circular(10.0),
-                                border: Border.all(color: Color(0x6638BDF8)),
+                                border: Border.all(color: Color(0xFF1E293B)),
                               ),
-                              child: Icon(Icons.code_rounded, size: 16.0, color: Color(0xFF38BDF8)),
+                              child: Icon(Icons.folder_copy_outlined, size: 15.0, color: Color(0xFFCBD5E1)),
                             ),
                           ),
                         ],
@@ -873,797 +718,441 @@ class _QudsArcadeHomePageState extends State<QudsArcadeHomePage>:
       ),
     )
 
-  _buildCompactRailCard(game: ArcadeGameEntry) -> Widget:
-    accent = game.accentColor
-    banner = game.bannerAsset
-    var header: Widget = Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [accent.withValues(alpha: 0.48), Color(0xFF0E172E)],
+  _buildGalleryTab(width: double) -> Widget:
+    games = _filteredGames(searchQuery, category: selectedCategory)
+    cols = if width >= 1120.0: 4 else: (if width >= 720.0: 3 else: 2)
+    aspect = if width >= 720.0: 0.88 else: 0.72
+
+    var gridSliver: Widget = SliverPadding(
+      padding: EdgeInsets.fromLTRB(18.0, 0.0, 18.0, 24.0),
+      sliver: SliverGrid(
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: cols,
+          mainAxisSpacing: 14.0,
+          crossAxisSpacing: 14.0,
+          childAspectRatio: aspect,
+        ),
+        delegate: SliverChildBuilderDelegate(
+          (ctx: BuildContext, idx: int) -> _buildGameCard(games[idx]),
+          childCount: games.length,
         ),
       ),
-      child: Icon(game.icon, color: Colors.white, size: 30.0),
     )
-    if banner != null:
-      header = Image.asset(banner, fit: BoxFit.cover)
-    showDetailAct = () -> :
-      _showGameDetail(game)
-    codeAct = () -> :
-      _openCodeEditor(game)
-    return SizedBox(
-      width: 152.0,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16.0),
-        onTap: showDetailAct,
-        child: Container(
-          decoration: BoxDecoration(
-            color: Color(0xFF0B1226),
-            borderRadius: BorderRadius.circular(16.0),
-            border: Border.all(color: accent.withValues(alpha: 0.45)),
+    if games.isEmpty:
+      gridSliver = SliverFillRemaining(
+        hasScrollBody: false,
+        child: Center(
+          child: Text(
+            t("لا توجد ألعاب مطابقة للبحث.", "No matching games found."),
+            style: TextStyle(color: Color(0xFF64748B), fontSize: 13.5),
           ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(height: 76.0, child: header),
-              Expanded(
-                child: Padding(
-                  padding: EdgeInsets.all(8.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        if widget.isArabic: game.nameAr else: game.nameEn,
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w800,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      Spacer(),
-                      Row(
-                        children: [
-                          Text(
-                            t("▶ العب", "▶ Play"),
-                            style: TextStyle(
-                              color: accent,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                          Spacer(),
-                          GestureDetector(
-                            onTap: codeAct,
-                            child: Icon(Icons.code_rounded, size: 15.0, color: Color(0xFF38BDF8)),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
+        ),
+      )
+
+    return CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(child: _buildTopHeader()),
+        if searchQuery.trim().isEmpty and selectedCategory == ArcadeCategory.all:
+          SliverToBoxAdapter(child: _buildFeaturedSpotlight()),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(18.0, 4.0, 18.0, 12.0),
+            child: TextField(
+              key: Key("arcade_search_field"),
+              controller: searchCtrl,
+              onChanged: _setSearchQuery,
+              style: TextStyle(color: Color(0xFFF1F5F9), fontSize: 13.0),
+              decoration: InputDecoration(
+                isDense: true,
+                hintText: t("ابحث عن لعبة أو نوع (3D، RPG، ألغاز)...", "Search games or genres (3D, RPG, Puzzle)..."),
+                hintStyle: TextStyle(color: Color(0xFF64748B), fontSize: 12.5),
+                prefixIcon: Icon(Icons.search_rounded, color: Color(0xFF64748B), size: 19.0),
+                suffixIcon: (if searchQuery.isEmpty: null else: IconButton(
+                  onPressed: _clearSearch,
+                  icon: Icon(Icons.close_rounded, color: Color(0xFF64748B), size: 17.0),
+                )),
+                filled: true,
+                fillColor: Color(0xFF121821),
+                contentPadding: EdgeInsets.symmetric(horizontal: 14.0, vertical: 11.0),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14.0),
+                  borderSide: BorderSide(color: Color(0xFF1E293B)),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14.0),
+                  borderSide: BorderSide(color: Color(0xFF1E293B)),
                 ),
               ),
-            ],
+            ),
           ),
         ),
-      ),
+        SliverToBoxAdapter(child: _buildFilterStrip()),
+        SliverToBoxAdapter(child: SizedBox(height: 14.0)),
+        gridSliver,
+      ],
     )
 
-  _buildRpgArenaTab() -> Widget:
-    rpgs = _rpgGames()
-    chWord = t("فصول", "Chapters")
-    arenaSep = (_: BuildContext, __: int) -> SizedBox(height: 14.0)
-    arenaBuilder = (_: BuildContext, idx: int) -> :
-      if idx == 0:
-        return Container(
+  _buildStudioThumb(g: ArcadeGameEntry) -> Widget:
+    if g.bannerAsset != null:
+      return Image.asset(g.bannerAsset!, fit: BoxFit.cover)
+    return Container(
+      color: Color(0xFF17202C),
+      child: Icon(g.icon, color: g.accentColor, size: 22.0),
+    )
+
+  _buildStudioTab() -> Widget:
+    games = _filteredGames(studioQuery)
+    return ListView(
+      padding: EdgeInsets.fromLTRB(18.0, 14.0, 18.0, 24.0),
+      children: [
+        Text(
+          t("مستكشف المشاريع والمحرر", "Projects & Code Studio"),
+          style: TextStyle(color: Color(0xFFF1F5F9), fontSize: 19.0, fontWeight: FontWeight.w800),
+        ),
+        SizedBox(height: 4.0),
+        Text(
+          t(
+            "تصفح أي لعبة كمشروع قدس متكامل بمستكشف ملفات ومحرر استوديو، ثم حزّمها وصدّرها كلعبة مستقلة.",
+            "Browse any game as a full Quds project with file explorer & IDE, then package & export as a standalone game.",
+          ),
+          style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12.5, height: 1.45),
+        ),
+        SizedBox(height: 14.0),
+        Container(
           padding: EdgeInsets.all(14.0),
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [Color(0x38F59E0B), Color(0x28EC4899)],
-            ),
-            borderRadius: BorderRadius.circular(18.0),
-            border: Border.all(color: Color(0x77F59E0B)),
+            color: Color(0xFF121821),
+            borderRadius: BorderRadius.circular(16.0),
+            border: Border.all(color: Color(0xFF1E293B)),
           ),
           child: Row(
             children: [
-              Icon(Icons.shield_rounded, color: Color(0xFFFDE047), size: 28.0),
+              Container(
+                width: 40.0,
+                height: 40.0,
+                decoration: BoxDecoration(
+                  color: Color(0xFF2DD4BF).withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12.0),
+                ),
+                child: Icon(Icons.file_download_outlined, color: Color(0xFF2DD4BF), size: 20.0),
+              ),
               SizedBox(width: 12.0),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      t("⚔️ عالم تقمّص الأدوار RPG ({rpgs.length} ألعاب)", "⚔️ RPG Arena ({rpgs.length} Full Games)"),
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w900,
-                      ),
+                      t("استيراد لعبة من جهاز آخر", "Import Game from Another Device"),
+                      style: TextStyle(color: Color(0xFFF1F5F9), fontWeight: FontWeight.w700, fontSize: 13.5),
                     ),
-                    SizedBox(height: 2.0),
                     Text(
-                      t("قصص، ترقية مستويات XP، حدادة سلاح بالذهب، مهارات سحرية، زعماء، وملفات كود قدس قابلة للتعديل!", "Story chapters, XP leveling, Gold smithy upgrades, spells, epic bosses & full editable Quds source!"),
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.78),
-                        fontSize: 11.5,
-                      ),
+                      t("يدعم حزم .qpkg الموقّعة و .qproj المحمولة", "Supports signed .qpkg and portable .qproj bundles"),
+                      style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
                     ),
                   ],
                 ),
+              ),
+              FilledButton(
+                key: Key("studio_import_btn"),
+                onPressed: _openImportDialog,
+                style: FilledButton.styleFrom(
+                  backgroundColor: Color(0xFF2DD4BF),
+                  foregroundColor: Color(0xFF0B0F14),
+                  padding: EdgeInsets.symmetric(horizontal: 14.0),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
+                ),
+                child: Text(t("استيراد", "Import"), style: TextStyle(fontSize: 12.0, fontWeight: FontWeight.w700)),
               ),
             ],
           ),
-        )
-
-      game = rpgs[idx - 1]
-      accent = game.accentColor
-      banner = game.bannerAsset
-      var coverImg: Widget = Container(color: Color(0xFF0E162E))
-      if banner != null:
-        coverImg = Image.asset(banner, fit: BoxFit.cover)
-      playAct = () -> :
-        _launchGame(game)
-      codeAct = () -> :
-        _openCodeEditor(game)
-      return Container(
-        key: Key("rpg_showcase_{game.id}"),
-        decoration: BoxDecoration(
-          color: Color(0xFF0A1124),
-          borderRadius: BorderRadius.circular(22.0),
-          border: Border.all(color: accent.withValues(alpha: 0.6), width: 1.3),
-          boxShadow: [
-            BoxShadow(
-              color: accent.withValues(alpha: 0.18),
-              blurRadius: 16.0,
-              offset: Offset(0.0, 6.0),
-            ),
-          ],
         ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(
-              height: 168.0,
-              child: Stack(
-                fit: StackFit.expand,
+        SizedBox(height: 14.0),
+        TextField(
+          controller: studioSearchCtrl,
+          onChanged: _setStudioQuery,
+          style: TextStyle(color: Color(0xFFF1F5F9), fontSize: 13.0),
+          decoration: InputDecoration(
+            isDense: true,
+            hintText: t("تصفية مشاريع الألعاب...", "Filter game projects..."),
+            hintStyle: TextStyle(color: Color(0xFF64748B), fontSize: 12.5),
+            prefixIcon: Icon(Icons.search_rounded, color: Color(0xFF64748B), size: 18.0),
+            filled: true,
+            fillColor: Color(0xFF121821),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14.0),
+              borderSide: BorderSide(color: Color(0xFF1E293B)),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14.0),
+              borderSide: BorderSide(color: Color(0xFF1E293B)),
+            ),
+          ),
+        ),
+        SizedBox(height: 12.0),
+        for g in games:
+          Padding(
+            padding: EdgeInsets.only(bottom: 10.0),
+            child: Container(
+              key: Key("studio_row_{g.id}"),
+              padding: EdgeInsets.all(13.0),
+              decoration: BoxDecoration(
+                color: Color(0xFF121821),
+                borderRadius: BorderRadius.circular(16.0),
+                border: Border.all(color: Color(0xFF1E293B)),
+              ),
+              child: Row(
                 children: [
-                  coverImg,
-                  Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Color(0x22000000), Color(0xEE0A1124)],
-                      ),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10.0),
+                    child: SizedBox(
+                      width: 64.0,
+                      height: 46.0,
+                      child: _buildStudioThumb(g),
                     ),
                   ),
-                  Positioned(
-                    top: 10.0,
-                    left: 12.0,
-                    right: 12.0,
-                    child: Wrap(
-                      spacing: 6.0,
+                  SizedBox(width: 12.0),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _badgeChip(if game.is3D: "⚔️ 3D Action RPG" else: "⚔️ RPG", accent),
-                        _badgeChip("5 {chWord}", Color(0xFF8B5CF6)),
-                        _badgeChip(t("متعدد الملفات .quds", "Multi-File"), Colors.black54),
+                        Text(
+                          if widget.isArabic: g.nameAr else: g.nameEn,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: Color(0xFFF1F5F9), fontWeight: FontWeight.w700, fontSize: 13.5),
+                        ),
+                        SizedBox(height: 2.0),
+                        Text(
+                          "{if g.is3D: "3D" else: "2D"} · {if widget.isArabic: g.genreAr else: g.genreEn}",
+                          style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
+                        ),
                       ],
                     ),
                   ),
-                  Positioned(
-                    left: 14.0,
-                    right: 14.0,
-                    bottom: 10.0,
-                    child: Text(
-                      if widget.isArabic: game.nameAr else: game.nameEn,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 18.0,
-                        fontWeight: FontWeight.w900,
-                        shadows: [Shadow(color: Colors.black, blurRadius: 10.0)],
+                  IconButton(
+                    key: Key("studio_export_{g.id}"),
+                    tooltip: t("تحزيم وتصدير", "Package & Export"),
+                    onPressed: () -> _exportGame(g),
+                    icon: Icon(Icons.inventory_2_outlined, color: Color(0xFFD4A853), size: 19.0),
+                  ),
+                  FilledButton(
+                    key: Key("studio_open_{g.id}"),
+                    onPressed: () -> _openProjectIde(g),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Color(0xFF1A2433),
+                      foregroundColor: Color(0xFF2DD4BF),
+                      elevation: 0.0,
+                      padding: EdgeInsets.symmetric(horizontal: 12.0),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10.0),
+                        side: BorderSide(color: Color(0xFF2DD4BF).withValues(alpha: 0.3)),
                       ),
                     ),
+                    child: Text(t("المشروع", "Open IDE"), style: TextStyle(fontSize: 12.0, fontWeight: FontWeight.w700)),
                   ),
                 ],
               ),
             ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(14.0, 6.0, 14.0, 14.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    if widget.isArabic: game.subtitleAr else: game.subtitleEn,
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.82),
-                      fontSize: 12.2,
-                      height: 1.4,
-                    ),
-                  ),
-                  SizedBox(height: 12.0),
-                  Row(
-                    children: [
-                      Expanded(
-                        flex: 6,
-                        child: FilledButton.icon(
-                          key: Key("rpg_play_{game.id}"),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: accent,
-                            foregroundColor: Colors.white,
-                            padding: EdgeInsets.symmetric(vertical: 11.0),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14.0),
-                            ),
-                          ),
-                          onPressed: playAct,
-                          icon: Icon(Icons.play_arrow_rounded, size: 20.0),
-                          label: Text(
-                            t("العب الآن", "Play Now"),
-                            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.0),
-                          ),
-                        ),
-                      ),
-                      SizedBox(width: 10.0),
-                      Expanded(
-                        flex: 5,
-                        child: OutlinedButton.icon(
-                          key: Key("rpg_code_{game.id}"),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: Color(0xFF38BDF8),
-                            side: BorderSide(color: Color(0x8838BDF8)),
-                            padding: EdgeInsets.symmetric(vertical: 11.0),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14.0),
-                            ),
-                          ),
-                          onPressed: codeAct,
-                          icon: Icon(Icons.code_rounded, size: 18.0),
-                          label: Text(
-                            t("الكود والملفات", "Code & Files"),
-                            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.0),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      )
-
-    return ListView.separated(
-      key: Key("rpg_arena_list"),
-      padding: EdgeInsets.fromLTRB(16.0, 6.0, 16.0, 28.0),
-      itemCount: rpgs.length + 1,
-      separatorBuilder: arenaSep,
-      itemBuilder: arenaBuilder,
-    )
-
-  _buildLibraryTab() -> Widget:
-    filtered = _filterList(
-      searchQuery,
-      category: selectedCategory,
-      favOnly: favoritesOnly,
-    )
-    cats = ArcadeCategory.values
-
-    onSearchChanged = (v: String) -> :
-      applyQ = () -> :
-        searchQuery = v
-      setState(applyQ)
-
-    onFavToggle = () -> :
-      flipFav = () -> :
-        favoritesOnly = not favoritesOnly
-      setState(flipFav)
-
-    catSep = (_: BuildContext, __: int) -> SizedBox(width: 8.0)
-    catBuilder = (_: BuildContext, idx: int) -> :
-      cat = cats[idx]
-      selected = selectedCategory == cat
-      col = arcadeCategoryColor(cat)
-      cnt = _countFor(cat)
-      catTitle = arcadeCategoryTitle(cat, widget.isArabic)
-      pickCat = () -> :
-        applyPick = () -> :
-          selectedCategory = cat
-        setState(applyPick)
-      return InkWell(
-        key: Key("cat_{cat.name}"),
-        borderRadius: BorderRadius.circular(18.0),
-        onTap: pickCat,
-        child: Container(
-          padding: EdgeInsets.symmetric(horizontal: 12.0, vertical: 7.0),
-          decoration: BoxDecoration(
-            color: if selected: col else: Color(0xFF0E162E),
-            borderRadius: BorderRadius.circular(18.0),
-            border: Border.all(
-              color: if selected: Colors.white54 else: col.withValues(alpha: 0.4),
-            ),
           ),
-          child: Text(
-            "{catTitle} ({cnt})",
-            style: TextStyle(
-              color: if selected: Colors.white else: Colors.white70,
-              fontSize: 11.5,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ),
-      )
-
-    gridLayoutBuilder = (_: BuildContext, constraints: SliverConstraints) -> :
-      w = constraints.crossAxisExtent
-      cols = if w >= 980.0: 4 else if w >= 660.0: 3 else: 2
-      ratio = if w >= 660.0: 0.84 else: 0.76
-      cardBuilder = (_: BuildContext, index: int) -> _buildLibraryCard(filtered[index])
-      return SliverGrid(
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: cols,
-          mainAxisSpacing: 12.0,
-          crossAxisSpacing: 12.0,
-          childAspectRatio: ratio,
-        ),
-        delegate: SliverChildBuilderDelegate(
-          cardBuilder,
-          childCount: filtered.length,
-        ),
-      )
-
-    return CustomScrollView(
-      slivers: [
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(16.0, 6.0, 16.0, 8.0),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: _searchField(
-                        fieldKey: Key("arcade_search_field"),
-                        controller: searchCtrl,
-                        value: searchQuery,
-                        hint: t("ابحث في {catalog.length} لعبة...", "Search {catalog.length} games..."),
-                        onChanged: onSearchChanged,
-                      ),
-                    ),
-                    SizedBox(width: 8.0),
-                    _iconActionBtn(
-                      btnKey: Key("arcade_favorites_toggle"),
-                      icon: if favoritesOnly: Icons.favorite_rounded else: Icons.favorite_border_rounded,
-                      color: if favoritesOnly: Color(0xFFEC4899) else: Colors.white70,
-                      active: favoritesOnly,
-                      onTap: onFavToggle,
-                    ),
-                  ],
-                ),
-                SizedBox(height: 10.0),
-                SizedBox(
-                  height: 38.0,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: cats.length,
-                    separatorBuilder: catSep,
-                    itemBuilder: catBuilder,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        SliverPadding(
-          padding: EdgeInsets.fromLTRB(16.0, 4.0, 16.0, 26.0),
-          sliver: SliverLayoutBuilder(builder: gridLayoutBuilder),
-        ),
       ],
     )
 
-  _buildLibraryCard(game: ArcadeGameEntry) -> Widget:
-    accent = game.accentColor
-    fav = favorites.contains(game.id)
-    banner = game.bannerAsset
-    var cover: Widget = Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [accent.withValues(alpha: 0.5), Color(0xFF0E172E)],
-        ),
-      ),
-      child: Center(child: Icon(game.icon, color: Colors.white, size: 30.0)),
-    )
-    if banner != null:
-      cover = Image.asset(banner, fit: BoxFit.cover)
+  _buildExportsAndLibraryTab() -> Widget:
+    var favList: List<ArcadeGameEntry> = []
+    for g in catalog:
+      if favorites.contains(g.id):
+        favList.add(g)
 
-    favTap = () -> :
-      _toggleFavorite(game.id)
-    detailTap = () -> :
-      _showGameDetail(game)
-    playAct = () -> :
-      _launchGame(game)
-    codeAct = () -> :
-      _openCodeEditor(game)
-
-    var topRow: List<Widget> = []
-    if game.isRpg:
-      topRow.add(_badgeChip("RPG", Color(0xFFF59E0B)))
-    else if game.is3D:
-      topRow.add(_badgeChip("3D", Color(0xFF06B6D4)))
-    topRow.add(Spacer())
-    topRow.add(
-      GestureDetector(
-        onTap: favTap,
-        child: Container(
-          padding: EdgeInsets.all(4.0),
-          decoration: BoxDecoration(
-            color: Color(0xAA040814),
-            shape: BoxShape.circle,
-          ),
-          child: Icon(
-            if fav: Icons.favorite_rounded else: Icons.favorite_border_rounded,
-            size: 14.0,
-            color: if fav: Color(0xFFEC4899) else: Colors.white70,
-          ),
-        ),
-      ),
-    )
-
-    return InkWell(
-      key: Key("game_card_{game.id}"),
-      borderRadius: BorderRadius.circular(18.0),
-      onTap: detailTap,
-      child: Container(
-        decoration: BoxDecoration(
-          color: Color(0xFF0B1226),
-          borderRadius: BorderRadius.circular(18.0),
-          border: Border.all(color: accent.withValues(alpha: 0.45)),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              flex: 42,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  cover,
-                  Positioned(
-                    top: 6.0,
-                    left: 6.0,
-                    right: 6.0,
-                    child: Row(children: topRow),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              flex: 58,
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(9.0, 8.0, 9.0, 8.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      if widget.isArabic: game.nameAr else: game.nameEn,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 12.2,
-                        fontWeight: FontWeight.w900,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    SizedBox(height: 3.0),
-                    Expanded(
-                      child: Text(
-                        if widget.isArabic: game.subtitleAr else: game.subtitleEn,
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.62),
-                          fontSize: 10.2,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    SizedBox(height: 6.0),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: FilledButton(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: accent,
-                              foregroundColor: Colors.white,
-                              padding: EdgeInsets.zero,
-                              minimumSize: Size(0.0, 30.0),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10.0),
-                              ),
-                            ),
-                            onPressed: playAct,
-                            child: Text(
-                              t("▶ العب", "▶ Play"),
-                              style: TextStyle(fontSize: 11.0, fontWeight: FontWeight.w900),
-                            ),
-                          ),
-                        ),
-                        SizedBox(width: 5.0),
-                        InkWell(
-                          key: Key("card_code_{game.id}"),
-                          borderRadius: BorderRadius.circular(10.0),
-                          onTap: codeAct,
-                          child: Container(
-                            width: 32.0,
-                            height: 30.0,
-                            decoration: BoxDecoration(
-                              color: Color(0xFF132040),
-                              borderRadius: BorderRadius.circular(10.0),
-                              border: Border.all(color: Color(0x6638BDF8)),
-                            ),
-                            child: Icon(Icons.code_rounded, size: 15.0, color: Color(0xFF38BDF8)),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    )
-
-  _buildCodeStudioTab() -> Widget:
-    games = _filterList(codeQuery)
-    filesWord = t("ملفات", "files")
-
-    onCodeSearch = (v: String) -> :
-      applyCq = () -> :
-        codeQuery = v
-      setState(applyCq)
-
-    studioSep = (_: BuildContext, __: int) -> SizedBox(height: 8.0)
-    studioRowBuilder = (_: BuildContext, idx: int) -> :
-      g = games[idx]
-      subText = if g.isHorizonFlagship: "10 {filesWord} · .quds + .obj" else if g.isRpg: "3 {filesWord} · main.quds + rpg/ + .json" else: arcadeCategoryTitle(g.primaryCategory, widget.isArabic)
-      openAct = () -> :
-        _openCodeEditor(g)
-      return Material(
-        color: Color(0xFF0B1226),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(15.0),
-          side: BorderSide(color: Colors.white10),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: ListTile(
-          key: Key("studio_row_{g.id}"),
-          leading: Container(
-            width: 42.0,
-            height: 42.0,
-            decoration: BoxDecoration(
-              color: g.accentColor.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(12.0),
-              border: Border.all(color: g.accentColor.withValues(alpha: 0.6)),
-            ),
-            child: Icon(g.icon, color: g.accentColor, size: 22.0),
-          ),
-          title: Text(
-            if widget.isArabic: g.nameAr else: g.nameEn,
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 13.0,
-              fontWeight: FontWeight.w800,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          subtitle: Text(
-            subText,
-            style: TextStyle(
-              color: Color(0xFF94A3B8),
-              fontSize: 11.0,
-              fontFamily: "JetBrainsMono",
-            ),
-          ),
-          trailing: FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: Color(0xFF152548),
-              foregroundColor: Color(0xFF38BDF8),
-              padding: EdgeInsets.symmetric(horizontal: 10.0, vertical: 6.0),
-              minimumSize: Size(0.0, 34.0),
-            ),
-            onPressed: openAct,
-            icon: Icon(Icons.code_rounded, size: 16.0),
-            label: Text(
-              t("فتح", "Open"),
-              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900),
-            ),
-          ),
-          onTap: openAct,
-        ),
-      )
-
-    return Column(
+    var bundlesBlock: Widget = Column(
       children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(16.0, 6.0, 16.0, 10.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: EdgeInsets.all(13.0),
-                decoration: BoxDecoration(
-                  color: Color(0xFF0D1730),
-                  borderRadius: BorderRadius.circular(16.0),
-                  border: Border.all(color: Color(0x6638BDF8)),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.terminal_rounded, color: Color(0xFF38BDF8), size: 26.0),
-                    SizedBox(width: 11.0),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            t("</> محرر أكواد وملفات الألعاب (Quds Studio IDE)", "</> Game Code Editor & File Explorer"),
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                          SizedBox(height: 2.0),
-                          Text(
-                            t("اختر أي لعبة لفتح ملفاتها (.quds / .json / .obj) وتعديل الكود وتشغيله مباشرة!", "Open any game workspace (.quds / .json / .obj), edit code with syntax highlighting & run live!"),
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.7),
-                              fontSize: 11.0,
-                            ),
-                          ),
-                        ],
+        for rec in savedBundles:
+          Padding(
+            padding: EdgeInsets.only(bottom: 8.0),
+            child: Container(
+              padding: EdgeInsets.all(12.0),
+              decoration: BoxDecoration(
+                color: Color(0xFF121821),
+                borderRadius: BorderRadius.circular(14.0),
+                border: Border.all(color: Color(0xFF1E293B)),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    padding: EdgeInsets.symmetric(horizontal: 8.0, vertical: 5.0),
+                    decoration: BoxDecoration(
+                      color: Color(0xFF1A2433),
+                      borderRadius: BorderRadius.circular(8.0),
+                    ),
+                    child: Text(
+                      ".{rec.format}",
+                      style: TextStyle(
+                        color: Color(0xFF2DD4BF),
+                        fontSize: 11.0,
+                        fontWeight: FontWeight.w800,
+                        fontFamily: "JetBrainsMono",
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                  SizedBox(width: 10.0),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: Text(
+                            rec.fileName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: Color(0xFFF1F5F9), fontSize: 12.5, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        Text(
+                          formatByteSize(rec.byteSize),
+                          style: TextStyle(color: Color(0xFF64748B), fontSize: 11.0),
+                        ),
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () -> _importFromSavedBundle(rec),
+                    child: Text(
+                      if rec.format == "zip": t("المسار", "Path") else: t("تشغيل", "Launch"),
+                      style: TextStyle(color: Color(0xFF2DD4BF), fontWeight: FontWeight.w700, fontSize: 12.0),
+                    ),
+                  ),
+                ],
               ),
-              SizedBox(height: 10.0),
-              _searchField(
-                fieldKey: Key("code_studio_search"),
-                controller: codeSearchCtrl,
-                value: codeQuery,
-                hint: t("ابحث عن لعبة لفتح كودها وملفاتها...", "Search a game to open its source files..."),
-                onChanged: onCodeSearch,
+            ),
+          ),
+      ],
+    )
+    if savedBundles.isEmpty:
+      bundlesBlock = Container(
+        padding: EdgeInsets.all(16.0),
+        decoration: BoxDecoration(
+          color: Color(0xFF121821),
+          borderRadius: BorderRadius.circular(16.0),
+          border: Border.all(color: Color(0xFF1E293B)),
+        ),
+        child: Text(
+          t(
+            "لم تقم بتحزيم أي لعبة بعد. افتح أي لعبة واضغط «تحزيم وتصدير» لحفظها بصيغة .qpkg أو .zip أو .qproj ونقلها لأي جهاز آخر.",
+            "No exported bundles yet. Open any game and choose Package & Export to save as .qpkg, .zip, or .qproj.",
+          ),
+          style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12.0, height: 1.5),
+        ),
+      )
+
+    return ListView(
+      padding: EdgeInsets.fromLTRB(18.0, 14.0, 18.0, 24.0),
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                t("المفضلة والحزم المُصدَّرة", "Saved & Exported Bundles"),
+                style: TextStyle(color: Color(0xFFF1F5F9), fontSize: 19.0, fontWeight: FontWeight.w800),
+              ),
+            ),
+            IconButton(
+              tooltip: t("تحديث الحزم", "Refresh Bundles"),
+              onPressed: _refreshSavedBundles,
+              icon: Icon(Icons.refresh_rounded, color: Color(0xFF94A3B8), size: 20.0),
+            ),
+          ],
+        ),
+        SizedBox(height: 12.0),
+        Text(
+          t("الحزم المحفوظة على الجهاز ({savedBundles.length})", "Exported Bundles on Device ({savedBundles.length})"),
+          style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 13.5, fontWeight: FontWeight.w700),
+        ),
+        SizedBox(height: 8.0),
+        bundlesBlock,
+        SizedBox(height: 18.0),
+        Text(
+          t("الألعاب المحفوظة ({favList.length})", "Bookmarked Games ({favList.length})"),
+          style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 13.5, fontWeight: FontWeight.w700),
+        ),
+        SizedBox(height: 8.0),
+        for g in favList:
+          Padding(
+            padding: EdgeInsets.only(bottom: 10.0),
+            child: ListTile(
+              tileColor: Color(0xFF121821),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14.0),
+                side: BorderSide(color: Color(0xFF1E293B)),
+              ),
+              leading: Icon(g.icon, color: g.accentColor),
+              title: Text(
+                if widget.isArabic: g.nameAr else: g.nameEn,
+                style: TextStyle(color: Color(0xFFF1F5F9), fontSize: 13.5, fontWeight: FontWeight.w700),
+              ),
+              subtitle: Text(
+                if widget.isArabic: g.genreAr else: g.genreEn,
+                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
+              ),
+              trailing: FilledButton(
+                onPressed: () -> _launchGame(g),
+                style: FilledButton.styleFrom(
+                  backgroundColor: Color(0xFF2DD4BF),
+                  foregroundColor: Color(0xFF0B0F14),
+                  padding: EdgeInsets.symmetric(horizontal: 14.0),
+                ),
+                child: Text(t("العب", "Play"), style: TextStyle(fontSize: 12.0, fontWeight: FontWeight.w700)),
+              ),
+            ),
+          ),
+      ],
+    )
+
+  build(context: BuildContext) -> Widget:
+    width = MediaQuery.of(context).size.width
+    return Directionality(
+      textDirection: (if widget.isArabic: TextDirection.rtl else: TextDirection.ltr),
+      child: Scaffold(
+        backgroundColor: Color(0xFF0B0F14),
+        body: SafeArea(
+          child: (if navTab == 0:
+            _buildGalleryTab(width)
+          else if navTab == 1:
+            _buildStudioTab()
+          else:
+            _buildExportsAndLibraryTab()
+          ),
+        ),
+        bottomNavigationBar: Container(
+          decoration: BoxDecoration(
+            color: Color(0xFF0E131B),
+            border: Border(top: BorderSide(color: Color(0xFF1E293B))),
+          ),
+          child: NavigationBar(
+            backgroundColor: Color(0xFF0E131B),
+            indicatorColor: Color(0xFF2DD4BF).withValues(alpha: 0.14),
+            selectedIndex: navTab,
+            onDestinationSelected: _selectNavTab,
+            destinations: [
+              NavigationDestination(
+                key: Key("nav_gallery"),
+                icon: Icon(Icons.grid_view_outlined),
+                selectedIcon: Icon(Icons.grid_view_rounded, color: Color(0xFF2DD4BF)),
+                label: t("المعرض", "Gallery"),
+              ),
+              NavigationDestination(
+                key: Key("nav_studio"),
+                icon: Icon(Icons.folder_copy_outlined),
+                selectedIcon: Icon(Icons.folder_copy_rounded, color: Color(0xFF2DD4BF)),
+                label: t("المشاريع والمحرر", "Projects IDE"),
+              ),
+              NavigationDestination(
+                key: Key("nav_exports"),
+                icon: Icon(Icons.inventory_2_outlined),
+                selectedIcon: Icon(Icons.inventory_2_rounded, color: Color(0xFF2DD4BF)),
+                label: t("الحزم والمفضلة", "Bundles"),
               ),
             ],
           ),
         ),
-        Expanded(
-          child: ListView.separated(
-            padding: EdgeInsets.fromLTRB(16.0, 0.0, 16.0, 24.0),
-            itemCount: games.length,
-            separatorBuilder: studioSep,
-            itemBuilder: studioRowBuilder,
-          ),
-        ),
-      ],
-    )
-
-  _buildClearBtn(
-    value: String,
-    controller: TextEditingController,
-    onChanged: (String) -> void,
-  ) -> Widget?:
-    if value.isEmpty:
-      return null
-    clearAct = () -> :
-      controller.clear()
-      onChanged("")
-    return IconButton(
-      icon: Icon(Icons.close_rounded, color: Colors.white54, size: 18.0),
-      onPressed: clearAct,
-    )
-
-  _searchField(
-    fieldKey: Key,
-    controller: TextEditingController,
-    value: String,
-    hint: String,
-    onChanged: (String) -> void,
-  ) -> Widget:
-    return TextField(
-      key: fieldKey,
-      controller: controller,
-      onChanged: onChanged,
-      style: TextStyle(color: Colors.white, fontSize: 13.0),
-      decoration: InputDecoration(
-        hintText: hint,
-        hintStyle: TextStyle(color: Colors.white38, fontSize: 12.0),
-        prefixIcon: Icon(Icons.search_rounded, color: Color(0xFF38BDF8), size: 20.0),
-        suffixIcon: _buildClearBtn(value, controller, onChanged),
-        filled: true,
-        fillColor: Color(0xFF0C1429),
-        isDense: true,
-        contentPadding: EdgeInsets.symmetric(horizontal: 14.0, vertical: 11.0),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14.0),
-          borderSide: BorderSide(color: Color(0xFF1E293B)),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14.0),
-          borderSide: BorderSide(color: Color(0xFF1E293B)),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14.0),
-          borderSide: BorderSide(color: Color(0xFF06B6D4), width: 1.4),
-        ),
-      ),
-    )
-
-  _badgeChip(text: String, color: Color) -> Widget:
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 7.5, vertical: 3.0),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.88),
-        borderRadius: BorderRadius.circular(9.0),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: 9.8,
-          fontWeight: FontWeight.w900,
-        ),
-      ),
-    )
-
-  _buildBottomNav() -> Widget:
-    onNavPick = (idx: int) -> :
-      setNav = () -> :
-        navTab = idx
-      setState(setNav)
-    return Container(
-      decoration: BoxDecoration(
-        color: Color(0xFF080F22),
-        border: Border(top: BorderSide(color: Color(0x3338BDF8))),
-      ),
-      child: NavigationBar(
-        backgroundColor: Colors.transparent,
-        indicatorColor: Color(0x3306B6D4),
-        selectedIndex: navTab,
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        onDestinationSelected: onNavPick,
-        destinations: [
-          NavigationDestination(
-            key: Key("nav_discover"),
-            icon: Icon(Icons.explore_outlined),
-            selectedIcon: Icon(Icons.explore_rounded, color: Color(0xFF38BDF8)),
-            label: t("الرئيسية", "Discover"),
-          ),
-          NavigationDestination(
-            key: Key("nav_rpg"),
-            icon: Icon(Icons.shield_outlined),
-            selectedIcon: Icon(Icons.shield_rounded, color: Color(0xFFF59E0B)),
-            label: t("عالم RPG", "RPG"),
-          ),
-          NavigationDestination(
-            key: Key("nav_library"),
-            icon: Icon(Icons.sports_esports_outlined),
-            selectedIcon: Icon(Icons.sports_esports_rounded, color: Color(0xFFEC4899)),
-            label: t("المكتبة", "Library"),
-          ),
-          NavigationDestination(
-            key: Key("nav_studio"),
-            icon: Icon(Icons.code_rounded),
-            selectedIcon: Icon(Icons.terminal_rounded, color: Color(0xFF10B981)),
-            label: t("الكود", "Code"),
-          ),
-        ],
       ),
     )

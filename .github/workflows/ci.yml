@@ -121,3 +121,46 @@ jobs:
           echo "$HOME/.pub-cache/bin" >> $GITHUB_PATH
       - run: flutter pub get
       - run: quds test
+
+  quds-player:
+    name: Runtime · Quds Player (100% Pure Quds)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: runtime/quds_player
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Activate Quds CLI
+        run: |
+          dart pub global activate --source git https://github.com/MohammedAsaadAsaad/quds_lang.git
+          echo "$HOME/.pub-cache/bin" >> $GITHUB_PATH
+      - run: flutter pub get
+      - run: quds build
+      - run: flutter analyze
+      - run: quds test
+
+  quds-ide:
+    name: Developer Tools · Quds IDE (100% Pure Quds)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: developer_tools/quds_ide
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Activate Quds CLI
+        run: |
+          dart pub global activate --source git https://github.com/MohammedAsaadAsaad/quds_lang.git
+          echo "$HOME/.pub-cache/bin" >> $GITHUB_PATH
+      - run: flutter pub get
+      - run: quds build
+      - run: flutter analyze
+      - run: quds test
+

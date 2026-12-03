@@ -21,19 +21,19 @@ class QudsArcadeApp extends StatefulWidget:
   createState() -> State<QudsArcadeApp> = _QudsArcadeAppState()
 
 class _QudsArcadeAppState extends State<QudsArcadeApp>:
-  var isArabic: bool = true
+  var _isArabic: bool = true
 
   initState() -> void:
     super.initState()
-    isArabic = widget.initialArabic
+    _isArabic = widget.initialArabic
 
   _toggleLang() -> void:
     change = () -> :
-      isArabic = not isArabic
+      _isArabic = not _isArabic
     setState(change)
 
   build(context: BuildContext) -> Widget:
-    titleText = if isArabic: "أركيد قدس · Quds Arcade" else: "Quds Arcade"
+    titleText = if _isArabic: "أركيد قدس · Quds Arcade" else: "Quds Arcade"
     return MaterialApp(
       title: titleText,
       debugShowCheckedModeBanner: false,
@@ -49,7 +49,7 @@ class _QudsArcadeAppState extends State<QudsArcadeApp>:
         ),
       ),
       home: QudsArcadeHomePage(
-        isArabic: isArabic,
+        isArabic: _isArabic,
         onToggleLanguage: _toggleLang,
       ),
     )

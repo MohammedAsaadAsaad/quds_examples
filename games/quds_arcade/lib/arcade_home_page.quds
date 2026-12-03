@@ -162,7 +162,7 @@ class _QudsArcadeHomePageState extends State<QudsArcadeHomePage>:
       accentColor: tplAccent,
       usesSystemBridge: tplSys,
       usesBenchmarkPolicy: tplBench,
-      onOpenSourceCode: openCodeAct as VoidCallback,
+      onOpenSourceCode: openCodeAct,
     )
     Navigator.of(context).push(
       MaterialPageRoute<void>(builder: standaloneBuilder),
@@ -170,7 +170,7 @@ class _QudsArcadeHomePageState extends State<QudsArcadeHomePage>:
 
   _showGameDetail(game: ArcadeGameEntry) -> void:
     sheetBuilder = (_: BuildContext) -> :
-      innerBuilder = (ctx: BuildContext, setSheetState: (() -> void) -> void) -> :
+      innerBuilder = (ctx: BuildContext, setSheetState: StateSetter) -> :
         toggleFavAct = () -> :
           _toggleFavorite(game.id)
           noop = () -> :

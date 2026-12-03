@@ -79,9 +79,8 @@ class _ArcadeCodeEditorPageState extends State<ArcadeCodeEditorPage>:
       deb.cancel()
     ctrl = syntaxController
     if ctrl != null:
-      notifier = ctrl as ChangeNotifier
-      notifier.removeListener(_onEditorChanged)
-      notifier.dispose()
+      ctrl.removeListener(_onEditorChanged)
+      ctrl.dispose()
     editorFocus.dispose()
     s = qudsSession
     if s != null:
@@ -128,17 +127,8 @@ class _ArcadeCodeEditorPageState extends State<ArcadeCodeEditorPage>:
       isModified = false
     setState(finishLoad)
 
-  _ctrlText(c: QudsSyntaxTextController) -> String:
-    tc = c as TextEditingController
-    return tc.text
-
-  _ctrlSel(c: QudsSyntaxTextController) -> TextSelection:
-    tc = c as TextEditingController
-    return tc.selection
-
   _setCtrlValue(c: QudsSyntaxTextController, nextText: String, offset: int) -> void:
-    vn = c as ValueNotifier<TextEditingValue>
-    vn.value = TextEditingValue(
+    c.value = TextEditingValue(
       text: nextText,
       selection: TextSelection.collapsed(offset: offset),
     )
@@ -155,14 +145,12 @@ class _ArcadeCodeEditorPageState extends State<ArcadeCodeEditorPage>:
     ctrl = syntaxController
     if ctrl == null:
       created = QudsSyntaxTextController(
+        text: content,
         engine: eng,
         palette: _palette(),
         language: lang,
       )
-      createdTc = created as TextEditingController
-      createdTc.text = content
-      createdNotifier = created as ChangeNotifier
-      createdNotifier.addListener(_onEditorChanged)
+      created.addListener(_onEditorChanged)
       syntaxController = created
     else:
       ctrl.language = lang
@@ -182,7 +170,7 @@ class _ArcadeCodeEditorPageState extends State<ArcadeCodeEditorPage>:
     ctrl = syntaxController
     if ws == null or ctrl == null:
       return
-    ws.writeFile(activeFile, _ctrlText(ctrl))
+    ws.writeFile(activeFile, ctrl.text)
     if not isModified:
       markModified = () -> :
         isModified = true
@@ -197,8 +185,8 @@ class _ArcadeCodeEditorPageState extends State<ArcadeCodeEditorPage>:
     eng = editorEngine
     if ctrl == null or eng == null or not mounted:
       return
-    source = _ctrlText(ctrl)
-    sel = _ctrlSel(ctrl)
+    source = ctrl.text
+    sel = ctrl.selection
     lang = StudioEditorLanguage.fromFileName(activeFile)
     isQuds = lang == StudioEditorLanguage.quds
     rawOffset = if sel.isValid: sel.baseOffset else: 0
@@ -236,8 +224,8 @@ class _ArcadeCodeEditorPageState extends State<ArcadeCodeEditorPage>:
     ctrl = syntaxController
     if ctrl == null:
       return
-    text = _ctrlText(ctrl)
-    sel = _ctrlSel(ctrl)
+    text = ctrl.text
+    sel = ctrl.selection
     rawOffset = if sel.isValid: sel.baseOffset else: text.length
     offset = rawOffset.clamp(0, text.length)
     prefix = extractCompletionPrefix(text, offset)
@@ -252,17 +240,17 @@ class _ArcadeCodeEditorPageState extends State<ArcadeCodeEditorPage>:
     eng = editorEngine
     if ctrl == null or eng == null:
       return
-    next = eng.applyEdits(_ctrlText(ctrl), fix.edits)
+    next = eng.applyEdits(ctrl.text, fix.edits)
     _setCtrlValue(ctrl, next, next.length)
 
   _smartTab(outdent: bool) -> void:
     ctrl = syntaxController
     if ctrl == null:
       return
-    sel = _ctrlSel(ctrl)
+    sel = ctrl.selection
     if not sel.isValid:
       return
-    text = _ctrlText(ctrl)
+    text = ctrl.text
     pos = sel.baseOffset.clamp(0, text.length)
     if not outdent:
       next = text.replaceRange(pos, pos, "  ")
@@ -277,7 +265,7 @@ class _ArcadeCodeEditorPageState extends State<ArcadeCodeEditorPage>:
     if ctrl == null or eng == null:
       return
     lang = ctrl.language
-    curText = _ctrlText(ctrl)
+    curText = ctrl.text
     var formatted: String? = null
     if lang == StudioEditorLanguage.quds:
       formatted = eng.format(curText)
@@ -292,8 +280,8 @@ class _ArcadeCodeEditorPageState extends State<ArcadeCodeEditorPage>:
     ctrl = syntaxController
     if ctrl == null:
       return
-    text = _ctrlText(ctrl)
-    sel = _ctrlSel(ctrl)
+    text = ctrl.text
+    sel = ctrl.selection
     rawPos = if sel.isValid: sel.baseOffset else: 0
     pos = rawPos.clamp(0, text.length)
     searchFrom = if pos > 0: pos - 1 else: 0
@@ -366,7 +354,7 @@ class _ArcadeCodeEditorPageState extends State<ArcadeCodeEditorPage>:
       return
     ctrl = syntaxController
     if ctrl != null:
-      ws.writeFile(activeFile, _ctrlText(ctrl))
+      ws.writeFile(activeFile, ctrl.text)
     if widget.game.isHorizonFlagship:
       overrides = Map<String, String>.of(ws.files)
       horizonRoute = (_: BuildContext) -> HorizonArcadeLauncherPage(
@@ -586,10 +574,10 @@ class _ArcadeCodeEditorPageState extends State<ArcadeCodeEditorPage>:
               onToggleBreakpoint: toggleBp,
               onApplyCompletion: _applyCompletion,
               onApplyQuickFix: _applyQuickFix,
-              onSmartEnter: noopEnter as VoidCallback,
+              onSmartEnter: noopEnter,
               onSmartTab: _smartTab,
-              onFormat: _formatCode as VoidCallback,
-              onToggleComment: _toggleComment as VoidCallback,
+              onFormat: _formatCode,
+              onToggleComment: _toggleComment,
               isArabic: widget.isArabic,
             ),
           ),
@@ -694,7 +682,7 @@ class _ArcadeCodeEditorPageState extends State<ArcadeCodeEditorPage>:
       Navigator.of(context).pop()
     copyFileAct = () -> :
       c = syntaxController
-      copyText = if c != null: _ctrlText(c) else: ""
+      copyText = if c != null: c.text else: ""
       Clipboard.setData(ClipboardData(text: copyText))
       _showSnack(t("📋 تم نسخ محتوى {activeFile}", "📋 Copied {activeFile}"))
 

@@ -2,42 +2,15 @@
 use package:flutter/material.dart
 use arcade_catalog
 
-showGameDetailSheet(
-  context: BuildContext,
-  game: ArcadeGameEntry,
-  isArabic: bool,
-  isFavorite: bool,
-  onToggleFavorite: () -> void,
-  onPlay: () -> void,
-  onOpenCode: () -> void,
-  onExport: () -> void,
-) async -> Future<void>:
-  await showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    builder: (ctx: BuildContext) -> _buildDetailSheetBody(
-      ctx,
-      game,
-      isArabic,
-      isFavorite,
-      onToggleFavorite,
-      onPlay,
-      onOpenCode,
-      onExport,
-    ),
-  )
+showGameDetailSheet(context: BuildContext, game: ArcadeGameEntry, isArabic: bool, isFavorite: bool, onToggleFavorite: () -> void, onPlay: () -> void, onOpenCode: () -> void, onExport: () -> void) async -> Future<void>:
+  buildSheet = (ctx: BuildContext) -> _buildDetailSheetBody(ctx, game, isArabic, isFavorite, onToggleFavorite, onPlay, onOpenCode, onExport)
+  await showModalBottomSheet<void>:
+    context: context
+    isScrollControlled: true
+    backgroundColor: Colors.transparent
+    builder: buildSheet
 
-_buildDetailSheetBody(
-  ctx: BuildContext,
-  game: ArcadeGameEntry,
-  isArabic: bool,
-  isFavorite: bool,
-  onToggleFavorite: () -> void,
-  onPlay: () -> void,
-  onOpenCode: () -> void,
-  onExport: () -> void,
-) -> Widget:
+_buildDetailSheetBody(ctx: BuildContext, game: ArcadeGameEntry, isArabic: bool, isFavorite: bool, onToggleFavorite: () -> void, onPlay: () -> void, onOpenCode: () -> void, onExport: () -> void) -> Widget:
   t = (ar: String, en: String) -> (if isArabic: ar else: en)
   title = if isArabic: game.nameAr else: game.nameEn
   subtitle = if isArabic: game.subtitleAr else: game.subtitleEn
@@ -56,221 +29,166 @@ _buildDetailSheetBody(
     Navigator.of(ctx).pop()
     onExport()
 
-  var coverWidget: Widget = Container(
-    color: Color(0xFF17202C),
-    child: Center(
-      child: Icon(game.icon, size: 54.0, color: game.accentColor.withValues(alpha: 0.7)),
-    ),
-  )
+  coverSection = _buildCoverHeader(game, title, genre, isFavorite, onToggleFavorite)
+  controlsBox = _buildControlsBox(t("أسلوب التحكم", "Controls"), controls)
+  actionsSection = _buildActionButtons(t, handlePlay, handleCode, handleExport)
+
+  return Directionality:
+    textDirection: (if isArabic: TextDirection.rtl else: TextDirection.ltr)
+    child: Container:
+      margin: EdgeInsets.fromLTRB(12.0, 48.0, 12.0, 12.0)
+      decoration: BoxDecoration:
+        color: Color(0xFF121821)
+        borderRadius: BorderRadius.circular(24.0)
+        border: Border.all(color: Color(0xFF1E293B))
+      clipBehavior: Clip.antiAlias
+      child: SingleChildScrollView:
+        child: Column:
+          mainAxisSize: MainAxisSize.min
+          crossAxisAlignment: CrossAxisAlignment.start
+          children:
+            coverSection
+            Padding:
+              padding: EdgeInsets.fromLTRB(18.0, 10.0, 18.0, 20.0)
+              child: Column:
+                crossAxisAlignment: CrossAxisAlignment.start
+                children:
+                  Text(subtitle):
+                    style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 13.0, height: 1.55)
+                  SizedBox(height: 14.0)
+                  controlsBox
+                  SizedBox(height: 16.0)
+                  actionsSection
+
+_buildCoverHeader(game: ArcadeGameEntry, title: String, genre: String, isFavorite: bool, onToggleFavorite: () -> void) -> Widget:
+  var coverWidget: Widget = Container:
+    color: Color(0xFF17202C)
+    child: Center:
+      child: Icon(game.icon, size: 54.0, color: game.accentColor.withValues(alpha: 0.7))
   if game.bannerAsset != null:
     coverWidget = Image.asset(game.bannerAsset!, fit: BoxFit.cover)
 
-  return Directionality(
-    textDirection: (if isArabic: TextDirection.rtl else: TextDirection.ltr),
-    child: Container(
-      margin: EdgeInsets.fromLTRB(12.0, 48.0, 12.0, 12.0),
-      decoration: BoxDecoration(
-        color: Color(0xFF121821),
-        borderRadius: BorderRadius.circular(24.0),
-        border: Border.all(color: Color(0xFF1E293B)),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              height: 200.0,
-              width: double.infinity,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  coverWidget,
-                  Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Color(0xFF0B0F14).withValues(alpha: 0.15),
-                          Color(0xFF121821).withValues(alpha: 0.96),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    top: 12.0,
-                    left: 12.0,
-                    right: 12.0,
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: EdgeInsets.symmetric(horizontal: 10.0, vertical: 4.0),
-                          decoration: BoxDecoration(
-                            color: Color(0xFF0B0F14).withValues(alpha: 0.78),
-                            borderRadius: BorderRadius.circular(20.0),
-                            border: Border.all(color: Color(0xFF334155)),
-                          ),
-                          child: Text(
-                            if game.is3D: "3D" else: "2D",
-                            style: TextStyle(
-                              color: (if game.is3D: Color(0xFF38BDF8) else: Color(0xFF34D399)),
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        SizedBox(width: 8.0),
-                        Container(
-                          padding: EdgeInsets.symmetric(horizontal: 10.0, vertical: 4.0),
-                          decoration: BoxDecoration(
-                            color: Color(0xFF0B0F14).withValues(alpha: 0.78),
-                            borderRadius: BorderRadius.circular(20.0),
-                            border: Border.all(color: Color(0xFF334155)),
-                          ),
-                          child: Text(
-                            genre,
-                            style: TextStyle(color: Color(0xFFE2E8F0), fontSize: 11.0, fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                        Spacer(),
-                        IconButton(
-                          onPressed: onToggleFavorite,
-                          style: IconButton.styleFrom(
-                            backgroundColor: Color(0xFF0B0F14).withValues(alpha: 0.72),
-                          ),
-                          icon: Icon(
-                            (if isFavorite: Icons.bookmark_rounded else: Icons.bookmark_border_rounded),
-                            color: (if isFavorite: Color(0xFFD4A853) else: Color(0xFFE2E8F0)),
-                            size: 20.0,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Positioned(
-                    bottom: 14.0,
-                    left: 18.0,
-                    right: 18.0,
-                    child: Text(
-                      title,
-                      style: TextStyle(
-                        color: Color(0xFFF1F5F9),
-                        fontSize: 20.0,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(18.0, 10.0, 18.0, 20.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    subtitle,
-                    style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 13.0, height: 1.55),
-                  ),
-                  SizedBox(height: 14.0),
-                  Container(
-                    width: double.infinity,
-                    padding: EdgeInsets.all(12.0),
-                    decoration: BoxDecoration(
-                      color: Color(0xFF0E141D),
-                      borderRadius: BorderRadius.circular(14.0),
-                      border: Border.all(color: Color(0xFF1E293B)),
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(Icons.sports_esports_outlined, color: Color(0xFF2DD4BF), size: 18.0),
-                        SizedBox(width: 10.0),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                t("أسلوب التحكم", "Controls"),
-                                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.0, fontWeight: FontWeight.w600),
-                              ),
-                              SizedBox(height: 2.0),
-                              Text(
-                                controls,
-                                style: TextStyle(color: Color(0xFFE2E8F0), fontSize: 12.0, height: 1.4),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(height: 16.0),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      key: Key("detail_play_btn"),
-                      onPressed: handlePlay,
-                      icon: Icon(Icons.play_arrow_rounded, size: 20.0),
-                      label: Text(
-                        t("ابدأ اللعب الآن", "Play Now"),
-                        style: TextStyle(fontSize: 14.0, fontWeight: FontWeight.w700),
-                      ),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: Color(0xFF2DD4BF),
-                        foregroundColor: Color(0xFF0B0F14),
-                        padding: EdgeInsets.symmetric(vertical: 14.0),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14.0)),
-                      ),
-                    ),
-                  ),
-                  SizedBox(height: 10.0),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          key: Key("detail_code_btn"),
-                          onPressed: handleCode,
-                          icon: Icon(Icons.folder_copy_outlined, size: 17.0),
-                          label: Text(
-                            t("المشروع والكود", "Project & Code"),
-                            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-                          ),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: Color(0xFFE2E8F0),
-                            side: BorderSide(color: Color(0xFF334155)),
-                            padding: EdgeInsets.symmetric(vertical: 12.0),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
-                          ),
-                        ),
-                      ),
-                      SizedBox(width: 10.0),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          key: Key("detail_export_btn"),
-                          onPressed: handleExport,
-                          icon: Icon(Icons.inventory_2_outlined, size: 17.0),
-                          label: Text(
-                            t("تحزيم وتصدير", "Package & Export"),
-                            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-                          ),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: Color(0xFFD4A853),
-                            side: BorderSide(color: Color(0xFFD4A853).withValues(alpha: 0.45)),
-                            padding: EdgeInsets.symmetric(vertical: 12.0),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  )
+  dimLabel = if game.is3D: "3D" else: "2D"
+  dimColor = if game.is3D: Color(0xFF38BDF8) else: Color(0xFF34D399)
+  favIcon = if isFavorite: Icons.bookmark_rounded else: Icons.bookmark_border_rounded
+  favColor = if isFavorite: Color(0xFFD4A853) else: Color(0xFFE2E8F0)
+
+  return SizedBox:
+    height: 200.0
+    width: double.infinity
+    child: Stack:
+      fit: StackFit.expand
+      children:
+        coverWidget
+        Container:
+          decoration: BoxDecoration:
+            gradient: LinearGradient:
+              begin: Alignment.topCenter
+              end: Alignment.bottomCenter
+              colors:
+                Color(0xFF0B0F14).withValues(alpha: 0.15)
+                Color(0xFF121821).withValues(alpha: 0.96)
+        Positioned:
+          top: 12.0
+          left: 12.0
+          right: 12.0
+          child: Row:
+            children:
+              _badgeChip(dimLabel, dimColor, FontWeight.w700)
+              SizedBox(width: 8.0)
+              _badgeChip(genre, Color(0xFFE2E8F0), FontWeight.w600)
+              Spacer()
+              IconButton:
+                onPressed: onToggleFavorite
+                style: IconButton.styleFrom(backgroundColor: Color(0xFF0B0F14).withValues(alpha: 0.72))
+                icon: Icon(favIcon, color: favColor, size: 20.0)
+        Positioned:
+          bottom: 14.0
+          left: 18.0
+          right: 18.0
+          child: Text(title):
+            style: TextStyle(color: Color(0xFFF1F5F9), fontSize: 20.0, fontWeight: FontWeight.w800)
+
+_badgeChip(text: String, textColor: Color, weight: FontWeight) -> Widget:
+  return Container:
+    padding: EdgeInsets.symmetric(horizontal: 10.0, vertical: 4.0)
+    decoration: BoxDecoration:
+      color: Color(0xFF0B0F14).withValues(alpha: 0.78)
+      borderRadius: BorderRadius.circular(20.0)
+      border: Border.all(color: Color(0xFF334155))
+    child: Text(text):
+      style: TextStyle(color: textColor, fontSize: 11.2, fontWeight: weight)
+
+_buildControlsBox(heading: String, controls: String) -> Widget:
+  return Container:
+    width: double.infinity
+    padding: EdgeInsets.all(12.0)
+    decoration: BoxDecoration:
+      color: Color(0xFF0E141D)
+      borderRadius: BorderRadius.circular(14.0)
+      border: Border.all(color: Color(0xFF1E293B))
+    child: Row:
+      crossAxisAlignment: CrossAxisAlignment.start
+      children:
+        Icon(Icons.sports_esports_outlined, color: Color(0xFF2DD4BF), size: 18.0)
+        SizedBox(width: 10.0)
+        Expanded:
+          child: Column:
+            crossAxisAlignment: CrossAxisAlignment.start
+            children:
+              Text(heading):
+                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.0, fontWeight: FontWeight.w600)
+              SizedBox(height: 2.0)
+              Text(controls):
+                style: TextStyle(color: Color(0xFFE2E8F0), fontSize: 12.0, height: 1.4)
+
+_buildActionButtons(t: (String, String) -> String, handlePlay: () -> void, handleCode: () -> void, handleExport: () -> void) -> Widget:
+  playBtnStyle = FilledButton.styleFrom:
+    backgroundColor: Color(0xFF2DD4BF)
+    foregroundColor: Color(0xFF0B0F14)
+    padding: EdgeInsets.symmetric(vertical: 14.0)
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14.0))
+
+  codeBtnStyle = OutlinedButton.styleFrom:
+    foregroundColor: Color(0xFFE2E8F0)
+    side: BorderSide(color: Color(0xFF334155))
+    padding: EdgeInsets.symmetric(vertical: 12.0)
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0))
+
+  exportBtnStyle = OutlinedButton.styleFrom:
+    foregroundColor: Color(0xFFD4A853)
+    side: BorderSide(color: Color(0xFFD4A853).withValues(alpha: 0.45))
+    padding: EdgeInsets.symmetric(vertical: 12.0)
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0))
+
+  return Column:
+    children:
+      SizedBox:
+        width: double.infinity
+        child: FilledButton.icon:
+          key: Key("detail_play_btn")
+          onPressed: handlePlay
+          icon: Icon(Icons.play_arrow_rounded, size: 20.0)
+          label: Text(t("ابدأ اللعب الآن", "Play Now")):
+            style: TextStyle(fontSize: 14.0, fontWeight: FontWeight.w700)
+          style: playBtnStyle
+      SizedBox(height: 10.0)
+      Row:
+        children:
+          Expanded:
+            child: OutlinedButton.icon:
+              key: Key("detail_code_btn")
+              onPressed: handleCode
+              icon: Icon(Icons.folder_copy_outlined, size: 17.0)
+              label: Text(t("المشروع والكود", "Project & Code")):
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)
+              style: codeBtnStyle
+          SizedBox(width: 10.0)
+          Expanded:
+            child: OutlinedButton.icon:
+              key: Key("detail_export_btn")
+              onPressed: handleExport
+              icon: Icon(Icons.inventory_2_outlined, size: 17.0)
+              label: Text(t("تحزيم وتصدير", "Package & Export")):
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)
+              style: exportBtnStyle

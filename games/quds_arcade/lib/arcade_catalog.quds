@@ -94,359 +94,290 @@ _findRpgTemplate(id: String) -> StudioProjectTemplate?:
       return tpl
   return null
 
+_catSet(a: ArcadeCategory, b: ArcadeCategory, c: ArcadeCategory) -> Set<ArcadeCategory>:
+  return Set<ArcadeCategory>.from([a, b, c])
+
 buildQudsArcadeCatalog() -> List<ArcadeGameEntry>:
   var list: List<ArcadeGameEntry> = []
 
   # 1. [3D · طيران وقصة] أفق القدس 3D: حراس النور
-  list.add(
-    ArcadeGameEntry(
-      id: "quds_horizon_3d",
-      nameAr: "أفق القدس 3D: حراس النور",
-      nameEn: "Quds Horizon 3D: Guardians of Light",
-      subtitleAr: "حملة قصة من 5 فصول بمجسمات .obj حقيقية، نيترو فيزيائي، 6 أوضاع كاميرا وتحديثات CodePush.",
-      subtitleEn: "5-chapter 3D story flight with real .obj models, physical nitro, 6 camera modes & live CodePush.",
-      genreAr: "طيران وقصة 3D",
-      genreEn: "3D Story Flight",
-      icon: Icons.flight_takeoff_rounded,
-      accentColor: Color(0xFF38BDF8),
-      primaryCategory: ArcadeCategory.worlds3d,
-      categories: Set<ArcadeCategory>.from([
-        ArcadeCategory.all,
-        ArcadeCategory.worlds3d,
-        ArcadeCategory.adventureRace,
-      ]),
-      stagesCount: 5,
-      is3D: true,
-      isNew: true,
-      isHorizonFlagship: true,
-      bannerAsset: "assets/textures/splash_hero.jpg",
-      controlsAr: "القيادة يمين/يسار أو السحب · نيترو فيزيائي · نبضة EMP · 6 زوايا كاميرا",
-      controlsEn: "Hold Left/Right or touch-steer · Physical Nitro · EMP Pulse · 6 Camera Angles",
-    ),
-  )
+  horizonEntry = ArcadeGameEntry:
+    id: "quds_horizon_3d"
+    nameAr: "أفق القدس 3D: حراس النور"
+    nameEn: "Quds Horizon 3D: Guardians of Light"
+    subtitleAr: "حملة قصة من 5 فصول بمجسمات .obj حقيقية، نيترو فيزيائي، 6 أوضاع كاميرا وتحديثات CodePush."
+    subtitleEn: "5-chapter 3D story flight with real .obj models, physical nitro, 6 camera modes & live CodePush."
+    genreAr: "طيران وقصة 3D"
+    genreEn: "3D Story Flight"
+    icon: Icons.flight_takeoff_rounded
+    accentColor: Color(0xFF38BDF8)
+    primaryCategory: ArcadeCategory.worlds3d
+    categories: _catSet(ArcadeCategory.all, ArcadeCategory.worlds3d, ArcadeCategory.adventureRace)
+    stagesCount: 5
+    is3D: true
+    isNew: true
+    isHorizonFlagship: true
+    bannerAsset: "assets/textures/splash_hero.jpg"
+    controlsAr: "القيادة يمين/يسار أو السحب · نيترو فيزيائي · نبضة EMP · 6 زوايا كاميرا"
+    controlsEn: "Hold Left/Right or touch-steer · Physical Nitro · EMP Pulse · 6 Camera Angles"
+  list.add(horizonEntry)
 
   # 2. [3D · أكشن RPG] فارس القدس 3D: أسطورة السيف
   knightTpl = _findRpgTemplate("rpg_quds_knight_3d")
   if knightTpl != null:
-    list.add(
-      ArcadeGameEntry(
-        id: "rpg_quds_knight_3d",
-        nameAr: "فارس القدس 3D: أسطورة السيف",
-        nameEn: "Quds Knight 3D: Blade of Dawn",
-        subtitleAr: "أكشن RPG ثلاثي الأبعاد بقتال السيوف والمهارات الشمسية وحدادة السلاح و4 زوايا كاميرا.",
-        subtitleEn: "3D Action RPG featuring sword combat, solar skills, smithy forging & 4 camera views.",
-        genreAr: "أكشن RPG ثلاثي الأبعاد",
-        genreEn: "3D Action RPG",
-        icon: Icons.shield_outlined,
-        accentColor: Color(0xFFD4A853),
-        primaryCategory: ArcadeCategory.rpg,
-        categories: Set<ArcadeCategory>.from([
-          ArcadeCategory.all,
-          ArcadeCategory.worlds3d,
-          ArcadeCategory.rpg,
-        ]),
-        stagesCount: 5,
-        is3D: true,
-        isRpg: true,
-        isNew: true,
-        bannerAsset: "assets/arcade/rpg_banner.jpg",
-        controlsAr: "اسحب لتحريك الفارس 3D · سيف النور · انفجار شمسي · درع النور · حدادة السيف",
-        controlsEn: "Drag to move 3D Knight · Blade Slash · Solar Nova · Light Shield · Smithy Forge",
-        template: knightTpl,
-      ),
-    )
+    knightEntry = ArcadeGameEntry:
+      id: "rpg_quds_knight_3d"
+      nameAr: "فارس القدس 3D: أسطورة السيف"
+      nameEn: "Quds Knight 3D: Blade of Dawn"
+      subtitleAr: "أكشن RPG ثلاثي الأبعاد بقتال السيوف والمهارات الشمسية وحدادة السلاح و4 زوايا كاميرا."
+      subtitleEn: "3D Action RPG featuring sword combat, solar skills, smithy forging & 4 camera views."
+      genreAr: "أكشن RPG ثلاثي الأبعاد"
+      genreEn: "3D Action RPG"
+      icon: Icons.shield_outlined
+      accentColor: Color(0xFFD4A853)
+      primaryCategory: ArcadeCategory.rpg
+      categories: _catSet(ArcadeCategory.all, ArcadeCategory.worlds3d, ArcadeCategory.rpg)
+      stagesCount: 5
+      is3D: true
+      isRpg: true
+      isNew: true
+      bannerAsset: "assets/arcade/rpg_banner.jpg"
+      controlsAr: "اسحب لتحريك الفارس 3D · سيف النور · انفجار شمسي · درع النور · حدادة السيف"
+      controlsEn: "Drag to move 3D Knight · Blade Slash · Solar Nova · Light Shield · Smithy Forge"
+      template: knightTpl
+    list.add(knightEntry)
 
   # 3. [3D · مغامرة واستكشاف] مملكة السماء 3D
   skyTpl = _findStudioTemplate("game_3d_sky_kingdom_adventure")
   if skyTpl != null:
-    list.add(
-      ArcadeGameEntry(
-        id: "game_3d_sky_kingdom_adventure",
-        nameAr: "مملكة السماء 3D",
-        nameEn: "Sky Kingdom Adventure 3D",
-        subtitleAr: "مغامرة استكشاف ثلاثية الأبعاد عبر جزر السماء العائمة والجسور الحجرية المعلقة.",
-        subtitleEn: "3D exploration across floating sky islands, ancient stone bridges & hidden relics.",
-        genreAr: "مغامرة واستكشاف 3D",
-        genreEn: "3D Adventure",
-        icon: Icons.terrain_outlined,
-        accentColor: Color(0xFF60A5FA),
-        primaryCategory: ArcadeCategory.worlds3d,
-        categories: Set<ArcadeCategory>.from([
-          ArcadeCategory.all,
-          ArcadeCategory.worlds3d,
-          ArcadeCategory.adventureRace,
-        ]),
-        stagesCount: 5,
-        is3D: true,
-        bannerAsset: "assets/arcade/cover_sky_kingdom_3d.jpg",
-        controlsAr: "التنقل باللمس والقفز بين الجزر العائمة · تجميع الجواهر وتفعيل البوابات",
-        controlsEn: "Move & jump across floating sky islands · Collect ancient relics & unlock portals",
-        template: skyTpl,
-      ),
-    )
+    skyEntry = ArcadeGameEntry:
+      id: "game_3d_sky_kingdom_adventure"
+      nameAr: "مملكة السماء 3D"
+      nameEn: "Sky Kingdom Adventure 3D"
+      subtitleAr: "مغامرة استكشاف ثلاثية الأبعاد عبر جزر السماء العائمة والجسور الحجرية المعلقة."
+      subtitleEn: "3D exploration across floating sky islands, ancient stone bridges & hidden relics."
+      genreAr: "مغامرة واستكشاف 3D"
+      genreEn: "3D Adventure"
+      icon: Icons.terrain_outlined
+      accentColor: Color(0xFF60A5FA)
+      primaryCategory: ArcadeCategory.worlds3d
+      categories: _catSet(ArcadeCategory.all, ArcadeCategory.worlds3d, ArcadeCategory.adventureRace)
+      stagesCount: 5
+      is3D: true
+      bannerAsset: "assets/arcade/cover_sky_kingdom_3d.jpg"
+      controlsAr: "التنقل باللمس والقفز بين الجزر العائمة · تجميع الجواهر وتفعيل البوابات"
+      controlsEn: "Move & jump across floating sky islands · Collect ancient relics & unlock portals"
+      template: skyTpl
+    list.add(skyEntry)
 
   # 4. [3D · سباق رالي] رالي الصحراء المفتوح 3D
   rallyTpl = _findStudioTemplate("game_3d_open_rally_world")
   if rallyTpl != null:
-    list.add(
-      ArcadeGameEntry(
-        id: "game_3d_open_rally_world",
-        nameAr: "رالي الصحراء المفتوح 3D",
-        nameEn: "Desert Canyon Rally 3D",
-        subtitleAr: "سباق رالي ثلاثي الأبعاد بانجراف فيزيائي وتضاريس وديان وبوابات توقيت متتابعة.",
-        subtitleEn: "3D desert rally racing with drift physics, canyon ridges & timed checkpoints.",
-        genreAr: "سباق رالي 3D",
-        genreEn: "3D Rally Racing",
-        icon: Icons.directions_car_outlined,
-        accentColor: Color(0xFF2DD4BF),
-        primaryCategory: ArcadeCategory.adventureRace,
-        categories: Set<ArcadeCategory>.from([
-          ArcadeCategory.all,
-          ArcadeCategory.worlds3d,
-          ArcadeCategory.adventureRace,
-        ]),
-        stagesCount: 5,
-        is3D: true,
-        bannerAsset: "assets/arcade/cover_open_rally_3d.jpg",
-        controlsAr: "توجيه السيارة يمين/يسار · تسارع وتيربو · عبور البوابات قبل انتهاء المؤقت",
-        controlsEn: "Steer left/right · Throttle & turbo drift · Clear checkpoints before time runs out",
-        template: rallyTpl,
-      ),
-    )
+    rallyEntry = ArcadeGameEntry:
+      id: "game_3d_open_rally_world"
+      nameAr: "رالي الصحراء المفتوح 3D"
+      nameEn: "Desert Canyon Rally 3D"
+      subtitleAr: "سباق رالي ثلاثي الأبعاد بانجراف فيزيائي وتضاريس وديان وبوابات توقيت متتابعة."
+      subtitleEn: "3D desert rally racing with drift physics, canyon ridges & timed checkpoints."
+      genreAr: "سباق رالي 3D"
+      genreEn: "3D Rally Racing"
+      icon: Icons.directions_car_outlined
+      accentColor: Color(0xFF2DD4BF)
+      primaryCategory: ArcadeCategory.adventureRace
+      categories: _catSet(ArcadeCategory.all, ArcadeCategory.worlds3d, ArcadeCategory.adventureRace)
+      stagesCount: 5
+      is3D: true
+      bannerAsset: "assets/arcade/cover_open_rally_3d.jpg"
+      controlsAr: "توجيه السيارة يمين/يسار · تسارع وتيربو · عبور البوابات قبل انتهاء المؤقت"
+      controlsEn: "Steer left/right · Throttle & turbo drift · Clear checkpoints before time runs out"
+      template: rallyTpl
+    list.add(rallyEntry)
 
   # 5. [3D · رياضة وفيزياء] بلياردو 8-Ball ثلاثي الأبعاد
   billiardsTpl = _findStudioTemplate("game_3d_pro_billiards")
   if billiardsTpl != null:
-    list.add(
-      ArcadeGameEntry(
-        id: "game_3d_pro_billiards",
-        nameAr: "بلياردو 8-Ball الاحترافي 3D",
-        nameEn: "Pro 8-Ball Billiards 3D",
-        subtitleAr: "طاولة بلياردو ثلاثية الأبعاد بفيزياء تصادم دقيقة وخطوط تصويب هادئة وزوايا كاميرا.",
-        subtitleEn: "Realistic 3D billiard table with crisp collision physics, aim guides & camera control.",
-        genreAr: "رياضة وفيزياء 3D",
-        genreEn: "3D Tabletop Physics",
-        icon: Icons.sports_baseball_outlined,
-        accentColor: Color(0xFF34D399),
-        primaryCategory: ArcadeCategory.adventureRace,
-        categories: Set<ArcadeCategory>.from([
-          ArcadeCategory.all,
-          ArcadeCategory.worlds3d,
-          ArcadeCategory.adventureRace,
-        ]),
-        stagesCount: 5,
-        is3D: true,
-        bannerAsset: "assets/arcade/cover_billiards_3d.jpg",
-        controlsAr: "اسحب لضبط زاوية العصا وقوة الضربة ثم أطلق · أدخل الكرات ثم الكرة 8",
-        controlsEn: "Drag to aim cue & set shot power, then release · Pocket balls and finish on the 8-ball",
-        template: billiardsTpl,
-      ),
-    )
+    billiardsEntry = ArcadeGameEntry:
+      id: "game_3d_pro_billiards"
+      nameAr: "بلياردو 8-Ball الاحترافي 3D"
+      nameEn: "Pro 8-Ball Billiards 3D"
+      subtitleAr: "طاولة بلياردو ثلاثية الأبعاد بفيزياء تصادم دقيقة وخطوط تصويب هادئة وزوايا كاميرا."
+      subtitleEn: "Realistic 3D billiard table with crisp collision physics, aim guides & camera control."
+      genreAr: "رياضة وفيزياء 3D"
+      genreEn: "3D Tabletop Physics"
+      icon: Icons.sports_baseball_outlined
+      accentColor: Color(0xFF34D399)
+      primaryCategory: ArcadeCategory.adventureRace
+      categories: _catSet(ArcadeCategory.all, ArcadeCategory.worlds3d, ArcadeCategory.adventureRace)
+      stagesCount: 5
+      is3D: true
+      bannerAsset: "assets/arcade/cover_billiards_3d.jpg"
+      controlsAr: "اسحب لضبط زاوية العصا وقوة الضربة ثم أطلق · أدخل الكرات ثم الكرة 8"
+      controlsEn: "Drag to aim cue & set shot power, then release · Pocket balls and finish on the 8-ball"
+      template: billiardsTpl
+    list.add(billiardsEntry)
 
   # 6. [3D · دقة وتكتيك] غولف الوادي السماوي 3D
   golfTpl = _findStudioTemplate("game_3d_canyon_golf")
   if golfTpl != null:
-    list.add(
-      ArcadeGameEntry(
-        id: "game_3d_canyon_golf",
-        nameAr: "غولف الوادي السماوي 3D",
-        nameEn: "Canyon Sky Golf 3D",
-        subtitleAr: "ملاعب غولف معلّقة فوق الوديان بفيزياء رياح وميلان وتصويب متدرج الدقة.",
-        subtitleEn: "Tranquil 3D cliffside golf courses with wind, terrain slope & precision shot arcs.",
-        genreAr: "دقة وتكتيك 3D",
-        genreEn: "3D Precision Golf",
-        icon: Icons.golf_course_rounded,
-        accentColor: Color(0xFF5EEAD4),
-        primaryCategory: ArcadeCategory.worlds3d,
-        categories: Set<ArcadeCategory>.from([
-          ArcadeCategory.all,
-          ArcadeCategory.worlds3d,
-          ArcadeCategory.strategyPuzzle,
-        ]),
-        stagesCount: 5,
-        is3D: true,
-        bannerAsset: "assets/arcade/cover_canyon_golf_3d.jpg",
-        controlsAr: "اضبط الاتجاه وقوة الضربة مع مراعاة اتجاه الرياح وميلان الملعب",
-        controlsEn: "Adjust direction and swing power while accounting for wind and slope",
-        template: golfTpl,
-      ),
-    )
+    golfEntry = ArcadeGameEntry:
+      id: "game_3d_canyon_golf"
+      nameAr: "غولف الوادي السماوي 3D"
+      nameEn: "Canyon Sky Golf 3D"
+      subtitleAr: "ملاعب غولف معلّقة فوق الوديان بفيزياء رياح وميلان وتصويب متدرج الدقة."
+      subtitleEn: "Tranquil 3D cliffside golf courses with wind, terrain slope & precision shot arcs."
+      genreAr: "دقة وتكتيك 3D"
+      genreEn: "3D Precision Golf"
+      icon: Icons.golf_course_rounded
+      accentColor: Color(0xFF5EEAD4)
+      primaryCategory: ArcadeCategory.worlds3d
+      categories: _catSet(ArcadeCategory.all, ArcadeCategory.worlds3d, ArcadeCategory.strategyPuzzle)
+      stagesCount: 5
+      is3D: true
+      bannerAsset: "assets/arcade/cover_canyon_golf_3d.jpg"
+      controlsAr: "اضبط الاتجاه وقوة الضربة مع مراعاة اتجاه الرياح وميلان الملعب"
+      controlsEn: "Adjust direction and swing power while accounting for wind and slope"
+      template: golfTpl
+    list.add(golfEntry)
 
   # 7. [2D · JRPG تكتيكي بالأدوار] سجلات الفرسان: حرب النور
   chroniclesTpl = _findRpgTemplate("rpg_chronicles_turn")
   if chroniclesTpl != null:
-    list.add(
-      ArcadeGameEntry(
-        id: "rpg_chronicles_turn",
-        nameAr: "سجلات الفرسان: حرب النور",
-        nameEn: "Knights Chronicles: War of Dawn",
-        subtitleAr: "لعبة تقمص أدوار تكتيكية بالأدوار بمهارات لهب العنقاء ودرع النور والضربة القاضية.",
-        subtitleEn: "Turn-based tactical JRPG with Phoenix Fire, Holy Guard, Fury Limit Break & smithy.",
-        genreAr: "JRPG تكتيكي 2D",
-        genreEn: "2D Tactical JRPG",
-        icon: Icons.auto_stories_outlined,
-        accentColor: Color(0xFFD4A853),
-        primaryCategory: ArcadeCategory.rpg,
-        categories: Set<ArcadeCategory>.from([
-          ArcadeCategory.all,
-          ArcadeCategory.worlds2d,
-          ArcadeCategory.rpg,
-        ]),
-        stagesCount: 5,
-        is3D: false,
-        isRpg: true,
-        isNew: true,
-        bannerAsset: "assets/arcade/rpg_chronicles.jpg",
-        controlsAr: "قتال بالأدوار: سيف · لهب العنقاء · درع النور · الضربة القاضية عند 100% غضب",
-        controlsEn: "Turn-based combat: Slash · Phoenix Fire · Holy Guard · 100% Fury Limit Break",
-        template: chroniclesTpl,
-      ),
-    )
+    chroniclesEntry = ArcadeGameEntry:
+      id: "rpg_chronicles_turn"
+      nameAr: "سجلات الفرسان: حرب النور"
+      nameEn: "Knights Chronicles: War of Dawn"
+      subtitleAr: "لعبة تقمص أدوار تكتيكية بالأدوار بمهارات لهب العنقاء ودرع النور والضربة القاضية."
+      subtitleEn: "Turn-based tactical JRPG with Phoenix Fire, Holy Guard, Fury Limit Break & smithy."
+      genreAr: "JRPG تكتيكي 2D"
+      genreEn: "2D Tactical JRPG"
+      icon: Icons.auto_stories_outlined
+      accentColor: Color(0xFFD4A853)
+      primaryCategory: ArcadeCategory.rpg
+      categories: _catSet(ArcadeCategory.all, ArcadeCategory.worlds2d, ArcadeCategory.rpg)
+      stagesCount: 5
+      is3D: false
+      isRpg: true
+      isNew: true
+      bannerAsset: "assets/arcade/rpg_chronicles.jpg"
+      controlsAr: "قتال بالأدوار: سيف · لهب العنقاء · درع النور · الضربة القاضية عند 100% غضب"
+      controlsEn: "Turn-based combat: Slash · Phoenix Fire · Holy Guard · 100% Fury Limit Break"
+      template: chroniclesTpl
+    list.add(chroniclesEntry)
 
   # 8. [2D · استكشاف سراديب RPG] سراديب الكريستال
   dungeonTpl = _findRpgTemplate("rpg_crystal_dungeon")
   if dungeonTpl != null:
-    list.add(
-      ArcadeGameEntry(
-        id: "rpg_crystal_dungeon",
-        nameAr: "سراديب الكريستال",
-        nameEn: "Crystal Dungeon RPG",
-        subtitleAr: "استكشاف سراديب ثنائي الأبعاد عبر 5 بيئات وصناديق كنوز وسحر النار وتطوير السلاح.",
-        subtitleEn: "2D top-down dungeon crawler across 5 biomes with loot chests, fireball AoE & forge.",
-        genreAr: "سراديب RPG ثنائي الأبعاد",
-        genreEn: "2D Dungeon RPG",
-        icon: Icons.diamond_outlined,
-        accentColor: Color(0xFFA78BFA),
-        primaryCategory: ArcadeCategory.rpg,
-        categories: Set<ArcadeCategory>.from([
-          ArcadeCategory.all,
-          ArcadeCategory.worlds2d,
-          ArcadeCategory.rpg,
-        ]),
-        stagesCount: 5,
-        is3D: false,
-        isRpg: true,
-        bannerAsset: "assets/arcade/rpg_dungeon.jpg",
-        controlsAr: "اسحب للتنقل وفتح الصناديق · ضربة السيف · كرة نار · صقل السلاح · جرعة شفاء",
-        controlsEn: "Drag to explore & loot · Sword Strike · Fireball AoE · Forge Upgrade · Heal Potion",
-        template: dungeonTpl,
-      ),
-    )
+    dungeonEntry = ArcadeGameEntry:
+      id: "rpg_crystal_dungeon"
+      nameAr: "سراديب الكريستال"
+      nameEn: "Crystal Dungeon RPG"
+      subtitleAr: "استكشاف سراديب ثنائي الأبعاد عبر 5 بيئات وصناديق كنوز وسحر النار وتطوير السلاح."
+      subtitleEn: "2D top-down dungeon crawler across 5 biomes with loot chests, fireball AoE & forge."
+      genreAr: "سراديب RPG ثنائي الأبعاد"
+      genreEn: "2D Dungeon RPG"
+      icon: Icons.diamond_outlined
+      accentColor: Color(0xFFA78BFA)
+      primaryCategory: ArcadeCategory.rpg
+      categories: _catSet(ArcadeCategory.all, ArcadeCategory.worlds2d, ArcadeCategory.rpg)
+      stagesCount: 5
+      is3D: false
+      isRpg: true
+      bannerAsset: "assets/arcade/rpg_dungeon.jpg"
+      controlsAr: "اسحب للتنقل وفتح الصناديق · ضربة السيف · كرة نار · صقل السلاح · جرعة شفاء"
+      controlsEn: "Drag to explore & loot · Sword Strike · Fireball AoE · Forge Upgrade · Heal Potion"
+      template: dungeonTpl
+    list.add(dungeonEntry)
 
   # 9. [2D · دفاع أبراج استراتيجي] حارس قلعة قدس
   citadelTpl = _findStudioTemplate("game_quds_citadel_defense")
   if citadelTpl != null:
-    list.add(
-      ArcadeGameEntry(
-        id: "game_quds_citadel_defense",
-        nameAr: "حارس قلعة قدس",
-        nameEn: "Quds Citadel Defense",
-        subtitleAr: "استراتيجية دفاع أبراج متقنة عبر 5 خرائط مع ترقية الأبراج وموجات متدرجة وزعيم حصار.",
-        subtitleEn: "Strategic 2D tower defense across 5 handcrafted maps with upgrades & siege boss.",
-        genreAr: "دفاع أبراج 2D",
-        genreEn: "2D Tower Defense",
-        icon: Icons.fort_outlined,
-        accentColor: Color(0xFF2DD4BF),
-        primaryCategory: ArcadeCategory.strategyPuzzle,
-        categories: Set<ArcadeCategory>.from([
-          ArcadeCategory.all,
-          ArcadeCategory.worlds2d,
-          ArcadeCategory.strategyPuzzle,
-        ]),
-        stagesCount: 5,
-        is3D: false,
-        bannerAsset: "assets/arcade/cover_citadel_defense_2d.jpg",
-        controlsAr: "انقر لبناء الأبراج الدفاعية وترقيتها على مسار العدو لإيقاف موجات الحصار",
-        controlsEn: "Tap tactical nodes to place & upgrade towers and hold off siege waves",
-        template: citadelTpl,
-      ),
-    )
+    citadelEntry = ArcadeGameEntry:
+      id: "game_quds_citadel_defense"
+      nameAr: "حارس قلعة قدس"
+      nameEn: "Quds Citadel Defense"
+      subtitleAr: "استراتيجية دفاع أبراج متقنة عبر 5 خرائط مع ترقية الأبراج وموجات متدرجة وزعيم حصار."
+      subtitleEn: "Strategic 2D tower defense across 5 handcrafted maps with upgrades & siege boss."
+      genreAr: "دفاع أبراج 2D"
+      genreEn: "2D Tower Defense"
+      icon: Icons.fort_outlined
+      accentColor: Color(0xFF2DD4BF)
+      primaryCategory: ArcadeCategory.strategyPuzzle
+      categories: _catSet(ArcadeCategory.all, ArcadeCategory.worlds2d, ArcadeCategory.strategyPuzzle)
+      stagesCount: 5
+      is3D: false
+      bannerAsset: "assets/arcade/cover_citadel_defense_2d.jpg"
+      controlsAr: "انقر لبناء الأبراج الدفاعية وترقيتها على مسار العدو لإيقاف موجات الحصار"
+      controlsEn: "Tap tactical nodes to place & upgrade towers and hold off siege waves"
+      template: citadelTpl
+    list.add(citadelEntry)
 
   # 10. [2D · منصات ومغامرة] فارس الأعماق: تسلق العوالم
   climberTpl = _findStudioTemplate("game_crystal_cavern_climber")
   if climberTpl != null:
-    list.add(
-      ArcadeGameEntry(
-        id: "game_crystal_cavern_climber",
-        nameAr: "فارس الأعماق: تسلق العوالم",
-        nameEn: "Crystal Cavern Climber",
-        subtitleAr: "لعبة منصات ثنائية الأبعاد عبر 5 عوالم عمودية بقفز مزدوج وجسور متحركة ونوابض.",
-        subtitleEn: "Precision 2D vertical platformer across 5 crystal realms with double-jump & springs.",
-        genreAr: "منصات ومغامرة 2D",
-        genreEn: "2D Platformer",
-        icon: Icons.hiking_rounded,
-        accentColor: Color(0xFF38BDF8),
-        primaryCategory: ArcadeCategory.worlds2d,
-        categories: Set<ArcadeCategory>.from([
-          ArcadeCategory.all,
-          ArcadeCategory.worlds2d,
-          ArcadeCategory.adventureRace,
-        ]),
-        stagesCount: 5,
-        is3D: false,
-        bannerAsset: "assets/arcade/cover_cavern_climber_2d.jpg",
-        controlsAr: "تحرك يميناً ويساراً واستخدم القفز المزدوج والنوابض للوصول إلى بوابة القمة",
-        controlsEn: "Move left/right and chain double-jumps & springs to reach each summit portal",
-        template: climberTpl,
-      ),
-    )
+    climberEntry = ArcadeGameEntry:
+      id: "game_crystal_cavern_climber"
+      nameAr: "فارس الأعماق: تسلق العوالم"
+      nameEn: "Crystal Cavern Climber"
+      subtitleAr: "لعبة منصات ثنائية الأبعاد عبر 5 عوالم عمودية بقفز مزدوج وجسور متحركة ونوابض."
+      subtitleEn: "Precision 2D vertical platformer across 5 crystal realms with double-jump & springs."
+      genreAr: "منصات ومغامرة 2D"
+      genreEn: "2D Platformer"
+      icon: Icons.hiking_rounded
+      accentColor: Color(0xFF38BDF8)
+      primaryCategory: ArcadeCategory.worlds2d
+      categories: _catSet(ArcadeCategory.all, ArcadeCategory.worlds2d, ArcadeCategory.adventureRace)
+      stagesCount: 5
+      is3D: false
+      bannerAsset: "assets/arcade/cover_cavern_climber_2d.jpg"
+      controlsAr: "تحرك يميناً ويساراً واستخدم القفز المزدوج والنوابض للوصول إلى بوابة القمة"
+      controlsEn: "Move left/right and chain double-jumps & springs to reach each summit portal"
+      template: climberTpl
+    list.add(climberEntry)
 
   # 11. [2D · ألغاز ضوئية ومنطق] ساحر المرايا والليزر
   prismTpl = _findStudioTemplate("game_prism_laser_citadel")
   if prismTpl != null:
-    list.add(
-      ArcadeGameEntry(
-        id: "game_prism_laser_citadel",
-        nameAr: "ساحر المرايا والليزر",
-        nameEn: "Prism Laser Citadel",
-        subtitleAr: "ألغاز بصرية هادئة تعتمد على تدوير المرايا والمناشير لتوجيه حزم الضوء نحو البلورات.",
-        subtitleEn: "Serene 2D optical puzzle game of rotating mirrors & prisms to route light beams.",
-        genreAr: "ألغاز ضوئية 2D",
-        genreEn: "2D Optical Puzzle",
-        icon: Icons.flare_rounded,
-        accentColor: Color(0xFF818CF8),
-        primaryCategory: ArcadeCategory.strategyPuzzle,
-        categories: Set<ArcadeCategory>.from([
-          ArcadeCategory.all,
-          ArcadeCategory.worlds2d,
-          ArcadeCategory.strategyPuzzle,
-        ]),
-        stagesCount: 5,
-        is3D: false,
-        bannerAsset: "assets/arcade/cover_prism_laser_2d.jpg",
-        controlsAr: "انقر لتدوير المرايا والمناشير الضوئية وتوجيه الشعاع لجميع بلورات المرحلة",
-        controlsEn: "Tap mirrors & prisms to rotate angles and illuminate every crystal receiver",
-        template: prismTpl,
-      ),
-    )
+    prismEntry = ArcadeGameEntry:
+      id: "game_prism_laser_citadel"
+      nameAr: "ساحر المرايا والليزر"
+      nameEn: "Prism Laser Citadel"
+      subtitleAr: "ألغاز بصرية هادئة تعتمد على تدوير المرايا والمناشير لتوجيه حزم الضوء نحو البلورات."
+      subtitleEn: "Serene 2D optical puzzle game of rotating mirrors & prisms to route light beams."
+      genreAr: "ألغاز ضوئية 2D"
+      genreEn: "2D Optical Puzzle"
+      icon: Icons.flare_rounded
+      accentColor: Color(0xFF818CF8)
+      primaryCategory: ArcadeCategory.strategyPuzzle
+      categories: _catSet(ArcadeCategory.all, ArcadeCategory.worlds2d, ArcadeCategory.strategyPuzzle)
+      stagesCount: 5
+      is3D: false
+      bannerAsset: "assets/arcade/cover_prism_laser_2d.jpg"
+      controlsAr: "انقر لتدوير المرايا والمناشير الضوئية وتوجيه الشعاع لجميع بلورات المرحلة"
+      controlsEn: "Tap mirrors & prisms to rotate angles and illuminate every crystal receiver"
+      template: prismTpl
+    list.add(prismEntry)
 
   # 12. [2D · رماية وفيزياء مقذوفات] سهام الرياح: حصار القلاع
   archerTpl = _findStudioTemplate("game_golden_archer_siege")
   if archerTpl != null:
-    list.add(
-      ArcadeGameEntry(
-        id: "game_golden_archer_siege",
-        nameAr: "سهام الرياح: حصار القلاع",
-        nameEn: "Golden Archer Siege",
-        subtitleAr: "رماية فيزيائية ثنائية الأبعاد عبر 5 قلاع قابلة للتدمير بحساب الزاوية وسرعة الرياح.",
-        subtitleEn: "2D ballistic archery across 5 destructible fortresses with wind & arc physics.",
-        genreAr: "رماية وفيزياء 2D",
-        genreEn: "2D Ballistics",
-        icon: Icons.gps_fixed_rounded,
-        accentColor: Color(0xFFF59E0B),
-        primaryCategory: ArcadeCategory.worlds2d,
-        categories: Set<ArcadeCategory>.from([
-          ArcadeCategory.all,
-          ArcadeCategory.worlds2d,
-          ArcadeCategory.strategyPuzzle,
-        ]),
-        stagesCount: 5,
-        is3D: false,
-        bannerAsset: "assets/arcade/cover_archer_siege_2d.jpg",
-        controlsAr: "اسحب لشدّ القوس وضبط زاوية الإطلاق مع مراعاة اتجاه الريح وإصابة أهداف القلعة",
-        controlsEn: "Pull back to set bow tension & angle, read the wind, and topple fortress targets",
-        template: archerTpl,
-      ),
-    )
+    archerEntry = ArcadeGameEntry:
+      id: "game_golden_archer_siege"
+      nameAr: "سهام الرياح: حصار القلاع"
+      nameEn: "Golden Archer Siege"
+      subtitleAr: "رماية فيزيائية ثنائية الأبعاد عبر 5 قلاع قابلة للتدمير بحساب الزاوية وسرعة الرياح."
+      subtitleEn: "2D ballistic archery across 5 destructible fortresses with wind & arc physics."
+      genreAr: "رماية وفيزياء 2D"
+      genreEn: "2D Ballistics"
+      icon: Icons.gps_fixed_rounded
+      accentColor: Color(0xFFF59E0B)
+      primaryCategory: ArcadeCategory.worlds2d
+      categories: _catSet(ArcadeCategory.all, ArcadeCategory.worlds2d, ArcadeCategory.strategyPuzzle)
+      stagesCount: 5
+      is3D: false
+      bannerAsset: "assets/arcade/cover_archer_siege_2d.jpg"
+      controlsAr: "اسحب لشدّ القوس وضبط زاوية الإطلاق مع مراعاة اتجاه الريح وإصابة أهداف القلعة"
+      controlsEn: "Pull back to set bow tension & angle, read the wind, and topple fortress targets"
+      template: archerTpl
+    list.add(archerEntry)
 
   return list

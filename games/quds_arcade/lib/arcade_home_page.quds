@@ -25,11 +25,7 @@ class _QudsArcadeHomePageState extends State<QudsArcadeHomePage>:
   var selectedCategory: ArcadeCategory = ArcadeCategory.all
   var searchQuery: String = ""
   var studioQuery: String = ""
-  var favorites: Set<String> = Set<String>.from([
-    "quds_horizon_3d",
-    "rpg_quds_knight_3d",
-    "rpg_chronicles_turn",
-  ])
+  var favorites: Set<String> = Set<String>.from(["quds_horizon_3d", "rpg_quds_knight_3d", "rpg_chronicles_turn"])
   var recentlyPlayed: List<String> = []
 
   t(ar: String, en: String) -> String:
@@ -86,23 +82,19 @@ class _QudsArcadeHomePageState extends State<QudsArcadeHomePage>:
         recentlyPlayed.removeLast()
     setState(upd)
 
+  _showSnack(message: String) -> void:
+    snack = SnackBar:
+      content: Text(message)
+      behavior: SnackBarBehavior.floating
+    ScaffoldMessenger.of(context).showSnackBar(snack)
+
   _buildWorkspaceForGame(game: ArcadeGameEntry) async -> Future<QudsWorkspace>:
     customWs = game.customWorkspace
     if customWs != null:
       return hydrateFullGameProject(game, customWs)
     if game.isHorizonFlagship:
-      base = QudsWorkspace(
-        name: "quds_horizon_3d",
-        entryPoint: "quds/baseline/main.quds",
-      )
-      assetFiles = [
-        "quds/baseline/main.quds",
-        "quds/baseline/hud.quds",
-        "quds/ota_releases/v1_1_0/main.quds",
-        "quds/ota_releases/v1_1_0/hud.quds",
-        "quds/ota_releases/v1_2_0/main.quds",
-        "quds/ota_releases/v1_2_0/hud.quds",
-      ]
+      base = QudsWorkspace(name: "quds_horizon_3d", entryPoint: "quds/baseline/main.quds")
+      assetFiles = ["quds/baseline/main.quds", "quds/baseline/hud.quds", "quds/ota_releases/v1_1_0/main.quds", "quds/ota_releases/v1_1_0/hud.quds", "quds/ota_releases/v1_2_0/main.quds", "quds/ota_releases/v1_2_0/hud.quds"]
       for path in assetFiles:
         try:
           src = await rootBundle.loadString(path)
@@ -119,79 +111,50 @@ class _QudsArcadeHomePageState extends State<QudsArcadeHomePage>:
     fallback.writeFile("main.quds", "# {game.nameEn}\n")
     return hydrateFullGameProject(game, fallback)
 
+  _pushStandaloneGame(game: ArcadeGameEntry, ws: QudsWorkspace) -> void:
+    titleText = if widget.isArabic: game.nameAr else: game.nameEn
+    buildPage = (_: BuildContext) -> :
+      return QudsStandaloneAppPage:
+        title: titleText
+        accentColor: game.accentColor
+        workspace: ws
+        isArabic: widget.isArabic
+        isDark: true
+    route = MaterialPageRoute<void>(builder: buildPage)
+    Navigator.of(context).push(route)
+
   _launchGame(game: ArcadeGameEntry) -> void:
     _recordPlayed(game.id)
     if game.isHorizonFlagship:
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_: BuildContext) -> HorizonArcadeLauncherPage(isArabic: widget.isArabic),
-        ),
-      )
+      horizonRoute = MaterialPageRoute<void>:
+        builder: (_: BuildContext) -> HorizonArcadeLauncherPage(isArabic: widget.isArabic)
+      Navigator.of(context).push(horizonRoute)
       return
     customWs = game.customWorkspace
     tpl = game.template
     if customWs != null:
-      ws = customWs
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_: BuildContext) -> QudsStandaloneAppPage(
-            title: (if widget.isArabic: game.nameAr else: game.nameEn),
-            accentColor: game.accentColor,
-            workspace: ws,
-            isArabic: widget.isArabic,
-            isDark: true,
-          ),
-        ),
-      )
+      _pushStandaloneGame(game, customWs)
       return
     if tpl != null:
-      ws = tpl.builder()
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_: BuildContext) -> QudsStandaloneAppPage(
-            title: (if widget.isArabic: game.nameAr else: game.nameEn),
-            accentColor: game.accentColor,
-            workspace: ws,
-            isArabic: widget.isArabic,
-            isDark: true,
-          ),
-        ),
-      )
+      _pushStandaloneGame(game, tpl.builder())
 
   _openProjectIde(game: ArcadeGameEntry) -> void:
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_: BuildContext) -> ArcadeCodeEditorPage(
-          game: game,
-          isArabic: widget.isArabic,
-          onBundleExported: () -> _refreshSavedBundles(),
-        ),
-      ),
-    )
+    buildIde = (_: BuildContext) -> :
+      return ArcadeCodeEditorPage:
+        game: game
+        isArabic: widget.isArabic
+        onBundleExported: () -> _refreshSavedBundles()
+    route = MaterialPageRoute<void>(builder: buildIde)
+    Navigator.of(context).push(route)
 
   _exportGame(game: ArcadeGameEntry) async -> Future<void>:
     ws = await _buildWorkspaceForGame(game)
     if not mounted:
       return
-    await showGameExportSheet(
-      context,
-      game,
-      ws,
-      widget.isArabic,
-      onExported: () -> _refreshSavedBundles(),
-    )
+    await showGameExportSheet(context, game, ws, widget.isArabic, onExported: () -> _refreshSavedBundles())
 
   _openDetail(game: ArcadeGameEntry) -> void:
-    showGameDetailSheet(
-      context,
-      game,
-      widget.isArabic,
-      favorites.contains(game.id),
-      () -> _toggleFavorite(game.id),
-      () -> _launchGame(game),
-      () -> _openProjectIde(game),
-      () -> _exportGame(game),
-    )
+    showGameDetailSheet(context, game, widget.isArabic, favorites.contains(game.id), () -> _toggleFavorite(game.id), () -> _launchGame(game), () -> _openProjectIde(game), () -> _exportGame(game))
 
   _handleImportedGame(res: ImportedGameResult) -> void:
     upd = () -> :
@@ -200,38 +163,14 @@ class _QudsArcadeHomePageState extends State<QudsArcadeHomePage>:
       selectedCategory = ArcadeCategory.all
     setState(upd)
     sigNote = if res.verifiedSignature: t(" (توقيع Ed25519 موثّق)", " (Ed25519 Verified)") else: ""
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          t(
-            "تم استيراد «{res.entry.nameAr}» بنجاح{sigNote}",
-            "Imported \"{res.entry.nameEn}\" successfully{sigNote}",
-          ),
-        ),
-        behavior: SnackBarBehavior.floating,
-      ),
-    )
+    _showSnack(t("تم استيراد «{res.entry.nameAr}» بنجاح{sigNote}", "Imported \"{res.entry.nameEn}\" successfully{sigNote}"))
 
   _openImportDialog() -> void:
-    showGameImportDialog(
-      context,
-      widget.isArabic,
-      (res: ImportedGameResult) -> _handleImportedGame(res),
-    )
+    showGameImportDialog(context, widget.isArabic, (res: ImportedGameResult) -> _handleImportedGame(res))
 
   _importFromSavedBundle(rec: SavedBundleRecord) async -> Future<void>:
     if rec.format == "zip":
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            t(
-              "حزمة .zip محفوظة للبناء المستقل عبر quds build apk في: {rec.path}",
-              ".zip project archive saved for standalone quds build apk at: {rec.path}",
-            ),
-          ),
-          behavior: SnackBarBehavior.floating,
-        ),
-      )
+      _showSnack(t("حزمة .zip محفوظة للبناء المستقل عبر quds build apk في: {rec.path}", ".zip project archive saved for standalone quds build apk at: {rec.path}"))
       return
     try:
       res = await importGameFromFilePath(rec.path)
@@ -242,232 +181,7 @@ class _QudsArcadeHomePageState extends State<QudsArcadeHomePage>:
     catch e:
       if not mounted:
         return
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("{e}"), behavior: SnackBarBehavior.floating),
-      )
-
-  _buildTopHeader() -> Widget:
-    count3d = _countFor(ArcadeCategory.worlds3d)
-    count2d = _countFor(ArcadeCategory.worlds2d)
-    return Padding(
-      padding: EdgeInsets.fromLTRB(18.0, 14.0, 18.0, 8.0),
-      child: Row(
-        children: [
-          Container(
-            width: 38.0,
-            height: 38.0,
-            decoration: BoxDecoration(
-              color: Color(0xFF121821),
-              borderRadius: BorderRadius.circular(11.0),
-              border: Border.all(color: Color(0xFF1E293B)),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Image.asset("assets/arcade/arcade_icon.jpg", fit: BoxFit.cover),
-          ),
-          SizedBox(width: 12.0),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  t("أركيد قدس", "Quds Arcade"),
-                  style: TextStyle(
-                    color: Color(0xFFF1F5F9),
-                    fontSize: 18.0,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.2,
-                  ),
-                ),
-                Text(
-                  t(
-                    "{catalog.length} لعبة نوعية · {count3d} ثلاثية الأبعاد · {count2d} ثنائية الأبعاد",
-                    "{catalog.length} Curated Games · {count3d} 3D · {count2d} 2D",
-                  ),
-                  style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
-                ),
-              ],
-            ),
-          ),
-          IconButton(
-            key: Key("arcade_import_btn"),
-            tooltip: t("استيراد لعبة مستقلة", "Import Standalone Game"),
-            onPressed: _openImportDialog,
-            style: IconButton.styleFrom(
-              backgroundColor: Color(0xFF121821),
-              side: BorderSide(color: Color(0xFF1E293B)),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11.0)),
-            ),
-            icon: Icon(Icons.file_download_outlined, color: Color(0xFF2DD4BF), size: 19.0),
-          ),
-          SizedBox(width: 8.0),
-          InkWell(
-            key: Key("arcade_lang_toggle"),
-            onTap: widget.onToggleLanguage,
-            borderRadius: BorderRadius.circular(11.0),
-            child: Container(
-              padding: EdgeInsets.symmetric(horizontal: 11.0, vertical: 8.0),
-              decoration: BoxDecoration(
-                color: Color(0xFF121821),
-                borderRadius: BorderRadius.circular(11.0),
-                border: Border.all(color: Color(0xFF1E293B)),
-              ),
-              child: Text(
-                if widget.isArabic: "EN" else: "عربي",
-                style: TextStyle(
-                  color: Color(0xFFE2E8F0),
-                  fontSize: 12.0,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    )
-
-  _buildFeaturedSpotlight() -> Widget:
-    if catalog.isEmpty:
-      return SizedBox.shrink()
-    var featured = catalog.first
-    for g in catalog:
-      if g.id == "quds_horizon_3d":
-        featured = g
-        break
-    title = if widget.isArabic: featured.nameAr else: featured.nameEn
-    subtitle = if widget.isArabic: featured.subtitleAr else: featured.subtitleEn
-
-    return Padding(
-      padding: EdgeInsets.fromLTRB(18.0, 8.0, 18.0, 14.0),
-      child: Material(
-        color: Color(0xFF121821),
-        borderRadius: BorderRadius.circular(20.0),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          key: Key("spotlight_{featured.id}"),
-          onTap: () -> _openDetail(featured),
-          child: Container(
-            height: 215.0,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20.0),
-              border: Border.all(color: Color(0xFF1E293B)),
-            ),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                if featured.bannerAsset != null:
-                  Image.asset(featured.bannerAsset!, fit: BoxFit.cover),
-                Container(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Color(0xFF0B0F14).withValues(alpha: 0.18),
-                        Color(0xFF0B0F14).withValues(alpha: 0.92),
-                      ],
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: EdgeInsets.all(18.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: EdgeInsets.symmetric(horizontal: 10.0, vertical: 4.0),
-                            decoration: BoxDecoration(
-                              color: Color(0xFF0B0F14).withValues(alpha: 0.78),
-                              borderRadius: BorderRadius.circular(20.0),
-                              border: Border.all(color: Color(0xFF334155)),
-                            ),
-                            child: Text(
-                              t("مختارة · 3D", "FEATURED · 3D"),
-                              style: TextStyle(
-                                color: Color(0xFF2DD4BF),
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.4,
-                              ),
-                            ),
-                          ),
-                          Spacer(),
-                          Container(
-                            padding: EdgeInsets.symmetric(horizontal: 9.0, vertical: 4.0),
-                            decoration: BoxDecoration(
-                              color: Color(0xFF0B0F14).withValues(alpha: 0.72),
-                              borderRadius: BorderRadius.circular(20.0),
-                            ),
-                            child: Text(
-                              t("100% قدس", "100% Quds"),
-                              style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 10.5, fontWeight: FontWeight.w600),
-                            ),
-                          ),
-                        ],
-                      ),
-                      Spacer(),
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Color(0xFFF1F5F9),
-                          fontSize: 19.0,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      SizedBox(height: 4.0),
-                      Text(
-                        subtitle,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 12.0, height: 1.4),
-                      ),
-                      SizedBox(height: 12.0),
-                      Row(
-                        children: [
-                          FilledButton.icon(
-                            onPressed: () -> _launchGame(featured),
-                            icon: Icon(Icons.play_arrow_rounded, size: 18.0),
-                            label: Text(
-                              t("العب الآن", "Play"),
-                              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
-                            ),
-                            style: FilledButton.styleFrom(
-                              backgroundColor: Color(0xFF2DD4BF),
-                              foregroundColor: Color(0xFF0B0F14),
-                              padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 9.0),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11.0)),
-                            ),
-                          ),
-                          SizedBox(width: 8.0),
-                          OutlinedButton.icon(
-                            onPressed: () -> _openProjectIde(featured),
-                            icon: Icon(Icons.folder_copy_outlined, size: 15.0),
-                            label: Text(
-                              t("ملفات المشروع", "Project IDE"),
-                              style: TextStyle(fontSize: 12.0, fontWeight: FontWeight.w600),
-                            ),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: Color(0xFFE2E8F0),
-                              backgroundColor: Color(0xFF0B0F14).withValues(alpha: 0.55),
-                              side: BorderSide(color: Color(0xFF334155)),
-                              padding: EdgeInsets.symmetric(horizontal: 12.0, vertical: 9.0),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11.0)),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    )
+      _showSnack("{e}")
 
   _selectCategory(cat: ArcadeCategory) -> void:
     upd = () -> :
@@ -495,467 +209,555 @@ class _QudsArcadeHomePageState extends State<QudsArcadeHomePage>:
     if idx == 2:
       _refreshSavedBundles()
 
+  _buildTopHeader() -> Widget:
+    count3d = _countFor(ArcadeCategory.worlds3d)
+    count2d = _countFor(ArcadeCategory.worlds2d)
+    subtitleLine = t("{catalog.length} لعبة نوعية · {count3d} ثلاثية الأبعاد · {count2d} ثنائية الأبعاد", "{catalog.length} Curated Games · {count3d} 3D · {count2d} 2D")
+    importBtnStyle = IconButton.styleFrom:
+      backgroundColor: Color(0xFF121821)
+      side: BorderSide(color: Color(0xFF1E293B))
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11.0))
+
+    return Padding:
+      padding: EdgeInsets.fromLTRB(18.0, 14.0, 18.0, 8.0)
+      child: Row:
+        children:
+          Container:
+            width: 38.0
+            height: 38.0
+            decoration: BoxDecoration:
+              color: Color(0xFF121821)
+              borderRadius: BorderRadius.circular(11.0)
+              border: Border.all(color: Color(0xFF1E293B))
+            clipBehavior: Clip.antiAlias
+            child: Image.asset("assets/arcade/arcade_icon.jpg", fit: BoxFit.cover)
+          SizedBox(width: 12.0)
+          Expanded:
+            child: Column:
+              crossAxisAlignment: CrossAxisAlignment.start
+              children:
+                Text(t("أركيد قدس", "Quds Arcade")):
+                  style: TextStyle(color: Color(0xFFF1F5F9), fontSize: 18.0, fontWeight: FontWeight.w800, letterSpacing: -0.2)
+                Text(subtitleLine):
+                  style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5)
+          IconButton:
+            key: Key("arcade_import_btn")
+            tooltip: t("استيراد لعبة مستقلة", "Import Standalone Game")
+            onPressed: _openImportDialog
+            style: importBtnStyle
+            icon: Icon(Icons.file_download_outlined, color: Color(0xFF2DD4BF), size: 19.0)
+          SizedBox(width: 8.0)
+          InkWell:
+            key: Key("arcade_lang_toggle")
+            onTap: widget.onToggleLanguage
+            borderRadius: BorderRadius.circular(11.0)
+            child: Container:
+              padding: EdgeInsets.symmetric(horizontal: 11.0, vertical: 8.0)
+              decoration: BoxDecoration:
+                color: Color(0xFF121821)
+                borderRadius: BorderRadius.circular(11.0)
+                border: Border.all(color: Color(0xFF1E293B))
+              child: Text(if widget.isArabic: "EN" else: "عربي"):
+                style: TextStyle(color: Color(0xFFE2E8F0), fontSize: 12.0, fontWeight: FontWeight.w700)
+
+  _buildSpotlightActions(featured: ArcadeGameEntry) -> Widget:
+    playStyle = FilledButton.styleFrom:
+      backgroundColor: Color(0xFF2DD4BF)
+      foregroundColor: Color(0xFF0B0F14)
+      padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 9.0)
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11.0))
+    ideStyle = OutlinedButton.styleFrom:
+      foregroundColor: Color(0xFFE2E8F0)
+      backgroundColor: Color(0xFF0B0F14).withValues(alpha: 0.55)
+      side: BorderSide(color: Color(0xFF334155))
+      padding: EdgeInsets.symmetric(horizontal: 12.0, vertical: 9.0)
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11.0))
+
+    return Row:
+      children:
+        FilledButton.icon:
+          onPressed: () -> _launchGame(featured)
+          icon: Icon(Icons.play_arrow_rounded, size: 18.0)
+          label: Text(t("العب الآن", "Play")):
+            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)
+          style: playStyle
+        SizedBox(width: 8.0)
+        OutlinedButton.icon:
+          onPressed: () -> _openProjectIde(featured)
+          icon: Icon(Icons.folder_copy_outlined, size: 15.0)
+          label: Text(t("ملفات المشروع", "Project IDE")):
+            style: TextStyle(fontSize: 12.0, fontWeight: FontWeight.w600)
+          style: ideStyle
+
+  _buildFeaturedSpotlight() -> Widget:
+    if catalog.isEmpty:
+      return SizedBox.shrink()
+    var featured = catalog.first
+    for g in catalog:
+      if g.id == "quds_horizon_3d":
+        featured = g
+        break
+    title = if widget.isArabic: featured.nameAr else: featured.nameEn
+    subtitle = if widget.isArabic: featured.subtitleAr else: featured.subtitleEn
+
+    return Padding:
+      padding: EdgeInsets.fromLTRB(18.0, 8.0, 18.0, 14.0)
+      child: Material:
+        color: Color(0xFF121821)
+        borderRadius: BorderRadius.circular(20.0)
+        clipBehavior: Clip.antiAlias
+        child: InkWell:
+          key: Key("spotlight_{featured.id}")
+          onTap: () -> _openDetail(featured)
+          child: Container:
+            height: 215.0
+            decoration: BoxDecoration:
+              borderRadius: BorderRadius.circular(20.0)
+              border: Border.all(color: Color(0xFF1E293B))
+            child: Stack:
+              fit: StackFit.expand
+              children:
+                if featured.bannerAsset != null:
+                  Image.asset(featured.bannerAsset!, fit: BoxFit.cover)
+                Container:
+                  decoration: BoxDecoration:
+                    gradient: LinearGradient:
+                      begin: Alignment.topCenter
+                      end: Alignment.bottomCenter
+                      colors:
+                        Color(0xFF0B0F14).withValues(alpha: 0.18)
+                        Color(0xFF0B0F14).withValues(alpha: 0.92)
+                Padding:
+                  padding: EdgeInsets.all(18.0)
+                  child: Column:
+                    crossAxisAlignment: CrossAxisAlignment.start
+                    children:
+                      Row:
+                        children:
+                          Container:
+                            padding: EdgeInsets.symmetric(horizontal: 10.0, vertical: 4.0)
+                            decoration: BoxDecoration:
+                              color: Color(0xFF0B0F14).withValues(alpha: 0.78)
+                              borderRadius: BorderRadius.circular(20.0)
+                              border: Border.all(color: Color(0xFF334155))
+                            child: Text(t("مختارة · 3D", "FEATURED · 3D")):
+                              style: TextStyle(color: Color(0xFF2DD4BF), fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 0.4)
+                          Spacer()
+                          Container:
+                            padding: EdgeInsets.symmetric(horizontal: 9.0, vertical: 4.0)
+                            decoration: BoxDecoration:
+                              color: Color(0xFF0B0F14).withValues(alpha: 0.72)
+                              borderRadius: BorderRadius.circular(20.0)
+                            child: Text(t("100% قدس", "100% Quds")):
+                              style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 10.5, fontWeight: FontWeight.w600)
+                      Spacer()
+                      Text(title):
+                        maxLines: 1
+                        overflow: TextOverflow.ellipsis
+                        style: TextStyle(color: Color(0xFFF1F5F9), fontSize: 19.0, fontWeight: FontWeight.w800)
+                      SizedBox(height: 4.0)
+                      Text(subtitle):
+                        maxLines: 2
+                        overflow: TextOverflow.ellipsis
+                        style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 12.0, height: 1.4)
+                      SizedBox(height: 12.0)
+                      _buildSpotlightActions(featured)
+
   _buildFilterChip(cat: ArcadeCategory) -> Widget:
     selected = cat == selectedCategory
     cnt = _countFor(cat)
-    return InkWell(
-      key: Key("filter_cat_{cat.name}"),
-      onTap: () -> _selectCategory(cat),
-      borderRadius: BorderRadius.circular(20.0),
-      child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 14.0),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: (if selected: Color(0xFF2DD4BF).withValues(alpha: 0.16) else: Color(0xFF121821)),
-          borderRadius: BorderRadius.circular(20.0),
-          border: Border.all(
-            color: (if selected: Color(0xFF2DD4BF).withValues(alpha: 0.65) else: Color(0xFF1E293B)),
-          ),
-        ),
-        child: Text(
-          "{arcadeCategoryTitle(cat, widget.isArabic)} ({cnt})",
-          style: TextStyle(
-            color: (if selected: Color(0xFF2DD4BF) else: Color(0xFF94A3B8)),
-            fontSize: 12.0,
-            fontWeight: (if selected: FontWeight.w700 else: FontWeight.w500),
-          ),
-        ),
-      ),
-    )
+    bgCol = if selected: Color(0xFF2DD4BF).withValues(alpha: 0.16) else: Color(0xFF121821)
+    borderCol = if selected: Color(0xFF2DD4BF).withValues(alpha: 0.65) else: Color(0xFF1E293B)
+    txtCol = if selected: Color(0xFF2DD4BF) else: Color(0xFF94A3B8)
+    txtWeight = if selected: FontWeight.w700 else: FontWeight.w500
+
+    return InkWell:
+      key: Key("filter_cat_{cat.name}")
+      onTap: () -> _selectCategory(cat)
+      borderRadius: BorderRadius.circular(20.0)
+      child: Container:
+        padding: EdgeInsets.symmetric(horizontal: 14.0)
+        alignment: Alignment.center
+        decoration: BoxDecoration:
+          color: bgCol
+          borderRadius: BorderRadius.circular(20.0)
+          border: Border.all(color: borderCol)
+        child: Text("{arcadeCategoryTitle(cat, widget.isArabic)} ({cnt})"):
+          style: TextStyle(color: txtCol, fontSize: 12.0, fontWeight: txtWeight)
 
   _buildFilterStrip() -> Widget:
-    var cats: List<ArcadeCategory> = [
-      ArcadeCategory.all,
-      ArcadeCategory.worlds3d,
-      ArcadeCategory.worlds2d,
-      ArcadeCategory.rpg,
-      ArcadeCategory.adventureRace,
-      ArcadeCategory.strategyPuzzle,
-    ]
+    var cats: List<ArcadeCategory> = [ArcadeCategory.all, ArcadeCategory.worlds3d, ArcadeCategory.worlds2d, ArcadeCategory.rpg, ArcadeCategory.adventureRace, ArcadeCategory.strategyPuzzle]
     if _countFor(ArcadeCategory.imported) > 0:
       cats.add(ArcadeCategory.imported)
 
-    return SizedBox(
-      height: 38.0,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: EdgeInsets.symmetric(horizontal: 18.0),
-        itemCount: cats.length,
-        separatorBuilder: (_: BuildContext, __: int) -> SizedBox(width: 8.0),
-        itemBuilder: (_: BuildContext, idx: int) -> _buildFilterChip(cats[idx]),
-      ),
-    )
+    return SizedBox:
+      height: 38.0
+      child: ListView.separated:
+        scrollDirection: Axis.horizontal
+        padding: EdgeInsets.symmetric(horizontal: 18.0)
+        itemCount: cats.length
+        separatorBuilder: (_: BuildContext, __: int) -> SizedBox(width: 8.0)
+        itemBuilder: (_: BuildContext, idx: int) -> _buildFilterChip(cats[idx])
+
+  _buildCardCover(game: ArcadeGameEntry) -> Widget:
+    var coverWidget: Widget = Container:
+      color: Color(0xFF17202C)
+      child: Center:
+        child: Icon(game.icon, size: 36.0, color: game.accentColor.withValues(alpha: 0.75))
+    if game.bannerAsset != null:
+      coverWidget = Image.asset(game.bannerAsset!, fit: BoxFit.cover)
+    dimLabel = if game.is3D: "3D" else: "2D"
+    dimCol = if game.is3D: Color(0xFF38BDF8) else: Color(0xFF34D399)
+
+    return AspectRatio:
+      aspectRatio: 16.0 / 9.5
+      child: Stack:
+        fit: StackFit.expand
+        children:
+          coverWidget
+          Container:
+            decoration: BoxDecoration:
+              gradient: LinearGradient:
+                begin: Alignment.topCenter
+                end: Alignment.bottomCenter
+                colors:
+                  Colors.transparent
+                  Color(0xFF121821).withValues(alpha: 0.75)
+          Positioned:
+            top: 8.0
+            left: 8.0
+            right: 8.0
+            child: Row:
+              children:
+                Container:
+                  padding: EdgeInsets.symmetric(horizontal: 8.0, vertical: 3.0)
+                  decoration: BoxDecoration:
+                    color: Color(0xFF0B0F14).withValues(alpha: 0.78)
+                    borderRadius: BorderRadius.circular(14.0)
+                    border: Border.all(color: Color(0xFF334155))
+                  child: Text(dimLabel):
+                    style: TextStyle(color: dimCol, fontSize: 10.0, fontWeight: FontWeight.w800)
+                Spacer()
+                if game.isImported:
+                  Container:
+                    padding: EdgeInsets.symmetric(horizontal: 7.0, vertical: 3.0)
+                    decoration: BoxDecoration:
+                      color: Color(0xFF0B0F14).withValues(alpha: 0.78)
+                      borderRadius: BorderRadius.circular(14.0)
+                    child: Text(t("مستوردة", "IMPORTED")):
+                      style: TextStyle(color: Color(0xFF60A5FA), fontSize: 9.0, fontWeight: FontWeight.w700)
 
   _buildGameCard(game: ArcadeGameEntry) -> Widget:
     title = if widget.isArabic: game.nameAr else: game.nameEn
     genre = if widget.isArabic: game.genreAr else: game.genreEn
     subtitle = if widget.isArabic: game.subtitleAr else: game.subtitleEn
-    var coverWidget: Widget = Container(
-      color: Color(0xFF17202C),
-      child: Center(
-        child: Icon(game.icon, size: 36.0, color: game.accentColor.withValues(alpha: 0.75)),
-      ),
-    )
-    if game.bannerAsset != null:
-      coverWidget = Image.asset(game.bannerAsset!, fit: BoxFit.cover)
+    playShape = RoundedRectangleBorder:
+      borderRadius: BorderRadius.circular(10.0)
+      side: BorderSide(color: Color(0xFF2DD4BF).withValues(alpha: 0.28))
+    playStyle = FilledButton.styleFrom:
+      backgroundColor: Color(0xFF1A2433)
+      foregroundColor: Color(0xFF2DD4BF)
+      elevation: 0.0
+      padding: EdgeInsets.symmetric(vertical: 7.0)
+      minimumSize: Size(0.0, 32.0)
+      shape: playShape
 
-    return Material(
-      color: Color(0xFF121821),
-      borderRadius: BorderRadius.circular(18.0),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        key: Key("game_card_{game.id}"),
-        onTap: () -> _openDetail(game),
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18.0),
-            border: Border.all(color: Color(0xFF1E293B)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              AspectRatio(
-                aspectRatio: 16.0 / 9.5,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    coverWidget,
-                    Container(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            Colors.transparent,
-                            Color(0xFF121821).withValues(alpha: 0.75),
-                          ],
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      top: 8.0,
-                      left: 8.0,
-                      right: 8.0,
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: EdgeInsets.symmetric(horizontal: 8.0, vertical: 3.0),
-                            decoration: BoxDecoration(
-                              color: Color(0xFF0B0F14).withValues(alpha: 0.78),
-                              borderRadius: BorderRadius.circular(14.0),
-                              border: Border.all(color: Color(0xFF334155)),
-                            ),
-                            child: Text(
-                              if game.is3D: "3D" else: "2D",
-                              style: TextStyle(
-                                color: (if game.is3D: Color(0xFF38BDF8) else: Color(0xFF34D399)),
-                                fontSize: 10.0,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                          Spacer(),
-                          if game.isImported:
-                            Container(
-                              padding: EdgeInsets.symmetric(horizontal: 7.0, vertical: 3.0),
-                              decoration: BoxDecoration(
-                                color: Color(0xFF0B0F14).withValues(alpha: 0.78),
-                                borderRadius: BorderRadius.circular(14.0),
-                              ),
-                              child: Text(
-                                t("مستوردة", "IMPORTED"),
-                                style: TextStyle(color: Color(0xFF60A5FA), fontSize: 9.0, fontWeight: FontWeight.w700),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(12.0, 10.0, 12.0, 10.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        genre,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: game.accentColor,
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      SizedBox(height: 3.0),
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Color(0xFFF1F5F9),
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      SizedBox(height: 4.0),
-                      Text(
-                        subtitle,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.0, height: 1.35),
-                      ),
-                      Spacer(),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: FilledButton(
-                              onPressed: () -> _launchGame(game),
-                              style: FilledButton.styleFrom(
-                                backgroundColor: Color(0xFF1A2433),
-                                foregroundColor: Color(0xFF2DD4BF),
-                                elevation: 0.0,
-                                padding: EdgeInsets.symmetric(vertical: 7.0),
-                                minimumSize: Size(0.0, 32.0),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10.0),
-                                  side: BorderSide(color: Color(0xFF2DD4BF).withValues(alpha: 0.28)),
-                                ),
-                              ),
-                              child: Text(
-                                t("العب", "Play"),
-                                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
-                              ),
-                            ),
-                          ),
-                          SizedBox(width: 6.0),
-                          InkWell(
-                            key: Key("card_code_{game.id}"),
-                            onTap: () -> _openProjectIde(game),
-                            borderRadius: BorderRadius.circular(10.0),
-                            child: Container(
-                              width: 32.0,
-                              height: 32.0,
-                              decoration: BoxDecoration(
-                                color: Color(0xFF0E141D),
-                                borderRadius: BorderRadius.circular(10.0),
-                                border: Border.all(color: Color(0xFF1E293B)),
-                              ),
-                              child: Icon(Icons.folder_copy_outlined, size: 15.0, color: Color(0xFFCBD5E1)),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    )
+    return Material:
+      color: Color(0xFF121821)
+      borderRadius: BorderRadius.circular(18.0)
+      clipBehavior: Clip.antiAlias
+      child: InkWell:
+        key: Key("game_card_{game.id}")
+        onTap: () -> _openDetail(game)
+        child: Container:
+          decoration: BoxDecoration:
+            borderRadius: BorderRadius.circular(18.0)
+            border: Border.all(color: Color(0xFF1E293B))
+          child: Column:
+            crossAxisAlignment: CrossAxisAlignment.start
+            children:
+              _buildCardCover(game)
+              Expanded:
+                child: Padding:
+                  padding: EdgeInsets.fromLTRB(12.0, 10.0, 12.0, 10.0)
+                  child: Column:
+                    crossAxisAlignment: CrossAxisAlignment.start
+                    children:
+                      Text(genre):
+                        maxLines: 1
+                        overflow: TextOverflow.ellipsis
+                        style: TextStyle(color: game.accentColor, fontSize: 10.5, fontWeight: FontWeight.w600)
+                      SizedBox(height: 3.0)
+                      Text(title):
+                        maxLines: 1
+                        overflow: TextOverflow.ellipsis
+                        style: TextStyle(color: Color(0xFFF1F5F9), fontSize: 13.5, fontWeight: FontWeight.w700)
+                      SizedBox(height: 4.0)
+                      Text(subtitle):
+                        maxLines: 2
+                        overflow: TextOverflow.ellipsis
+                        style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.0, height: 1.35)
+                      Spacer()
+                      Row:
+                        children:
+                          Expanded:
+                            child: FilledButton:
+                              onPressed: () -> _launchGame(game)
+                              style: playStyle
+                              child: Text(t("العب", "Play")):
+                                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)
+                          SizedBox(width: 6.0)
+                          InkWell:
+                            key: Key("card_code_{game.id}")
+                            onTap: () -> _openProjectIde(game)
+                            borderRadius: BorderRadius.circular(10.0)
+                            child: Container:
+                              width: 32.0
+                              height: 32.0
+                              decoration: BoxDecoration:
+                                color: Color(0xFF0E141D)
+                                borderRadius: BorderRadius.circular(10.0)
+                                border: Border.all(color: Color(0xFF1E293B))
+                              child: Icon(Icons.folder_copy_outlined, size: 15.0, color: Color(0xFFCBD5E1))
+
+  _buildSearchBar() -> Widget:
+    borderStyle = OutlineInputBorder:
+      borderRadius: BorderRadius.circular(14.0)
+      borderSide: BorderSide(color: Color(0xFF1E293B))
+    clearBtn: Widget? = if searchQuery.isEmpty: null else: IconButton(onPressed: _clearSearch, icon: Icon(Icons.close_rounded, color: Color(0xFF64748B), size: 17.0))
+
+    return Padding:
+      padding: EdgeInsets.fromLTRB(18.0, 4.0, 18.0, 12.0)
+      child: TextField:
+        key: Key("arcade_search_field")
+        controller: searchCtrl
+        onChanged: _setSearchQuery
+        style: TextStyle(color: Color(0xFFF1F5F9), fontSize: 13.0)
+        decoration: InputDecoration:
+          isDense: true
+          hintText: t("ابحث عن لعبة أو نوع (3D، RPG، ألغاز)...", "Search games or genres (3D, RPG, Puzzle)...")
+          hintStyle: TextStyle(color: Color(0xFF64748B), fontSize: 12.5)
+          prefixIcon: Icon(Icons.search_rounded, color: Color(0xFF64748B), size: 19.0)
+          suffixIcon: clearBtn
+          filled: true
+          fillColor: Color(0xFF121821)
+          contentPadding: EdgeInsets.symmetric(horizontal: 14.0, vertical: 11.0)
+          border: borderStyle
+          enabledBorder: borderStyle
 
   _buildGalleryTab(width: double) -> Widget:
     games = _filteredGames(searchQuery, category: selectedCategory)
     cols = if width >= 1120.0: 4 else: (if width >= 720.0: 3 else: 2)
     aspect = if width >= 720.0: 0.88 else: 0.72
 
-    var gridSliver: Widget = SliverPadding(
-      padding: EdgeInsets.fromLTRB(18.0, 0.0, 18.0, 24.0),
-      sliver: SliverGrid(
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: cols,
-          mainAxisSpacing: 14.0,
-          crossAxisSpacing: 14.0,
-          childAspectRatio: aspect,
-        ),
-        delegate: SliverChildBuilderDelegate(
-          (ctx: BuildContext, idx: int) -> _buildGameCard(games[idx]),
-          childCount: games.length,
-        ),
-      ),
-    )
-    if games.isEmpty:
-      gridSliver = SliverFillRemaining(
-        hasScrollBody: false,
-        child: Center(
-          child: Text(
-            t("لا توجد ألعاب مطابقة للبحث.", "No matching games found."),
-            style: TextStyle(color: Color(0xFF64748B), fontSize: 13.5),
-          ),
-        ),
-      )
+    gridDelegate = SliverGridDelegateWithFixedCrossAxisCount:
+      crossAxisCount: cols
+      mainAxisSpacing: 14.0
+      crossAxisSpacing: 14.0
+      childAspectRatio: aspect
+    gridBuilder = SliverChildBuilderDelegate((ctx: BuildContext, idx: int) -> _buildGameCard(games[idx]), childCount: games.length)
 
-    return CustomScrollView(
-      slivers: [
-        SliverToBoxAdapter(child: _buildTopHeader()),
+    var gridSliver: Widget = SliverPadding:
+      padding: EdgeInsets.fromLTRB(18.0, 0.0, 18.0, 24.0)
+      sliver: SliverGrid(gridDelegate: gridDelegate, delegate: gridBuilder)
+    if games.isEmpty:
+      gridSliver = SliverFillRemaining:
+        hasScrollBody: false
+        child: Center:
+          child: Text(t("لا توجد ألعاب مطابقة للبحث.", "No matching games found.")):
+            style: TextStyle(color: Color(0xFF64748B), fontSize: 13.5)
+
+    return CustomScrollView:
+      slivers:
+        SliverToBoxAdapter(child: _buildTopHeader())
         if searchQuery.trim().isEmpty and selectedCategory == ArcadeCategory.all:
-          SliverToBoxAdapter(child: _buildFeaturedSpotlight()),
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(18.0, 4.0, 18.0, 12.0),
-            child: TextField(
-              key: Key("arcade_search_field"),
-              controller: searchCtrl,
-              onChanged: _setSearchQuery,
-              style: TextStyle(color: Color(0xFFF1F5F9), fontSize: 13.0),
-              decoration: InputDecoration(
-                isDense: true,
-                hintText: t("ابحث عن لعبة أو نوع (3D، RPG، ألغاز)...", "Search games or genres (3D, RPG, Puzzle)..."),
-                hintStyle: TextStyle(color: Color(0xFF64748B), fontSize: 12.5),
-                prefixIcon: Icon(Icons.search_rounded, color: Color(0xFF64748B), size: 19.0),
-                suffixIcon: (if searchQuery.isEmpty: null else: IconButton(
-                  onPressed: _clearSearch,
-                  icon: Icon(Icons.close_rounded, color: Color(0xFF64748B), size: 17.0),
-                )),
-                filled: true,
-                fillColor: Color(0xFF121821),
-                contentPadding: EdgeInsets.symmetric(horizontal: 14.0, vertical: 11.0),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14.0),
-                  borderSide: BorderSide(color: Color(0xFF1E293B)),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14.0),
-                  borderSide: BorderSide(color: Color(0xFF1E293B)),
-                ),
-              ),
-            ),
-          ),
-        ),
-        SliverToBoxAdapter(child: _buildFilterStrip()),
-        SliverToBoxAdapter(child: SizedBox(height: 14.0)),
-        gridSliver,
-      ],
-    )
+          SliverToBoxAdapter(child: _buildFeaturedSpotlight())
+        SliverToBoxAdapter(child: _buildSearchBar())
+        SliverToBoxAdapter(child: _buildFilterStrip())
+        SliverToBoxAdapter(child: SizedBox(height: 14.0))
+        gridSliver
 
   _buildStudioThumb(g: ArcadeGameEntry) -> Widget:
     if g.bannerAsset != null:
       return Image.asset(g.bannerAsset!, fit: BoxFit.cover)
-    return Container(
-      color: Color(0xFF17202C),
-      child: Icon(g.icon, color: g.accentColor, size: 22.0),
-    )
+    return Container:
+      color: Color(0xFF17202C)
+      child: Icon(g.icon, color: g.accentColor, size: 22.0)
+
+  _buildStudioProjectRow(g: ArcadeGameEntry) -> Widget:
+    openShape = RoundedRectangleBorder:
+      borderRadius: BorderRadius.circular(10.0)
+      side: BorderSide(color: Color(0xFF2DD4BF).withValues(alpha: 0.3))
+    openStyle = FilledButton.styleFrom:
+      backgroundColor: Color(0xFF1A2433)
+      foregroundColor: Color(0xFF2DD4BF)
+      elevation: 0.0
+      padding: EdgeInsets.symmetric(horizontal: 12.0)
+      shape: openShape
+
+    return Padding:
+      padding: EdgeInsets.only(bottom: 10.0)
+      child: Container:
+        key: Key("studio_row_{g.id}")
+        padding: EdgeInsets.all(13.0)
+        decoration: BoxDecoration:
+          color: Color(0xFF121821)
+          borderRadius: BorderRadius.circular(16.0)
+          border: Border.all(color: Color(0xFF1E293B))
+        child: Row:
+          children:
+            ClipRRect:
+              borderRadius: BorderRadius.circular(10.0)
+              child: SizedBox(width: 64.0, height: 46.0, child: _buildStudioThumb(g))
+            SizedBox(width: 12.0)
+            Expanded:
+              child: Column:
+                crossAxisAlignment: CrossAxisAlignment.start
+                children:
+                  Text(if widget.isArabic: g.nameAr else: g.nameEn):
+                    maxLines: 1
+                    overflow: TextOverflow.ellipsis
+                    style: TextStyle(color: Color(0xFFF1F5F9), fontWeight: FontWeight.w700, fontSize: 13.5)
+                  SizedBox(height: 2.0)
+                  Text("{if g.is3D: "3D" else: "2D"} · {if widget.isArabic: g.genreAr else: g.genreEn}"):
+                    style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5)
+            IconButton:
+              key: Key("studio_export_{g.id}")
+              tooltip: t("تحزيم وتصدير", "Package & Export")
+              onPressed: () -> _exportGame(g)
+              icon: Icon(Icons.inventory_2_outlined, color: Color(0xFFD4A853), size: 19.0)
+            FilledButton:
+              key: Key("studio_open_{g.id}")
+              onPressed: () -> _openProjectIde(g)
+              style: openStyle
+              child: Text(t("المشروع", "Open IDE"), style: TextStyle(fontSize: 12.0, fontWeight: FontWeight.w700))
 
   _buildStudioTab() -> Widget:
     games = _filteredGames(studioQuery)
-    return ListView(
-      padding: EdgeInsets.fromLTRB(18.0, 14.0, 18.0, 24.0),
-      children: [
-        Text(
-          t("مستكشف المشاريع والمحرر", "Projects & Code Studio"),
-          style: TextStyle(color: Color(0xFFF1F5F9), fontSize: 19.0, fontWeight: FontWeight.w800),
-        ),
-        SizedBox(height: 4.0),
-        Text(
-          t(
-            "تصفح أي لعبة كمشروع قدس متكامل بمستكشف ملفات ومحرر استوديو، ثم حزّمها وصدّرها كلعبة مستقلة.",
-            "Browse any game as a full Quds project with file explorer & IDE, then package & export as a standalone game.",
-          ),
-          style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12.5, height: 1.45),
-        ),
-        SizedBox(height: 14.0),
-        Container(
-          padding: EdgeInsets.all(14.0),
-          decoration: BoxDecoration(
-            color: Color(0xFF121821),
-            borderRadius: BorderRadius.circular(16.0),
-            border: Border.all(color: Color(0xFF1E293B)),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 40.0,
-                height: 40.0,
-                decoration: BoxDecoration(
-                  color: Color(0xFF2DD4BF).withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(12.0),
-                ),
-                child: Icon(Icons.file_download_outlined, color: Color(0xFF2DD4BF), size: 20.0),
-              ),
-              SizedBox(width: 12.0),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      t("استيراد لعبة من جهاز آخر", "Import Game from Another Device"),
-                      style: TextStyle(color: Color(0xFFF1F5F9), fontWeight: FontWeight.w700, fontSize: 13.5),
-                    ),
-                    Text(
-                      t("يدعم حزم .qpkg الموقّعة و .qproj المحمولة", "Supports signed .qpkg and portable .qproj bundles"),
-                      style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
-                    ),
-                  ],
-                ),
-              ),
-              FilledButton(
-                key: Key("studio_import_btn"),
-                onPressed: _openImportDialog,
-                style: FilledButton.styleFrom(
-                  backgroundColor: Color(0xFF2DD4BF),
-                  foregroundColor: Color(0xFF0B0F14),
-                  padding: EdgeInsets.symmetric(horizontal: 14.0),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
-                ),
-                child: Text(t("استيراد", "Import"), style: TextStyle(fontSize: 12.0, fontWeight: FontWeight.w700)),
-              ),
-            ],
-          ),
-        ),
-        SizedBox(height: 14.0),
-        TextField(
-          controller: studioSearchCtrl,
-          onChanged: _setStudioQuery,
-          style: TextStyle(color: Color(0xFFF1F5F9), fontSize: 13.0),
-          decoration: InputDecoration(
-            isDense: true,
-            hintText: t("تصفية مشاريع الألعاب...", "Filter game projects..."),
-            hintStyle: TextStyle(color: Color(0xFF64748B), fontSize: 12.5),
-            prefixIcon: Icon(Icons.search_rounded, color: Color(0xFF64748B), size: 18.0),
-            filled: true,
-            fillColor: Color(0xFF121821),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14.0),
-              borderSide: BorderSide(color: Color(0xFF1E293B)),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14.0),
-              borderSide: BorderSide(color: Color(0xFF1E293B)),
-            ),
-          ),
-        ),
-        SizedBox(height: 12.0),
+    studioIntro = t("تصفح أي لعبة كمشروع قدس متكامل بمستكشف ملفات ومحرر استوديو، ثم حزّمها وصدّرها كلعبة مستقلة.", "Browse any game as a full Quds project with file explorer & IDE, then package & export as a standalone game.")
+    importStyle = FilledButton.styleFrom:
+      backgroundColor: Color(0xFF2DD4BF)
+      foregroundColor: Color(0xFF0B0F14)
+      padding: EdgeInsets.symmetric(horizontal: 14.0)
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0))
+    filterBorder = OutlineInputBorder:
+      borderRadius: BorderRadius.circular(14.0)
+      borderSide: BorderSide(color: Color(0xFF1E293B))
+
+    return ListView:
+      padding: EdgeInsets.fromLTRB(18.0, 14.0, 18.0, 24.0)
+      children:
+        Text(t("مستكشف المشاريع والمحرر", "Projects & Code Studio")):
+          style: TextStyle(color: Color(0xFFF1F5F9), fontSize: 19.0, fontWeight: FontWeight.w800)
+        SizedBox(height: 4.0)
+        Text(studioIntro):
+          style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12.5, height: 1.45)
+        SizedBox(height: 14.0)
+        Container:
+          padding: EdgeInsets.all(14.0)
+          decoration: BoxDecoration:
+            color: Color(0xFF121821)
+            borderRadius: BorderRadius.circular(16.0)
+            border: Border.all(color: Color(0xFF1E293B))
+          child: Row:
+            children:
+              Container:
+                width: 40.0
+                height: 40.0
+                decoration: BoxDecoration:
+                  color: Color(0xFF2DD4BF).withValues(alpha: 0.14)
+                  borderRadius: BorderRadius.circular(12.0)
+                child: Icon(Icons.file_download_outlined, color: Color(0xFF2DD4BF), size: 20.0)
+              SizedBox(width: 12.0)
+              Expanded:
+                child: Column:
+                  crossAxisAlignment: CrossAxisAlignment.start
+                  children:
+                    Text(t("استيراد لعبة من جهاز آخر", "Import Game from Another Device")):
+                      style: TextStyle(color: Color(0xFFF1F5F9), fontWeight: FontWeight.w700, fontSize: 13.5)
+                    Text(t("يدعم حزم .qpkg الموقّعة و .qproj المحمولة", "Supports signed .qpkg and portable .qproj bundles")):
+                      style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5)
+              FilledButton:
+                key: Key("studio_import_btn")
+                onPressed: _openImportDialog
+                style: importStyle
+                child: Text(t("استيراد", "Import"), style: TextStyle(fontSize: 12.0, fontWeight: FontWeight.w700))
+        SizedBox(height: 14.0)
+        TextField:
+          controller: studioSearchCtrl
+          onChanged: _setStudioQuery
+          style: TextStyle(color: Color(0xFFF1F5F9), fontSize: 13.0)
+          decoration: InputDecoration:
+            isDense: true
+            hintText: t("تصفية مشاريع الألعاب...", "Filter game projects...")
+            hintStyle: TextStyle(color: Color(0xFF64748B), fontSize: 12.5)
+            prefixIcon: Icon(Icons.search_rounded, color: Color(0xFF64748B), size: 18.0)
+            filled: true
+            fillColor: Color(0xFF121821)
+            border: filterBorder
+            enabledBorder: filterBorder
+        SizedBox(height: 12.0)
         for g in games:
-          Padding(
-            padding: EdgeInsets.only(bottom: 10.0),
-            child: Container(
-              key: Key("studio_row_{g.id}"),
-              padding: EdgeInsets.all(13.0),
-              decoration: BoxDecoration(
-                color: Color(0xFF121821),
-                borderRadius: BorderRadius.circular(16.0),
-                border: Border.all(color: Color(0xFF1E293B)),
-              ),
-              child: Row(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(10.0),
-                    child: SizedBox(
-                      width: 64.0,
-                      height: 46.0,
-                      child: _buildStudioThumb(g),
-                    ),
-                  ),
-                  SizedBox(width: 12.0),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          if widget.isArabic: g.nameAr else: g.nameEn,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: Color(0xFFF1F5F9), fontWeight: FontWeight.w700, fontSize: 13.5),
-                        ),
-                        SizedBox(height: 2.0),
-                        Text(
-                          "{if g.is3D: "3D" else: "2D"} · {if widget.isArabic: g.genreAr else: g.genreEn}",
-                          style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    key: Key("studio_export_{g.id}"),
-                    tooltip: t("تحزيم وتصدير", "Package & Export"),
-                    onPressed: () -> _exportGame(g),
-                    icon: Icon(Icons.inventory_2_outlined, color: Color(0xFFD4A853), size: 19.0),
-                  ),
-                  FilledButton(
-                    key: Key("studio_open_{g.id}"),
-                    onPressed: () -> _openProjectIde(g),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Color(0xFF1A2433),
-                      foregroundColor: Color(0xFF2DD4BF),
-                      elevation: 0.0,
-                      padding: EdgeInsets.symmetric(horizontal: 12.0),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10.0),
-                        side: BorderSide(color: Color(0xFF2DD4BF).withValues(alpha: 0.3)),
-                      ),
-                    ),
-                    child: Text(t("المشروع", "Open IDE"), style: TextStyle(fontSize: 12.0, fontWeight: FontWeight.w700)),
-                  ),
-                ],
-              ),
-            ),
-          ),
-      ],
-    )
+          _buildStudioProjectRow(g)
+
+  _buildSavedBundleRow(rec: SavedBundleRecord) -> Widget:
+    actionLabel = if rec.format == "zip": t("المسار", "Path") else: t("تشغيل", "Launch")
+    return Padding:
+      padding: EdgeInsets.only(bottom: 8.0)
+      child: Container:
+        padding: EdgeInsets.all(12.0)
+        decoration: BoxDecoration:
+          color: Color(0xFF121821)
+          borderRadius: BorderRadius.circular(14.0)
+          border: Border.all(color: Color(0xFF1E293B))
+        child: Row:
+          children:
+            Container:
+              padding: EdgeInsets.symmetric(horizontal: 8.0, vertical: 5.0)
+              decoration: BoxDecoration(color: Color(0xFF1A2433), borderRadius: BorderRadius.circular(8.0))
+              child: Text(".{rec.format}"):
+                style: TextStyle(color: Color(0xFF2DD4BF), fontSize: 11.0, fontWeight: FontWeight.w800, fontFamily: "JetBrainsMono")
+            SizedBox(width: 10.0)
+            Expanded:
+              child: Column:
+                crossAxisAlignment: CrossAxisAlignment.start
+                children:
+                  Directionality:
+                    textDirection: TextDirection.ltr
+                    child: Text(rec.fileName):
+                      maxLines: 1
+                      overflow: TextOverflow.ellipsis
+                      style: TextStyle(color: Color(0xFFF1F5F9), fontSize: 12.5, fontWeight: FontWeight.w600)
+                  Text(formatByteSize(rec.byteSize)):
+                    style: TextStyle(color: Color(0xFF64748B), fontSize: 11.0)
+            TextButton:
+              onPressed: () -> _importFromSavedBundle(rec)
+              child: Text(actionLabel):
+                style: TextStyle(color: Color(0xFF2DD4BF), fontWeight: FontWeight.w700, fontSize: 12.0)
+
+  _buildFavoriteRow(g: ArcadeGameEntry) -> Widget:
+    tileShape = RoundedRectangleBorder:
+      borderRadius: BorderRadius.circular(14.0)
+      side: BorderSide(color: Color(0xFF1E293B))
+    playStyle = FilledButton.styleFrom:
+      backgroundColor: Color(0xFF2DD4BF)
+      foregroundColor: Color(0xFF0B0F14)
+      padding: EdgeInsets.symmetric(horizontal: 14.0)
+
+    return Padding:
+      padding: EdgeInsets.only(bottom: 10.0)
+      child: ListTile:
+        tileColor: Color(0xFF121821)
+        shape: tileShape
+        leading: Icon(g.icon, color: g.accentColor)
+        title: Text(if widget.isArabic: g.nameAr else: g.nameEn):
+          style: TextStyle(color: Color(0xFFF1F5F9), fontSize: 13.5, fontWeight: FontWeight.w700)
+        subtitle: Text(if widget.isArabic: g.genreAr else: g.genreEn):
+          style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5)
+        trailing: FilledButton:
+          onPressed: () -> _launchGame(g)
+          style: playStyle
+          child: Text(t("العب", "Play"), style: TextStyle(fontSize: 12.0, fontWeight: FontWeight.w700))
 
   _buildExportsAndLibraryTab() -> Widget:
     var favList: List<ArcadeGameEntry> = []
@@ -963,196 +765,80 @@ class _QudsArcadeHomePageState extends State<QudsArcadeHomePage>:
       if favorites.contains(g.id):
         favList.add(g)
 
-    var bundlesBlock: Widget = Column(
-      children: [
+    emptyNote = t("لم تقم بتحزيم أي لعبة بعد. افتح أي لعبة واضغط «تحزيم وتصدير» لحفظها بصيغة .qpkg أو .zip أو .qproj ونقلها لأي جهاز آخر.", "No exported bundles yet. Open any game and choose Package & Export to save as .qpkg, .zip, or .qproj.")
+    var bundlesBlock: Widget = Column:
+      children:
         for rec in savedBundles:
-          Padding(
-            padding: EdgeInsets.only(bottom: 8.0),
-            child: Container(
-              padding: EdgeInsets.all(12.0),
-              decoration: BoxDecoration(
-                color: Color(0xFF121821),
-                borderRadius: BorderRadius.circular(14.0),
-                border: Border.all(color: Color(0xFF1E293B)),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    padding: EdgeInsets.symmetric(horizontal: 8.0, vertical: 5.0),
-                    decoration: BoxDecoration(
-                      color: Color(0xFF1A2433),
-                      borderRadius: BorderRadius.circular(8.0),
-                    ),
-                    child: Text(
-                      ".{rec.format}",
-                      style: TextStyle(
-                        color: Color(0xFF2DD4BF),
-                        fontSize: 11.0,
-                        fontWeight: FontWeight.w800,
-                        fontFamily: "JetBrainsMono",
-                      ),
-                    ),
-                  ),
-                  SizedBox(width: 10.0),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Directionality(
-                          textDirection: TextDirection.ltr,
-                          child: Text(
-                            rec.fileName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: Color(0xFFF1F5F9), fontSize: 12.5, fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                        Text(
-                          formatByteSize(rec.byteSize),
-                          style: TextStyle(color: Color(0xFF64748B), fontSize: 11.0),
-                        ),
-                      ],
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () -> _importFromSavedBundle(rec),
-                    child: Text(
-                      if rec.format == "zip": t("المسار", "Path") else: t("تشغيل", "Launch"),
-                      style: TextStyle(color: Color(0xFF2DD4BF), fontWeight: FontWeight.w700, fontSize: 12.0),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-      ],
-    )
+          _buildSavedBundleRow(rec)
     if savedBundles.isEmpty:
-      bundlesBlock = Container(
-        padding: EdgeInsets.all(16.0),
-        decoration: BoxDecoration(
-          color: Color(0xFF121821),
-          borderRadius: BorderRadius.circular(16.0),
-          border: Border.all(color: Color(0xFF1E293B)),
-        ),
-        child: Text(
-          t(
-            "لم تقم بتحزيم أي لعبة بعد. افتح أي لعبة واضغط «تحزيم وتصدير» لحفظها بصيغة .qpkg أو .zip أو .qproj ونقلها لأي جهاز آخر.",
-            "No exported bundles yet. Open any game and choose Package & Export to save as .qpkg, .zip, or .qproj.",
-          ),
-          style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12.0, height: 1.5),
-        ),
-      )
+      bundlesBlock = Container:
+        padding: EdgeInsets.all(16.0)
+        decoration: BoxDecoration:
+          color: Color(0xFF121821)
+          borderRadius: BorderRadius.circular(16.0)
+          border: Border.all(color: Color(0xFF1E293B))
+        child: Text(emptyNote):
+          style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12.0, height: 1.5)
 
-    return ListView(
-      padding: EdgeInsets.fromLTRB(18.0, 14.0, 18.0, 24.0),
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                t("المفضلة والحزم المُصدَّرة", "Saved & Exported Bundles"),
-                style: TextStyle(color: Color(0xFFF1F5F9), fontSize: 19.0, fontWeight: FontWeight.w800),
-              ),
-            ),
-            IconButton(
-              tooltip: t("تحديث الحزم", "Refresh Bundles"),
-              onPressed: _refreshSavedBundles,
-              icon: Icon(Icons.refresh_rounded, color: Color(0xFF94A3B8), size: 20.0),
-            ),
-          ],
-        ),
-        SizedBox(height: 12.0),
-        Text(
-          t("الحزم المحفوظة على الجهاز ({savedBundles.length})", "Exported Bundles on Device ({savedBundles.length})"),
-          style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 13.5, fontWeight: FontWeight.w700),
-        ),
-        SizedBox(height: 8.0),
-        bundlesBlock,
-        SizedBox(height: 18.0),
-        Text(
-          t("الألعاب المحفوظة ({favList.length})", "Bookmarked Games ({favList.length})"),
-          style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 13.5, fontWeight: FontWeight.w700),
-        ),
-        SizedBox(height: 8.0),
+    return ListView:
+      padding: EdgeInsets.fromLTRB(18.0, 14.0, 18.0, 24.0)
+      children:
+        Row:
+          children:
+            Expanded:
+              child: Text(t("المفضلة والحزم المُصدَّرة", "Saved & Exported Bundles")):
+                style: TextStyle(color: Color(0xFFF1F5F9), fontSize: 19.0, fontWeight: FontWeight.w800)
+            IconButton:
+              tooltip: t("تحديث الحزم", "Refresh Bundles")
+              onPressed: _refreshSavedBundles
+              icon: Icon(Icons.refresh_rounded, color: Color(0xFF94A3B8), size: 20.0)
+        SizedBox(height: 12.0)
+        Text(t("الحزم المحفوظة على الجهاز ({savedBundles.length})", "Exported Bundles on Device ({savedBundles.length})")):
+          style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 13.5, fontWeight: FontWeight.w700)
+        SizedBox(height: 8.0)
+        bundlesBlock
+        SizedBox(height: 18.0)
+        Text(t("الألعاب المحفوظة ({favList.length})", "Bookmarked Games ({favList.length})")):
+          style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 13.5, fontWeight: FontWeight.w700)
+        SizedBox(height: 8.0)
         for g in favList:
-          Padding(
-            padding: EdgeInsets.only(bottom: 10.0),
-            child: ListTile(
-              tileColor: Color(0xFF121821),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14.0),
-                side: BorderSide(color: Color(0xFF1E293B)),
-              ),
-              leading: Icon(g.icon, color: g.accentColor),
-              title: Text(
-                if widget.isArabic: g.nameAr else: g.nameEn,
-                style: TextStyle(color: Color(0xFFF1F5F9), fontSize: 13.5, fontWeight: FontWeight.w700),
-              ),
-              subtitle: Text(
-                if widget.isArabic: g.genreAr else: g.genreEn,
-                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
-              ),
-              trailing: FilledButton(
-                onPressed: () -> _launchGame(g),
-                style: FilledButton.styleFrom(
-                  backgroundColor: Color(0xFF2DD4BF),
-                  foregroundColor: Color(0xFF0B0F14),
-                  padding: EdgeInsets.symmetric(horizontal: 14.0),
-                ),
-                child: Text(t("العب", "Play"), style: TextStyle(fontSize: 12.0, fontWeight: FontWeight.w700)),
-              ),
-            ),
-          ),
-      ],
-    )
+          _buildFavoriteRow(g)
 
   build(context: BuildContext) -> Widget:
     width = MediaQuery.of(context).size.width
-    return Directionality(
-      textDirection: (if widget.isArabic: TextDirection.rtl else: TextDirection.ltr),
-      child: Scaffold(
-        backgroundColor: Color(0xFF0B0F14),
-        body: SafeArea(
-          child: (if navTab == 0:
-            _buildGalleryTab(width)
-          else if navTab == 1:
-            _buildStudioTab()
-          else:
-            _buildExportsAndLibraryTab()
-          ),
-        ),
-        bottomNavigationBar: Container(
-          decoration: BoxDecoration(
-            color: Color(0xFF0E131B),
-            border: Border(top: BorderSide(color: Color(0xFF1E293B))),
-          ),
-          child: NavigationBar(
-            backgroundColor: Color(0xFF0E131B),
-            indicatorColor: Color(0xFF2DD4BF).withValues(alpha: 0.14),
-            selectedIndex: navTab,
-            onDestinationSelected: _selectNavTab,
-            destinations: [
-              NavigationDestination(
-                key: Key("nav_gallery"),
-                icon: Icon(Icons.grid_view_outlined),
-                selectedIcon: Icon(Icons.grid_view_rounded, color: Color(0xFF2DD4BF)),
-                label: t("المعرض", "Gallery"),
-              ),
-              NavigationDestination(
-                key: Key("nav_studio"),
-                icon: Icon(Icons.folder_copy_outlined),
-                selectedIcon: Icon(Icons.folder_copy_rounded, color: Color(0xFF2DD4BF)),
-                label: t("المشاريع والمحرر", "Projects IDE"),
-              ),
-              NavigationDestination(
-                key: Key("nav_exports"),
-                icon: Icon(Icons.inventory_2_outlined),
-                selectedIcon: Icon(Icons.inventory_2_rounded, color: Color(0xFF2DD4BF)),
-                label: t("الحزم والمفضلة", "Bundles"),
-              ),
-            ],
-          ),
-        ),
-      ),
-    )
+    var activeTabBody: Widget = _buildExportsAndLibraryTab()
+    if navTab == 0:
+      activeTabBody = _buildGalleryTab(width)
+    else if navTab == 1:
+      activeTabBody = _buildStudioTab()
+
+    return Directionality:
+      textDirection: (if widget.isArabic: TextDirection.rtl else: TextDirection.ltr)
+      child: Scaffold:
+        backgroundColor: Color(0xFF0B0F14)
+        body: SafeArea(child: activeTabBody)
+        bottomNavigationBar: Container:
+          decoration: BoxDecoration:
+            color: Color(0xFF0E131B)
+            border: Border(top: BorderSide(color: Color(0xFF1E293B)))
+          child: NavigationBar:
+            backgroundColor: Color(0xFF0E131B)
+            indicatorColor: Color(0xFF2DD4BF).withValues(alpha: 0.14)
+            selectedIndex: navTab
+            onDestinationSelected: _selectNavTab
+            destinations:
+              NavigationDestination:
+                key: Key("nav_gallery")
+                icon: Icon(Icons.grid_view_outlined)
+                selectedIcon: Icon(Icons.grid_view_rounded, color: Color(0xFF2DD4BF))
+                label: t("المعرض", "Gallery")
+              NavigationDestination:
+                key: Key("nav_studio")
+                icon: Icon(Icons.folder_copy_outlined)
+                selectedIcon: Icon(Icons.folder_copy_rounded, color: Color(0xFF2DD4BF))
+                label: t("المشاريع والمحرر", "Projects IDE")
+              NavigationDestination:
+                key: Key("nav_exports")
+                icon: Icon(Icons.inventory_2_outlined)
+                selectedIcon: Icon(Icons.inventory_2_rounded, color: Color(0xFF2DD4BF))
+                label: t("الحزم والمفضلة", "Bundles")

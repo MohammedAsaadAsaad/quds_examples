@@ -25,32 +25,27 @@ class _QudsArcadeAppState extends State<QudsArcadeApp>:
 
   build(context: BuildContext) -> Widget:
     titleText = if _isArabic: "أركيد قدس" else: "Quds Arcade"
-    return MaterialApp(
-      title: titleText,
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        brightness: Brightness.dark,
-        useMaterial3: true,
-        fontFamily: "Cairo",
-        scaffoldBackgroundColor: Color(0xFF0B0F14),
-        canvasColor: Color(0xFF0B0F14),
-        cardColor: Color(0xFF121821),
-        dividerColor: Color(0xFF1E293B),
-        colorScheme: ColorScheme.dark(
-          primary: Color(0xFF2DD4BF),
-          secondary: Color(0xFFD4A853),
-          surface: Color(0xFF121821),
-          onSurface: Color(0xFFF1F5F9),
-        ),
-        appBarTheme: AppBarTheme(
-          backgroundColor: Color(0xFF0E131B),
-          foregroundColor: Color(0xFFF1F5F9),
-          elevation: 0.0,
-          scrolledUnderElevation: 0.0,
-        ),
-      ),
-      home: QudsArcadeHomePage(
-        isArabic: _isArabic,
-        onToggleLanguage: _toggleLang,
-      ),
-    )
+    return MaterialApp:
+      title: titleText
+      debugShowCheckedModeBanner: false
+      theme: ThemeData:
+        brightness: Brightness.dark
+        useMaterial3: true
+        fontFamily: "Cairo"
+        scaffoldBackgroundColor: Color(0xFF0B0F14)
+        canvasColor: Color(0xFF0B0F14)
+        cardColor: Color(0xFF121821)
+        dividerColor: Color(0xFF1E293B)
+        colorScheme: ColorScheme.dark:
+          primary: Color(0xFF2DD4BF)
+          secondary: Color(0xFFD4A853)
+          surface: Color(0xFF121821)
+          onSurface: Color(0xFFF1F5F9)
+        appBarTheme: AppBarTheme:
+          backgroundColor: Color(0xFF0E131B)
+          foregroundColor: Color(0xFFF1F5F9)
+          elevation: 0.0
+          scrolledUnderElevation: 0.0
+      home: QudsArcadeHomePage:
+        isArabic: _isArabic
+        onToggleLanguage: _toggleLang

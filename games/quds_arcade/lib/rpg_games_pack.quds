@@ -12,94 +12,87 @@ use package:quds_studio/project_templates.dart
 
 # All 5 high-craft multi-file RPG games in Quds Arcade"s dedicated RPG Arena.
 buildRpgGameTemplates() -> List<StudioProjectTemplate>:
-  return [
-      StudioProjectTemplate(
-        id: "rpg_quds_knight_3d",
-        nameAr: "⚔️ فارس القدس 3D: أسطورة السيف",
-        nameEn: "⚔️ Quds Knight 3D: Legend of the Blade",
-        subtitleAr:
-            "Action RPG ثلاثية الأبعاد · فارس مدرّع متعدد الأجزاء، 5 فصول قصة، حدادة السيف بالذهب، 4 مهارات و4 كاميرات!",
-        subtitleEn:
-            "True 3D Action RPG · Articulated armored knight, 5 story chapters, Gold Smithy forge, 4 skills & 4 cameras!",
-        icon: Icons.shield_rounded,
-        accentColor: Color(0xFFF59E0B),
-        section: WorkspaceSection.gamesHub,
-        gameGenre: GameGenre.games3d,
-        stagesCount: 5,
-        builder: _buildQudsKnight3dRpg,
-      ),
-      StudioProjectTemplate(
-        id: "rpg_crystal_dungeon",
-        nameAr: "🏰 سراديب الكريستال RPG",
-        nameEn: "🏰 Crystal Depths Dungeon RPG",
-        subtitleAr:
-            "5 بيئات زنزانة مرسومة بالتفصيل · فارس بعباءة وسيف لهب، أشرطة حياة فوق كل وحش، صناديق كنز، تطوير عتاد وزعيم الكريستال!",
-        subtitleEn:
-            "5 illustrated dungeon biomes · Cloaked flame-blade knight, enemy HP bars, damage popups, forge & Crystal Lich Boss!",
-        icon: Icons.castle_rounded,
-        accentColor: Color(0xFFA855F7),
-        section: WorkspaceSection.gamesHub,
-        gameGenre: GameGenre.actionSpace,
-        stagesCount: 5,
-        builder: _buildCrystalDungeonRpg,
-      ),
-      StudioProjectTemplate(
-        id: "rpg_chronicles_turn",
-        nameAr: "📜 سجلات الفرسان: حرب النور JRPG",
-        nameEn: "📜 Chronicles of Knights (Classic JRPG)",
-        subtitleAr:
-            "قتال تكتيكي بنظام الأدوار فوق أسوار القلعة · 5 زعماء مرسومين (بينهم التنين القرمزي)، حوارات قصة، حدادة، وضربة قاضية!",
-        subtitleEn:
-            "Classic Turn-Based JRPG atop moonlit battlements · 5 illustrated bosses incl. Winged Fire Dragon, story taunts & Limit Break!",
-        icon: Icons.auto_stories_rounded,
-        accentColor: Color(0xFFEC4899),
-        section: WorkspaceSection.gamesHub,
-        gameGenre: GameGenre.boardStrategy,
-        stagesCount: 5,
-        builder: _buildChroniclesTurnRpg,
-      ),
-      StudioProjectTemplate(
-        id: "rpg_sky_guardian",
-        nameAr: "🪽 حارس الممالك: بوابات السماء RPG",
-        nameEn: "🪽 Sky Guardian: Celestial Citadel RPG",
-        subtitleAr:
-            "فارس مجنّح فوق معابد السحاب العائمة · تطوير طلقات المانا حتى 5 أشعة، جمع الرون السماوي، عاصفة النجوم وعملاق السماء!",
-        subtitleEn:
-            "Winged celestial knight over floating sky temples · Evolving 5-beam arcane bolts, Sky Runes, Starlight Storm & Titan Boss!",
-        icon: Icons.auto_awesome_rounded,
-        accentColor: Color(0xFF06B6D4),
-        section: WorkspaceSection.gamesHub,
-        gameGenre: GameGenre.actionSpace,
-        stagesCount: 5,
-        builder: _buildSkyGuardianRpg,
-      ),
-      StudioProjectTemplate(
-        id: "rpg_cyber_neon_quest",
-        nameAr: "⚡ شفرة النيون: ثورة المصفوفة RPG",
-        nameEn: "⚡ Cyber Blade: Matrix Uprising RPG",
-        subtitleAr:
-            "سايبربانك RPG فوق أسطح مدينة النيون الماطرة · سايبر-ساموراي بكاتانا البلازما، اختراق EMP، Overclock والآلي الأعظم!",
-        subtitleEn:
-            "Rain-slicked neon megacity RPG · Cyber-Samurai plasma katana arcs, EMP Hack, Cyberware Overclock & Overlord Mech Boss!",
-        icon: Icons.memory_rounded,
-        accentColor: Color(0xFF10B981),
-        section: WorkspaceSection.gamesHub,
-        gameGenre: GameGenre.actionSpace,
-        stagesCount: 5,
-        builder: _buildCyberNeonQuestRpg,
-      ),
-  ]
+  var list: List<StudioProjectTemplate> = []
+  knight = StudioProjectTemplate:
+    id: "rpg_quds_knight_3d"
+    nameAr: "⚔️ فارس القدس 3D: أسطورة السيف"
+    nameEn: "⚔️ Quds Knight 3D: Legend of the Blade"
+    subtitleAr: "Action RPG ثلاثية الأبعاد · فارس مدرّع متعدد الأجزاء، 5 فصول قصة، حدادة السيف بالذهب، 4 مهارات و4 كاميرات!"
+    subtitleEn: "True 3D Action RPG · Articulated armored knight, 5 story chapters, Gold Smithy forge, 4 skills & 4 cameras!"
+    icon: Icons.shield_rounded
+    accentColor: Color(0xFFF59E0B)
+    section: WorkspaceSection.gamesHub
+    gameGenre: GameGenre.games3d
+    stagesCount: 5
+    builder: _buildQudsKnight3dRpg
+  list.add(knight)
+
+  dungeon = StudioProjectTemplate:
+    id: "rpg_crystal_dungeon"
+    nameAr: "🏰 سراديب الكريستال RPG"
+    nameEn: "🏰 Crystal Depths Dungeon RPG"
+    subtitleAr: "5 بيئات زنزانة مرسومة بالتفصيل · فارس بعباءة وسيف لهب، أشرطة حياة فوق كل وحش، صناديق كنز، تطوير عتاد وزعيم الكريستال!"
+    subtitleEn: "5 illustrated dungeon biomes · Cloaked flame-blade knight, enemy HP bars, damage popups, forge & Crystal Lich Boss!"
+    icon: Icons.castle_rounded
+    accentColor: Color(0xFFA855F7)
+    section: WorkspaceSection.gamesHub
+    gameGenre: GameGenre.actionSpace
+    stagesCount: 5
+    builder: _buildCrystalDungeonRpg
+  list.add(dungeon)
+
+  chronicles = StudioProjectTemplate:
+    id: "rpg_chronicles_turn"
+    nameAr: "📜 سجلات الفرسان: حرب النور JRPG"
+    nameEn: "📜 Chronicles of Knights (Classic JRPG)"
+    subtitleAr: "قتال تكتيكي بنظام الأدوار فوق أسوار القلعة · 5 زعماء مرسومين (بينهم التنين القرمزي)، حوارات قصة، حدادة، وضربة قاضية!"
+    subtitleEn: "Classic Turn-Based JRPG atop moonlit battlements · 5 illustrated bosses incl. Winged Fire Dragon, story taunts & Limit Break!"
+    icon: Icons.auto_stories_rounded
+    accentColor: Color(0xFFEC4899)
+    section: WorkspaceSection.gamesHub
+    gameGenre: GameGenre.boardStrategy
+    stagesCount: 5
+    builder: _buildChroniclesTurnRpg
+  list.add(chronicles)
+
+  sky = StudioProjectTemplate:
+    id: "rpg_sky_guardian"
+    nameAr: "🪽 حارس الممالك: بوابات السماء RPG"
+    nameEn: "🪽 Sky Guardian: Celestial Citadel RPG"
+    subtitleAr: "فارس مجنّح فوق معابد السحاب العائمة · تطوير طلقات المانا حتى 5 أشعة، جمع الرون السماوي، عاصفة النجوم وعملاق السماء!"
+    subtitleEn: "Winged celestial knight over floating sky temples · Evolving 5-beam arcane bolts, Sky Runes, Starlight Storm & Titan Boss!"
+    icon: Icons.auto_awesome_rounded
+    accentColor: Color(0xFF06B6D4)
+    section: WorkspaceSection.gamesHub
+    gameGenre: GameGenre.actionSpace
+    stagesCount: 5
+    builder: _buildSkyGuardianRpg
+  list.add(sky)
+
+  cyber = StudioProjectTemplate:
+    id: "rpg_cyber_neon_quest"
+    nameAr: "⚡ شفرة النيون: ثورة المصفوفة RPG"
+    nameEn: "⚡ Cyber Blade: Matrix Uprising RPG"
+    subtitleAr: "سايبربانك RPG فوق أسطح مدينة النيون الماطرة · سايبر-ساموراي بكاتانا البلازما، اختراق EMP، Overclock والآلي الأعظم!"
+    subtitleEn: "Rain-slicked neon megacity RPG · Cyber-Samurai plasma katana arcs, EMP Hack, Cyberware Overclock & Overlord Mech Boss!"
+    icon: Icons.memory_rounded
+    accentColor: Color(0xFF10B981)
+    section: WorkspaceSection.gamesHub
+    gameGenre: GameGenre.actionSpace
+    stagesCount: 5
+    builder: _buildCyberNeonQuestRpg
+  list.add(cyber)
+  return list
 
 # ============================================================================
 # 1. QUDS KNIGHT 3D: LEGEND OF THE BLADE (Multi-File 3D Action RPG)
 # ============================================================================
 
 _buildQudsKnight3dRpg() -> QudsWorkspace:
-  ws = QudsWorkspace(
-    name: "quds_knight_3d_rpg",
-    packageName: "quds_knight_3d_rpg",
-    entryPoint: "main.quds",
-  )
+  ws = QudsWorkspace:
+    name: "quds_knight_3d_rpg"
+    packageName: "quds_knight_3d_rpg"
+    entryPoint: "main.quds"
   ws.writeFile("assets/campaign.json", r"""{
   "title": "فارس القدس 3D: أسطورة السيف",
   "engine": "quds:engine3d",
@@ -456,11 +449,10 @@ s.render()
 # ============================================================================
 
 _buildCrystalDungeonRpg() -> QudsWorkspace:
-  ws = QudsWorkspace(
-    name: "crystal_depths_dungeon_rpg",
-    packageName: "crystal_depths_dungeon_rpg",
-    entryPoint: "main.quds",
-  )
+  ws = QudsWorkspace:
+    name: "crystal_depths_dungeon_rpg"
+    packageName: "crystal_depths_dungeon_rpg"
+    entryPoint: "main.quds"
   ws.writeFile("assets/dungeon.json", r"""{
   "title": "سراديب الكريستال RPG",
   "biomes": ["سرداب الحجر", "دهاليز الزمرد", "أتون البركان", "معبد الصقيع", "عرش ساحر الكريستال"]
@@ -833,11 +825,10 @@ sc.render()
 # ============================================================================
 
 _buildChroniclesTurnRpg() -> QudsWorkspace:
-  ws = QudsWorkspace(
-    name: "chronicles_of_knights_jrpg",
-    packageName: "chronicles_of_knights_jrpg",
-    entryPoint: "main.quds",
-  )
+  ws = QudsWorkspace:
+    name: "chronicles_of_knights_jrpg"
+    packageName: "chronicles_of_knights_jrpg"
+    entryPoint: "main.quds"
   ws.writeFile("assets/chronicles.json", r"""{
   "title": "سجلات الفرسان: حرب النور JRPG",
   "chapters": 5,
@@ -1156,11 +1147,10 @@ sc.render()
 # ============================================================================
 
 _buildSkyGuardianRpg() -> QudsWorkspace:
-  ws = QudsWorkspace(
-    name: "sky_guardian_celestial_rpg",
-    packageName: "sky_guardian_celestial_rpg",
-    entryPoint: "main.quds",
-  )
+  ws = QudsWorkspace:
+    name: "sky_guardian_celestial_rpg"
+    packageName: "sky_guardian_celestial_rpg"
+    entryPoint: "main.quds"
   ws.writeFile("assets/sky_realm.json", r"""{
   "title": "حارس الممالك: بوابات السماء RPG",
   "maxLevel": 5,
@@ -1407,11 +1397,10 @@ sc.render()
 # ============================================================================
 
 _buildCyberNeonQuestRpg() -> QudsWorkspace:
-  ws = QudsWorkspace(
-    name: "cyber_blade_matrix_rpg",
-    packageName: "cyber_blade_matrix_rpg",
-    entryPoint: "main.quds",
-  )
+  ws = QudsWorkspace:
+    name: "cyber_blade_matrix_rpg"
+    packageName: "cyber_blade_matrix_rpg"
+    entryPoint: "main.quds"
   ws.writeFile("assets/districts.json", r"""{
   "title": "شفرة النيون: ثورة المصفوفة RPG",
   "districts": ["حي البلازما", "برج البيانات", "جسر المطر", "نواة المصفوفة", "سطح الآلي الأعظم"]

@@ -11,18 +11,15 @@ use game_project_packager
 use horizon_launcher_page
 
 _horizonAssetFiles() -> List<String>:
-  return [
-    "quds/baseline/main.quds",
-    "quds/baseline/hud.quds",
-    "quds/ota_releases/v1_1_0/main.quds",
-    "quds/ota_releases/v1_1_0/hud.quds",
-    "quds/ota_releases/v1_2_0/main.quds",
-    "quds/ota_releases/v1_2_0/hud.quds",
-    "assets/models/obelisk_gate.obj",
-    "assets/models/crystal_relic.obj",
-    "assets/models/interceptor_wing.obj",
-    "assets/models/boss_dreadnought.obj",
-  ]
+  return ["quds/baseline/main.quds", "quds/baseline/hud.quds", "quds/ota_releases/v1_1_0/main.quds", "quds/ota_releases/v1_1_0/hud.quds", "quds/ota_releases/v1_2_0/main.quds", "quds/ota_releases/v1_2_0/hud.quds", "assets/models/obelisk_gate.obj", "assets/models/crystal_relic.obj", "assets/models/interceptor_wing.obj", "assets/models/boss_dreadnought.obj"]
+
+_emptyAnalysis() -> QudsEditorAnalysis:
+  return QudsEditorAnalysis:
+    highlights: []
+    diagnostics: []
+    symbols: []
+    foldRanges: []
+    validSyntax: true
 
 class ArcadeCodeEditorPage extends StatefulWidget:
   game: ArcadeGameEntry required
@@ -52,13 +49,7 @@ class _ArcadeCodeEditorPageState extends State<ArcadeCodeEditorPage>:
   var isModified: bool = false
   var suppressChange: bool = false
   var analyzeDebounce: Timer? = null
-  var editorAnalysis: QudsEditorAnalysis = QudsEditorAnalysis(
-    highlights: [],
-    diagnostics: [],
-    symbols: [],
-    foldRanges: [],
-    validSyntax: true,
-  )
+  var editorAnalysis: QudsEditorAnalysis = _emptyAnalysis()
   var completions: List<QudsCompletionItem> = []
   var signatureHelp: QudsSignatureHelp? = null
 
@@ -72,13 +63,11 @@ class _ArcadeCodeEditorPageState extends State<ArcadeCodeEditorPage>:
 
   initState() -> void:
     super.initState()
-    s = QudsSession(
-      policy: QudsExecutionPolicy.standard(
-        maxSteps: 600000,
-        maxCallDepth: 128,
-        maxCollectionLength: 50000,
-      ),
-    )
+    policy = QudsExecutionPolicy.standard:
+      maxSteps: 600000
+      maxCallDepth: 128
+      maxCollectionLength: 50000
+    s = QudsSession(policy: policy)
     qudsSession = s
     editorEngine = QudsEditorEngine(session: s)
     _loadWorkspace()
@@ -112,10 +101,9 @@ class _ArcadeCodeEditorPageState extends State<ArcadeCodeEditorPage>:
     else if customWs != null:
       baseWs = customWs
     else if widget.game.isHorizonFlagship:
-      baseWs = QudsWorkspace(
-        name: "quds_horizon_3d",
-        entryPoint: "quds/baseline/main.quds",
-      )
+      baseWs = QudsWorkspace:
+        name: "quds_horizon_3d"
+        entryPoint: "quds/baseline/main.quds"
       for path in _horizonAssetFiles():
         try:
           src = await rootBundle.loadString(path)
@@ -179,12 +167,11 @@ class _ArcadeCodeEditorPageState extends State<ArcadeCodeEditorPage>:
       openTabs.add(path)
     ctrl = syntaxController
     if ctrl == null:
-      nextCtrl = QudsSyntaxTextController(
-        text: content,
-        engine: eng,
-        palette: _palette(),
-        language: lang,
-      )
+      nextCtrl = QudsSyntaxTextController:
+        text: content
+        engine: eng
+        palette: _palette()
+        language: lang
       nextCtrl.addListener(_onEditorChanged)
       syntaxController = nextCtrl
     else:
@@ -242,13 +229,7 @@ class _ArcadeCodeEditorPageState extends State<ArcadeCodeEditorPage>:
       setState(updQuds)
     else:
       updOther = () -> :
-        editorAnalysis = QudsEditorAnalysis(
-          highlights: [],
-          diagnostics: [],
-          symbols: [],
-          foldRanges: [],
-          validSyntax: true,
-        )
+        editorAnalysis = _emptyAnalysis()
         completions = []
         signatureHelp = null
       setState(updOther)
@@ -269,11 +250,15 @@ class _ArcadeCodeEditorPageState extends State<ArcadeCodeEditorPage>:
       startOff -= 1
     nextText = "{src.substring(0, startOff)}{item.insertText}{src.substring(endOff)}"
     nextCursor = startOff + item.insertText.length
-    ctrl.value = TextEditingValue(
-      text: nextText,
-      selection: TextSelection.collapsed(offset: nextCursor),
-    )
+    ctrl.value = TextEditingValue(text: nextText, selection: TextSelection.collapsed(offset: nextCursor))
     editorFocus.requestFocus()
+
+  _showSnack(message: String) -> void:
+    snack = SnackBar:
+      content: Text(message)
+      behavior: SnackBarBehavior.floating
+      duration: Duration(seconds: 1)
+    ScaffoldMessenger.of(context).showSnackBar(snack)
 
   _formatCode() -> void:
     eng = editorEngine
@@ -284,84 +269,63 @@ class _ArcadeCodeEditorPageState extends State<ArcadeCodeEditorPage>:
       return
     formatted = eng.format(ctrl.text)
     if formatted != ctrl.text:
-      ctrl.value = TextEditingValue(
-        text: formatted,
-        selection: TextSelection.collapsed(offset: formatted.length),
-      )
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(t("تم تنسيق كود قدس بنجاح", "Formatted Quds code")),
-          behavior: SnackBarBehavior.floating,
-          duration: Duration(seconds: 1),
-        ),
-      )
+      ctrl.value = TextEditingValue(text: formatted, selection: TextSelection.collapsed(offset: formatted.length))
+      _showSnack(t("تم تنسيق كود قدس بنجاح", "Formatted Quds code"))
 
   _copyActiveFile() -> void:
     ctrl = syntaxController
     if ctrl == null:
       return
     Clipboard.setData(ClipboardData(text: ctrl.text))
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(t("تم نسخ {activeFile}", "Copied {activeFile}")),
-        behavior: SnackBarBehavior.floating,
-        duration: Duration(seconds: 1),
-      ),
-    )
+    _showSnack(t("تم نسخ {activeFile}", "Copied {activeFile}"))
+
+  _buildNewFileDialog(ctx: BuildContext, ctrl: TextEditingController) -> Widget:
+    dlgShape = RoundedRectangleBorder:
+      borderRadius: BorderRadius.circular(18.0)
+      side: BorderSide(color: Color(0xFF1E293B))
+    confirmStyle = FilledButton.styleFrom:
+      backgroundColor: Color(0xFF2DD4BF)
+      foregroundColor: Color(0xFF0B0F14)
+
+    return Directionality:
+      textDirection: (if widget.isArabic: TextDirection.rtl else: TextDirection.ltr)
+      child: AlertDialog:
+        backgroundColor: Color(0xFF121821)
+        shape: dlgShape
+        title: Text(t("إنشاء ملف جديد في المشروع", "New Project File")):
+          style: TextStyle(color: Color(0xFFF1F5F9), fontSize: 15.0, fontWeight: FontWeight.w700)
+        content: Directionality:
+          textDirection: TextDirection.ltr
+          child: TextField:
+            key: Key("ide_new_file_input")
+            controller: ctrl
+            autofocus: true
+            style: TextStyle(color: Color(0xFFF1F5F9), fontFamily: "JetBrainsMono", fontSize: 13.0)
+            decoration: InputDecoration:
+              hintText: "lib/levels/stage_6.quds"
+              hintStyle: TextStyle(color: Color(0xFF475569))
+              filled: true
+              fillColor: Color(0xFF0B0F14)
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10.0))
+        actions:
+          TextButton:
+            onPressed: () -> Navigator.of(ctx).pop()
+            child: Text(t("إلغاء", "Cancel"), style: TextStyle(color: Color(0xFF94A3B8)))
+          FilledButton:
+            key: Key("ide_new_file_confirm")
+            onPressed: () -> Navigator.of(ctx).pop(ctrl.text.trim())
+            style: confirmStyle
+            child: Text(t("إنشاء", "Create"), style: TextStyle(fontWeight: FontWeight.w700))
 
   _createNewFileDialog() async -> Future<void>:
     ws = activeWorkspace
     if ws == null:
       return
     ctrl = TextEditingController(text: "lib/module_helper.quds")
-    created = await showDialog<String>(
-      context: context,
-      builder: (ctx: BuildContext) -> Directionality(
-        textDirection: (if widget.isArabic: TextDirection.rtl else: TextDirection.ltr),
-        child: AlertDialog(
-          backgroundColor: Color(0xFF121821),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18.0),
-            side: BorderSide(color: Color(0xFF1E293B)),
-          ),
-          title: Text(
-            t("إنشاء ملف جديد في المشروع", "New Project File"),
-            style: TextStyle(color: Color(0xFFF1F5F9), fontSize: 15.0, fontWeight: FontWeight.w700),
-          ),
-          content: Directionality(
-            textDirection: TextDirection.ltr,
-            child: TextField(
-              key: Key("ide_new_file_input"),
-              controller: ctrl,
-              autofocus: true,
-              style: TextStyle(color: Color(0xFFF1F5F9), fontFamily: "JetBrainsMono", fontSize: 13.0),
-              decoration: InputDecoration(
-                hintText: "lib/levels/stage_6.quds",
-                hintStyle: TextStyle(color: Color(0xFF475569)),
-                filled: true,
-                fillColor: Color(0xFF0B0F14),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10.0)),
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () -> Navigator.of(ctx).pop(),
-              child: Text(t("إلغاء", "Cancel"), style: TextStyle(color: Color(0xFF94A3B8))),
-            ),
-            FilledButton(
-              key: Key("ide_new_file_confirm"),
-              onPressed: () -> Navigator.of(ctx).pop(ctrl.text.trim()),
-              style: FilledButton.styleFrom(
-                backgroundColor: Color(0xFF2DD4BF),
-                foregroundColor: Color(0xFF0B0F14),
-              ),
-              child: Text(t("إنشاء", "Create"), style: TextStyle(fontWeight: FontWeight.w700)),
-            ),
-          ],
-        ),
-      ),
-    )
+    buildDlg = (ctx: BuildContext) -> _buildNewFileDialog(ctx, ctrl)
+    created = await showDialog<String>:
+      context: context
+      builder: buildDlg
     if created == null or created.isEmpty:
       return
     var content = "# {created}\n"
@@ -378,12 +342,7 @@ class _ArcadeCodeEditorPageState extends State<ArcadeCodeEditorPage>:
     if ws == null:
       return
     if path == ws.entryPoint or ws.files.length <= 1:
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(t("لا يمكن حذف نقطة البداية الرئيسية للمشروع", "Cannot delete the project's entry point")),
-          behavior: SnackBarBehavior.floating,
-        ),
-      )
+      _showSnack(t("لا يمكن حذف نقطة البداية الرئيسية للمشروع", "Cannot delete the project's entry point"))
       return
     ws.deleteFile(path)
     openTabs.remove(path)
@@ -403,10 +362,7 @@ class _ArcadeCodeEditorPageState extends State<ArcadeCodeEditorPage>:
       s = if edit.startOffset < 0: 0 else: (if edit.startOffset > text.length: text.length else: edit.startOffset)
       e = if edit.endOffset < s: s else: (if edit.endOffset > text.length: text.length else: edit.endOffset)
       text = "{text.substring(0, s)}{edit.replacement}{text.substring(e)}"
-    ctrl.value = TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: text.length),
-    )
+    ctrl.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length))
     editorFocus.requestFocus()
 
   _smartEnter() -> void:
@@ -427,10 +383,7 @@ class _ArcadeCodeEditorPageState extends State<ArcadeCodeEditorPage>:
       indent = "{indent}  "
     ins = "\n{indent}"
     nextText = "{src.substring(0, pos)}{ins}{src.substring(pos)}"
-    ctrl.value = TextEditingValue(
-      text: nextText,
-      selection: TextSelection.collapsed(offset: pos + ins.length),
-    )
+    ctrl.value = TextEditingValue(text: nextText, selection: TextSelection.collapsed(offset: pos + ins.length))
     editorFocus.requestFocus()
 
   _smartTab(outdent: bool) -> void:
@@ -445,16 +398,10 @@ class _ArcadeCodeEditorPageState extends State<ArcadeCodeEditorPage>:
       if lineStart + 2 <= src.length and src.substring(lineStart, lineStart + 2) == "  ":
         nextText = "{src.substring(0, lineStart)}{src.substring(lineStart + 2)}"
         nextPos = if pos >= 2: pos - 2 else: 0
-        ctrl.value = TextEditingValue(
-          text: nextText,
-          selection: TextSelection.collapsed(offset: nextPos),
-        )
+        ctrl.value = TextEditingValue(text: nextText, selection: TextSelection.collapsed(offset: nextPos))
     else:
       nextText = "{src.substring(0, pos)}  {src.substring(pos)}"
-      ctrl.value = TextEditingValue(
-        text: nextText,
-        selection: TextSelection.collapsed(offset: pos + 2),
-      )
+      ctrl.value = TextEditingValue(text: nextText, selection: TextSelection.collapsed(offset: pos + 2))
     editorFocus.requestFocus()
 
   _toggleComment() -> void:
@@ -468,16 +415,10 @@ class _ArcadeCodeEditorPageState extends State<ArcadeCodeEditorPage>:
     if lineStart + 2 <= src.length and src.substring(lineStart, lineStart + 2) == "# ":
       nextText = "{src.substring(0, lineStart)}{src.substring(lineStart + 2)}"
       nextPos = if pos >= 2: pos - 2 else: 0
-      ctrl.value = TextEditingValue(
-        text: nextText,
-        selection: TextSelection.collapsed(offset: nextPos),
-      )
+      ctrl.value = TextEditingValue(text: nextText, selection: TextSelection.collapsed(offset: nextPos))
     else:
       nextText = "{src.substring(0, lineStart)}# {src.substring(lineStart)}"
-      ctrl.value = TextEditingValue(
-        text: nextText,
-        selection: TextSelection.collapsed(offset: pos + 2),
-      )
+      ctrl.value = TextEditingValue(text: nextText, selection: TextSelection.collapsed(offset: pos + 2))
     editorFocus.requestFocus()
 
   _runEditedGame() -> void:
@@ -485,35 +426,26 @@ class _ArcadeCodeEditorPageState extends State<ArcadeCodeEditorPage>:
     if ws == null:
       return
     if widget.game.isHorizonFlagship:
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_: BuildContext) -> HorizonArcadeLauncherPage(isArabic: widget.isArabic),
-        ),
-      )
+      horizonRoute = MaterialPageRoute<void>:
+        builder: (_: BuildContext) -> HorizonArcadeLauncherPage(isArabic: widget.isArabic)
+      Navigator.of(context).push(horizonRoute)
       return
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_: BuildContext) -> QudsStandaloneAppPage(
-          title: (if widget.isArabic: widget.game.nameAr else: widget.game.nameEn),
-          accentColor: widget.game.accentColor,
-          workspace: ws,
-          isArabic: widget.isArabic,
-          isDark: true,
-        ),
-      ),
-    )
+    titleText = if widget.isArabic: widget.game.nameAr else: widget.game.nameEn
+    buildStandalone = (_: BuildContext) -> :
+      return QudsStandaloneAppPage:
+        title: titleText
+        accentColor: widget.game.accentColor
+        workspace: ws
+        isArabic: widget.isArabic
+        isDark: true
+    gameRoute = MaterialPageRoute<void>(builder: buildStandalone)
+    Navigator.of(context).push(gameRoute)
 
   _openExportSheet() -> void:
     ws = activeWorkspace
     if ws == null:
       return
-    showGameExportSheet(
-      context,
-      widget.game,
-      ws,
-      widget.isArabic,
-      onExported: widget.onBundleExported,
-    )
+    showGameExportSheet(context, widget.game, ws, widget.isArabic, onExported: widget.onBundleExported)
 
   _fileIcon(path: String) -> IconData:
     if path.endsWith(".quds"):
@@ -582,130 +514,125 @@ class _ArcadeCodeEditorPageState extends State<ArcadeCodeEditorPage>:
 
   _buildTabChip(ws: QudsWorkspace, isWide: bool, idx: int) -> Widget:
     if not isWide and idx == 0:
-      return InkWell(
-        key: Key("editor_mobile_files_chip"),
-        onTap: () -> _toggleExplorerView(false),
-        borderRadius: BorderRadius.circular(8.0),
-        child: Container(
-          padding: EdgeInsets.symmetric(horizontal: 10.0),
-          decoration: BoxDecoration(
-            color: Color(0xFF17202C),
-            borderRadius: BorderRadius.circular(8.0),
-            border: Border.all(color: Color(0xFF334155)),
-          ),
-          child: Row(
-            children: [
-              Icon(Icons.folder_open_rounded, size: 14.0, color: Color(0xFFD4A853)),
-              SizedBox(width: 5.0),
-              Text(
-                t("الملفات ({ws.files.length})", "Files ({ws.files.length})"),
-                style: TextStyle(color: Color(0xFFE2E8F0), fontSize: 11.5, fontWeight: FontWeight.w600),
-              ),
-            ],
-          ),
-        ),
-      )
+      return InkWell:
+        key: Key("editor_mobile_files_chip")
+        onTap: () -> _toggleExplorerView(false)
+        borderRadius: BorderRadius.circular(8.0)
+        child: Container:
+          padding: EdgeInsets.symmetric(horizontal: 10.0)
+          decoration: BoxDecoration:
+            color: Color(0xFF17202C)
+            borderRadius: BorderRadius.circular(8.0)
+            border: Border.all(color: Color(0xFF334155))
+          child: Row:
+            children:
+              Icon(Icons.folder_open_rounded, size: 14.0, color: Color(0xFFD4A853))
+              SizedBox(width: 5.0)
+              Text(t("الملفات ({ws.files.length})", "Files ({ws.files.length})")):
+                style: TextStyle(color: Color(0xFFE2E8F0), fontSize: 11.5, fontWeight: FontWeight.w600)
+
     fileIdx = if isWide: idx else: idx - 1
     path = openTabs[fileIdx]
     selected = path == activeFile
-    return InkWell(
-      key: Key("editor_tab_{path}"),
-      onTap: () -> _openFile(path),
-      borderRadius: BorderRadius.circular(8.0),
-      child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 10.0),
-        decoration: BoxDecoration(
-          color: (if selected: Color(0xFF17202C) else: Colors.transparent),
-          borderRadius: BorderRadius.circular(8.0),
-          border: Border.all(
-            color: (if selected: Color(0xFF2DD4BF).withValues(alpha: 0.45) else: Color(0xFF1E293B)),
-          ),
-        ),
-        child: Row(
-          children: [
-            Icon(_fileIcon(path), size: 13.0, color: _fileColor(path)),
-            SizedBox(width: 6.0),
-            Directionality(
-              textDirection: TextDirection.ltr,
-              child: Text(
-                path,
-                style: TextStyle(
-                  color: (if selected: Color(0xFFF1F5F9) else: Color(0xFF94A3B8)),
-                  fontSize: 11.5,
-                  fontWeight: (if selected: FontWeight.w700 else: FontWeight.w500),
-                  fontFamily: "JetBrainsMono",
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    )
+    bgCol = if selected: Color(0xFF17202C) else: Colors.transparent
+    borderCol = if selected: Color(0xFF2DD4BF).withValues(alpha: 0.45) else: Color(0xFF1E293B)
+    txtCol = if selected: Color(0xFFF1F5F9) else: Color(0xFF94A3B8)
+    txtWeight = if selected: FontWeight.w700 else: FontWeight.w500
+
+    return InkWell:
+      key: Key("editor_tab_{path}")
+      onTap: () -> _openFile(path)
+      borderRadius: BorderRadius.circular(8.0)
+      child: Container:
+        padding: EdgeInsets.symmetric(horizontal: 10.0)
+        decoration: BoxDecoration:
+          color: bgCol
+          borderRadius: BorderRadius.circular(8.0)
+          border: Border.all(color: borderCol)
+        child: Row:
+          children:
+            Icon(_fileIcon(path), size: 13.0, color: _fileColor(path))
+            SizedBox(width: 6.0)
+            Directionality:
+              textDirection: TextDirection.ltr
+              child: Text(path):
+                style: TextStyle(color: txtCol, fontSize: 11.5, fontWeight: txtWeight, fontFamily: "JetBrainsMono")
 
   _buildCompletionChip(item: QudsCompletionItem) -> Widget:
-    return InkWell(
-      onTap: () -> _applyCompletion(item),
-      borderRadius: BorderRadius.circular(8.0),
-      child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 9.0),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: Color(0xFF17202C),
-          borderRadius: BorderRadius.circular(8.0),
-          border: Border.all(color: Color(0xFF1E293B)),
-        ),
-        child: Text(
-          item.label,
-          style: TextStyle(
-            color: Color(0xFFE2E8F0),
-            fontSize: 11.0,
-            fontFamily: "JetBrainsMono",
-          ),
-        ),
-      ),
-    )
+    return InkWell:
+      onTap: () -> _applyCompletion(item)
+      borderRadius: BorderRadius.circular(8.0)
+      child: Container:
+        padding: EdgeInsets.symmetric(horizontal: 9.0)
+        alignment: Alignment.center
+        decoration: BoxDecoration:
+          color: Color(0xFF17202C)
+          borderRadius: BorderRadius.circular(8.0)
+          border: Border.all(color: Color(0xFF1E293B))
+        child: Text(item.label):
+          style: TextStyle(color: Color(0xFFE2E8F0), fontSize: 11.0, fontFamily: "JetBrainsMono")
+
+  _buildDirRow(node: QudsWorkspaceNode, depth: int, collapsed: bool) -> Widget:
+    chevron = if collapsed: Icons.chevron_right_rounded else: Icons.expand_more_rounded
+    folderIcon = if collapsed: Icons.folder_outlined else: Icons.folder_open_rounded
+    return InkWell:
+      key: Key("explorer_dir_{node.path}")
+      onTap: () -> _toggleDir(node.path)
+      child: Padding:
+        padding: EdgeInsets.fromLTRB(10.0 + (depth * 14.0), 6.0, 10.0, 6.0)
+        child: Row:
+          children:
+            Icon(chevron, size: 15.0, color: Color(0xFF64748B))
+            SizedBox(width: 4.0)
+            Icon(folderIcon, size: 15.0, color: Color(0xFFD4A853))
+            SizedBox(width: 7.0)
+            Expanded:
+              child: Text(node.name):
+                overflow: TextOverflow.ellipsis
+                style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 12.0, fontWeight: FontWeight.w600)
+
+  _buildFileRow(node: QudsWorkspaceNode, depth: int, isSelected: bool, isEntry: bool, isDrawer: bool) -> Widget:
+    rowBg = if isSelected: Color(0xFF2DD4BF).withValues(alpha: 0.12) else: Colors.transparent
+    nameCol = if isSelected: Color(0xFFF1F5F9) else: Color(0xFF94A3B8)
+    nameWeight = if isSelected: FontWeight.w700 else: FontWeight.w500
+    return InkWell:
+      key: Key("explorer_file_{node.path}")
+      onTap: () -> _handleFileTap(node.path, isDrawer)
+      child: Container:
+        color: rowBg
+        padding: EdgeInsets.fromLTRB(12.0 + (depth * 14.0), 7.0, 8.0, 7.0)
+        child: Row:
+          children:
+            Icon(_fileIcon(node.path), size: 15.0, color: _fileColor(node.path))
+            SizedBox(width: 8.0)
+            Expanded:
+              child: Directionality:
+                textDirection: TextDirection.ltr
+                child: Text(node.name):
+                  overflow: TextOverflow.ellipsis
+                  style: TextStyle(color: nameCol, fontSize: 12.0, fontWeight: nameWeight, fontFamily: "JetBrainsMono")
+            if isEntry:
+              Container:
+                padding: EdgeInsets.symmetric(horizontal: 5.0, vertical: 1.0)
+                decoration: BoxDecoration:
+                  color: Color(0xFF2DD4BF).withValues(alpha: 0.16)
+                  borderRadius: BorderRadius.circular(4.0)
+                child: Text("ENTRY"):
+                  style: TextStyle(color: Color(0xFF2DD4BF), fontSize: 8.5, fontWeight: FontWeight.w800)
+            if not isEntry:
+              InkWell:
+                onTap: () -> _deleteFile(node.path)
+                borderRadius: BorderRadius.circular(6.0)
+                child: Padding:
+                  padding: EdgeInsets.all(2.0)
+                  child: Icon(Icons.close_rounded, size: 13.0, color: Color(0xFF475569))
 
   _collectTreeWidgets(node: QudsWorkspaceNode, depth: int, filter: String, isDrawer: bool) -> List<Widget>:
     var widgets: List<Widget> = []
     if node.isDirectory:
       if node.path.isNotEmpty:
         collapsed = collapsedDirs.contains(node.path)
-        widgets.add(
-          InkWell(
-            key: Key("explorer_dir_{node.path}"),
-            onTap: () -> _toggleDir(node.path),
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(10.0 + (depth * 14.0), 6.0, 10.0, 6.0),
-              child: Row(
-                children: [
-                  Icon(
-                    (if collapsed: Icons.chevron_right_rounded else: Icons.expand_more_rounded),
-                    size: 15.0,
-                    color: Color(0xFF64748B),
-                  ),
-                  SizedBox(width: 4.0),
-                  Icon(
-                    (if collapsed: Icons.folder_outlined else: Icons.folder_open_rounded),
-                    size: 15.0,
-                    color: Color(0xFFD4A853),
-                  ),
-                  SizedBox(width: 7.0),
-                  Expanded(
-                    child: Text(
-                      node.name,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: Color(0xFFCBD5E1),
-                        fontSize: 12.0,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        )
+        widgets.add(_buildDirRow(node, depth, collapsed))
         if collapsed and filter.isEmpty:
           return widgets
       nextDepth = if node.path.isEmpty: 0 else: depth + 1
@@ -720,63 +647,69 @@ class _ArcadeCodeEditorPageState extends State<ArcadeCodeEditorPage>:
     ws = activeWorkspace
     isSelected = node.path == activeFile
     isEntry = ws != null and node.path == ws.entryPoint
-    widgets.add(
-      InkWell(
-        key: Key("explorer_file_{node.path}"),
-        onTap: () -> _handleFileTap(node.path, isDrawer),
-        child: Container(
-          color: (if isSelected: Color(0xFF2DD4BF).withValues(alpha: 0.12) else: Colors.transparent),
-          padding: EdgeInsets.fromLTRB(12.0 + (depth * 14.0), 7.0, 8.0, 7.0),
-          child: Row(
-            children: [
-              Icon(_fileIcon(node.path), size: 15.0, color: _fileColor(node.path)),
-              SizedBox(width: 8.0),
-              Expanded(
-                child: Directionality(
-                  textDirection: TextDirection.ltr,
-                  child: Text(
-                    node.name,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: (if isSelected: Color(0xFFF1F5F9) else: Color(0xFF94A3B8)),
-                      fontSize: 12.0,
-                      fontWeight: (if isSelected: FontWeight.w700 else: FontWeight.w500),
-                      fontFamily: "JetBrainsMono",
-                    ),
-                  ),
-                ),
-              ),
-              if isEntry:
-                Container(
-                  padding: EdgeInsets.symmetric(horizontal: 5.0, vertical: 1.0),
-                  decoration: BoxDecoration(
-                    color: Color(0xFF2DD4BF).withValues(alpha: 0.16),
-                    borderRadius: BorderRadius.circular(4.0),
-                  ),
-                  child: Text(
-                    "ENTRY",
-                    style: TextStyle(
-                      color: Color(0xFF2DD4BF),
-                      fontSize: 8.5,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              if not isEntry:
-                InkWell(
-                  onTap: () -> _deleteFile(node.path),
-                  borderRadius: BorderRadius.circular(6.0),
-                  child: Padding(
-                    padding: EdgeInsets.all(2.0),
-                    child: Icon(Icons.close_rounded, size: 13.0, color: Color(0xFF475569)),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    )
+    widgets.add(_buildFileRow(node, depth, isSelected, isEntry, isDrawer))
     return widgets
+
+  _buildExplorerHeader(ws: QudsWorkspace) -> Widget:
+    return Container:
+      padding: EdgeInsets.fromLTRB(12.0, 12.0, 8.0, 10.0)
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFF1E293B))))
+      child: Row:
+        children:
+          Icon(Icons.account_tree_outlined, color: Color(0xFF2DD4BF), size: 16.0)
+          SizedBox(width: 8.0)
+          Expanded:
+            child: Column:
+              crossAxisAlignment: CrossAxisAlignment.start
+              children:
+                Text(t("مستكشف المشروع", "PROJECT EXPLORER")):
+                  style: TextStyle(color: Color(0xFFF1F5F9), fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 0.3)
+                Directionality:
+                  textDirection: TextDirection.ltr
+                  child: Text("{ws.name} · {ws.files.length} files"):
+                    style: TextStyle(color: Color(0xFF64748B), fontSize: 10.5)
+          IconButton:
+            key: Key("ide_add_file_btn")
+            tooltip: t("ملف جديد", "New File")
+            onPressed: _createNewFileDialog
+            icon: Icon(Icons.note_add_outlined, size: 18.0, color: Color(0xFF94A3B8))
+            visualDensity: VisualDensity.compact
+
+  _buildExplorerFooter(clean: bool) -> Widget:
+    depIcon = if clean: Icons.check_circle_outline_rounded else: Icons.warning_amber_rounded
+    depCol = if clean: Color(0xFF34D399) else: Color(0xFFFBBF24)
+    depMsg = if clean: t("تبعيات المشروع سليمة", "Dependencies clean") else: t("تنبيه: استيراد دائري", "Circular import detected")
+    exportStyle = OutlinedButton.styleFrom:
+      foregroundColor: Color(0xFF2DD4BF)
+      side: BorderSide(color: Color(0xFF2DD4BF).withValues(alpha: 0.40))
+      padding: EdgeInsets.symmetric(vertical: 8.0)
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0))
+
+    return Container:
+      padding: EdgeInsets.all(10.0)
+      decoration: BoxDecoration:
+        border: Border(top: BorderSide(color: Color(0xFF1E293B)))
+        color: Color(0xFF0B0F14)
+      child: Column:
+        crossAxisAlignment: CrossAxisAlignment.start
+        children:
+          Row:
+            children:
+              Icon(depIcon, size: 13.0, color: depCol)
+              SizedBox(width: 6.0)
+              Expanded:
+                child: Text(depMsg):
+                  style: TextStyle(color: Color(0xFF94A3B8), fontSize: 10.5)
+          SizedBox(height: 8.0)
+          SizedBox:
+            width: double.infinity
+            child: OutlinedButton.icon:
+              key: Key("explorer_export_btn")
+              onPressed: _openExportSheet
+              icon: Icon(Icons.inventory_2_outlined, size: 15.0)
+              label: Text(t("تحزيم وتصدير المشروع", "Package & Export Project")):
+                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)
+              style: exportStyle
 
   _buildExplorerPane(isDrawer: bool) -> Widget:
     ws = activeWorkspace
@@ -786,136 +719,188 @@ class _ArcadeCodeEditorPageState extends State<ArcadeCodeEditorPage>:
     depReport = ws.analyzeDependencies()
     filter = explorerFilter.trim().toLowerCase()
     treeRows = _collectTreeWidgets(rootNode, 0, filter, isDrawer)
+    searchBorder = OutlineInputBorder:
+      borderRadius: BorderRadius.circular(10.0)
+      borderSide: BorderSide(color: Color(0xFF1E293B))
 
-    return Container(
-      width: 270.0,
-      color: Color(0xFF0E131B),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: EdgeInsets.fromLTRB(12.0, 12.0, 8.0, 10.0),
-            decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: Color(0xFF1E293B))),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.account_tree_outlined, color: Color(0xFF2DD4BF), size: 16.0),
-                SizedBox(width: 8.0),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        t("مستكشف المشروع", "PROJECT EXPLORER"),
-                        style: TextStyle(
-                          color: Color(0xFFF1F5F9),
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.3,
-                        ),
-                      ),
-                      Directionality(
-                        textDirection: TextDirection.ltr,
-                        child: Text(
-                          "{ws.name} · {ws.files.length} files",
-                          style: TextStyle(color: Color(0xFF64748B), fontSize: 10.5),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  key: Key("ide_add_file_btn"),
-                  tooltip: t("ملف جديد", "New File"),
-                  onPressed: _createNewFileDialog,
-                  icon: Icon(Icons.note_add_outlined, size: 18.0, color: Color(0xFF94A3B8)),
-                  visualDensity: VisualDensity.compact,
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(10.0, 8.0, 10.0, 6.0),
-            child: TextField(
-              controller: explorerSearchCtrl,
-              onChanged: _setExplorerFilter,
-              style: TextStyle(color: Color(0xFFF1F5F9), fontSize: 12.0),
-              decoration: InputDecoration(
-                isDense: true,
-                hintText: t("تصفية الملفات...", "Filter files..."),
-                hintStyle: TextStyle(color: Color(0xFF475569), fontSize: 11.5),
-                prefixIcon: Icon(Icons.search_rounded, size: 15.0, color: Color(0xFF64748B)),
-                filled: true,
-                fillColor: Color(0xFF0B0F14),
-                contentPadding: EdgeInsets.symmetric(horizontal: 10.0, vertical: 8.0),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10.0),
-                  borderSide: BorderSide(color: Color(0xFF1E293B)),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10.0),
-                  borderSide: BorderSide(color: Color(0xFF1E293B)),
-                ),
-              ),
-            ),
-          ),
-          Expanded(
-            child: ListView(
-              padding: EdgeInsets.symmetric(vertical: 4.0),
-              children: treeRows,
-            ),
-          ),
-          Container(
-            padding: EdgeInsets.all(10.0),
-            decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: Color(0xFF1E293B))),
-              color: Color(0xFF0B0F14),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      (if depReport.cycles.isEmpty: Icons.check_circle_outline_rounded else: Icons.warning_amber_rounded),
-                      size: 13.0,
-                      color: (if depReport.cycles.isEmpty: Color(0xFF34D399) else: Color(0xFFFBBF24)),
-                    ),
-                    SizedBox(width: 6.0),
-                    Expanded(
-                      child: Text(
-                        if depReport.cycles.isEmpty: t("تبعيات المشروع سليمة", "Dependencies clean") else: t("تنبيه: استيراد دائري", "Circular import detected"),
-                        style: TextStyle(color: Color(0xFF94A3B8), fontSize: 10.5),
-                      ),
-                    ),
-                  ],
-                ),
-                SizedBox(height: 8.0),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    key: Key("explorer_export_btn"),
-                    onPressed: _openExportSheet,
-                    icon: Icon(Icons.inventory_2_outlined, size: 15.0),
-                    label: Text(
-                      t("تحزيم وتصدير المشروع", "Package & Export Project"),
-                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Color(0xFF2DD4BF),
-                      side: BorderSide(color: Color(0xFF2DD4BF).withValues(alpha: 0.40)),
-                      padding: EdgeInsets.symmetric(vertical: 8.0),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    )
+    return Container:
+      width: 270.0
+      color: Color(0xFF0E131B)
+      child: Column:
+        crossAxisAlignment: CrossAxisAlignment.start
+        children:
+          _buildExplorerHeader(ws)
+          Padding:
+            padding: EdgeInsets.fromLTRB(10.0, 8.0, 10.0, 6.0)
+            child: TextField:
+              controller: explorerSearchCtrl
+              onChanged: _setExplorerFilter
+              style: TextStyle(color: Color(0xFFF1F5F9), fontSize: 12.0)
+              decoration: InputDecoration:
+                isDense: true
+                hintText: t("تصفية الملفات...", "Filter files...")
+                hintStyle: TextStyle(color: Color(0xFF475569), fontSize: 11.5)
+                prefixIcon: Icon(Icons.search_rounded, size: 15.0, color: Color(0xFF64748B))
+                filled: true
+                fillColor: Color(0xFF0B0F14)
+                contentPadding: EdgeInsets.symmetric(horizontal: 10.0, vertical: 8.0)
+                border: searchBorder
+                enabledBorder: searchBorder
+          Expanded:
+            child: ListView:
+              padding: EdgeInsets.symmetric(vertical: 4.0)
+              children: treeRows
+          _buildExplorerFooter(depReport.cycles.isEmpty)
+
+  _buildAppBar(context: BuildContext, gameTitle: String, isWide: bool) -> PreferredSizeWidget:
+    runStyle = FilledButton.styleFrom:
+      backgroundColor: Color(0xFF2DD4BF)
+      foregroundColor: Color(0xFF0B0F14)
+      padding: EdgeInsets.symmetric(horizontal: 14.0)
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0))
+
+    return AppBar:
+      backgroundColor: Color(0xFF0E131B)
+      elevation: 0.0
+      leading: IconButton:
+        key: Key("editor_back_btn")
+        onPressed: () -> Navigator.of(context).pop()
+        icon: Icon(Icons.arrow_back_rounded, color: Color(0xFFF1F5F9))
+      titleSpacing: 4.0
+      title: Column:
+        crossAxisAlignment: CrossAxisAlignment.start
+        children:
+          Row:
+            children:
+              Flexible:
+                child: Text(gameTitle):
+                  maxLines: 1
+                  overflow: TextOverflow.ellipsis
+                  style: TextStyle(color: Color(0xFFF1F5F9), fontSize: 14.0, fontWeight: FontWeight.w700)
+              if isModified:
+                Padding:
+                  padding: EdgeInsets.only(right: 6.0, left: 6.0)
+                  child: Container:
+                    width: 7.0
+                    height: 7.0
+                    decoration: BoxDecoration(color: Color(0xFFD4A853), shape: BoxShape.circle)
+          Directionality:
+            textDirection: TextDirection.ltr
+            child: Text(activeFile):
+              maxLines: 1
+              overflow: TextOverflow.ellipsis
+              style: TextStyle(color: Color(0xFF64748B), fontSize: 11.0, fontFamily: "JetBrainsMono")
+      actions:
+        IconButton:
+          key: Key("editor_toggle_explorer_btn")
+          tooltip: t("مستكشف ملفات المشروع", "Project File Explorer")
+          onPressed: () -> _toggleExplorerView(isWide)
+          icon: Icon(Icons.folder_copy_outlined, size: 19.0, color: Color(0xFFCBD5E1))
+        IconButton:
+          key: Key("editor_export_btn")
+          tooltip: t("تحزيم وتصدير كلعبة مستقلة", "Package & Export Game")
+          onPressed: _openExportSheet
+          icon: Icon(Icons.inventory_2_outlined, size: 19.0, color: Color(0xFFD4A853))
+        IconButton:
+          tooltip: t("تنسيق الكود", "Format")
+          onPressed: _formatCode
+          icon: Icon(Icons.auto_fix_high_rounded, size: 18.0, color: Color(0xFF94A3B8))
+        IconButton:
+          tooltip: t("نسخ الملف", "Copy File")
+          onPressed: _copyActiveFile
+          icon: Icon(Icons.copy_rounded, size: 17.0, color: Color(0xFF94A3B8))
+        Padding:
+          padding: EdgeInsets.symmetric(horizontal: 8.0, vertical: 9.0)
+          child: FilledButton.icon:
+            key: Key("editor_run_game_btn")
+            onPressed: _runEditedGame
+            icon: Icon(Icons.play_arrow_rounded, size: 17.0)
+            label: Text(t("تشغيل", "Run")):
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)
+            style: runStyle
+
+  _buildStatusBar(ws: QudsWorkspace, errCount: int) -> Widget:
+    okIcon = if errCount == 0: Icons.check_circle_outline_rounded else: Icons.error_outline_rounded
+    okCol = if errCount == 0: Color(0xFF34D399) else: Color(0xFFF87171)
+    okMsg = if errCount == 0: t("الكود سليم · {ws.files.length} ملفات في المشروع", "No syntax errors · {ws.files.length} project files") else: t("{errCount} أخطاء في التحليل", "{errCount} diagnostics found")
+    resetStyle = TextButton.styleFrom:
+      foregroundColor: Color(0xFF94A3B8)
+      visualDensity: VisualDensity.compact
+
+    return Container:
+      padding: EdgeInsets.symmetric(horizontal: 14.0, vertical: 8.0)
+      decoration: BoxDecoration:
+        color: Color(0xFF0E131B)
+        border: Border(top: BorderSide(color: Color(0xFF1E293B)))
+      child: Row:
+        children:
+          Icon(okIcon, size: 14.0, color: okCol)
+          SizedBox(width: 6.0)
+          Expanded:
+            child: Text(okMsg):
+              style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5)
+          TextButton.icon:
+            onPressed: _loadWorkspace
+            icon: Icon(Icons.refresh_rounded, size: 14.0)
+            label: Text(t("إعادة ضبط", "Reset"), style: TextStyle(fontSize: 11.5))
+            style: resetStyle
+
+  _buildEditorColumn(ws: QudsWorkspace, ctrl: QudsSyntaxTextController, isWide: bool, errCount: int) -> Widget:
+    sig = signatureHelp
+    return Column:
+      children:
+        Container:
+          height: 42.0
+          color: Color(0xFF0E131B)
+          child: ListView.separated:
+            scrollDirection: Axis.horizontal
+            padding: EdgeInsets.symmetric(horizontal: 10.0, vertical: 6.0)
+            itemCount: openTabs.length + (if isWide: 0 else: 1)
+            separatorBuilder: (_: BuildContext, __: int) -> SizedBox(width: 6.0)
+            itemBuilder: (ctx: BuildContext, idx: int) -> _buildTabChip(ws, isWide, idx)
+        Divider(height: 1.0, thickness: 1.0, color: Color(0xFF1E293B))
+        if sig != null:
+          Container:
+            width: double.infinity
+            padding: EdgeInsets.symmetric(horizontal: 12.0, vertical: 6.0)
+            color: Color(0xFF121821)
+            child: Directionality:
+              textDirection: TextDirection.ltr
+              child: Text(sig.label):
+                maxLines: 1
+                overflow: TextOverflow.ellipsis
+                style: TextStyle(color: Color(0xFF2DD4BF), fontSize: 11.5, fontFamily: "JetBrainsMono")
+        if completions.isNotEmpty:
+          Container:
+            height: 36.0
+            color: Color(0xFF0E131B)
+            child: ListView.separated:
+              scrollDirection: Axis.horizontal
+              padding: EdgeInsets.symmetric(horizontal: 10.0, vertical: 5.0)
+              itemCount: completions.length
+              separatorBuilder: (_: BuildContext, __: int) -> SizedBox(width: 6.0)
+              itemBuilder: (_: BuildContext, i: int) -> _buildCompletionChip(completions[i])
+        Expanded:
+          child: Directionality:
+            textDirection: TextDirection.ltr
+            child: QudsCodeEditorView:
+              controller: ctrl
+              focusNode: editorFocus
+              palette: _palette()
+              analysis: editorAnalysis
+              breakpoints: breakpoints
+              pausedLine: null
+              completions: completions
+              signatureHelp: signatureHelp
+              onToggleBreakpoint: _toggleBreakpoint
+              onApplyCompletion: _applyCompletion
+              onApplyQuickFix: _applyQuickFix
+              onSmartEnter: _smartEnter
+              onSmartTab: _smartTab
+              onFormat: _formatCode
+              onToggleComment: _toggleComment
+              isArabic: widget.isArabic
+        _buildStatusBar(ws, errCount)
 
   build(context: BuildContext) -> Widget:
     ws = activeWorkspace
@@ -928,248 +913,34 @@ class _ArcadeCodeEditorPageState extends State<ArcadeCodeEditorPage>:
       if d.severity == QudsDiagnosticSeverity.error:
         errCount += 1
 
-    return Directionality(
-      textDirection: (if widget.isArabic: TextDirection.rtl else: TextDirection.ltr),
-      child: Scaffold(
-        backgroundColor: Color(0xFF0B0F14),
-        appBar: AppBar(
-          backgroundColor: Color(0xFF0E131B),
-          elevation: 0.0,
-          leading: IconButton(
-            key: Key("editor_back_btn"),
-            onPressed: () -> Navigator.of(context).pop(),
-            icon: Icon(Icons.arrow_back_rounded, color: Color(0xFFF1F5F9)),
-          ),
-          titleSpacing: 4.0,
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      gameTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: Color(0xFFF1F5F9),
-                        fontSize: 14.0,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  if isModified:
-                    Padding(
-                      padding: EdgeInsets.only(right: 6.0, left: 6.0),
-                      child: Container(
-                        width: 7.0,
-                        height: 7.0,
-                        decoration: BoxDecoration(
-                          color: Color(0xFFD4A853),
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              Directionality(
-                textDirection: TextDirection.ltr,
-                child: Text(
-                  activeFile,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: Color(0xFF64748B),
-                    fontSize: 11.0,
-                    fontFamily: "JetBrainsMono",
-                  ),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            IconButton(
-              key: Key("editor_toggle_explorer_btn"),
-              tooltip: t("مستكشف ملفات المشروع", "Project File Explorer"),
-              onPressed: () -> _toggleExplorerView(isWide),
-              icon: Icon(Icons.folder_copy_outlined, size: 19.0, color: Color(0xFFCBD5E1)),
-            ),
-            IconButton(
-              key: Key("editor_export_btn"),
-              tooltip: t("تحزيم وتصدير كلعبة مستقلة", "Package & Export Game"),
-              onPressed: _openExportSheet,
-              icon: Icon(Icons.inventory_2_outlined, size: 19.0, color: Color(0xFFD4A853)),
-            ),
-            IconButton(
-              tooltip: t("تنسيق الكود", "Format"),
-              onPressed: _formatCode,
-              icon: Icon(Icons.auto_fix_high_rounded, size: 18.0, color: Color(0xFF94A3B8)),
-            ),
-            IconButton(
-              tooltip: t("نسخ الملف", "Copy File"),
-              onPressed: _copyActiveFile,
-              icon: Icon(Icons.copy_rounded, size: 17.0, color: Color(0xFF94A3B8)),
-            ),
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: 8.0, vertical: 9.0),
-              child: FilledButton.icon(
-                key: Key("editor_run_game_btn"),
-                onPressed: _runEditedGame,
-                icon: Icon(Icons.play_arrow_rounded, size: 17.0),
-                label: Text(
-                  t("تشغيل", "Run"),
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
-                ),
-                style: FilledButton.styleFrom(
-                  backgroundColor: Color(0xFF2DD4BF),
-                  foregroundColor: Color(0xFF0B0F14),
-                  padding: EdgeInsets.symmetric(horizontal: 14.0),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
-                ),
-              ),
-            ),
-          ],
-        ),
-        body: (if isLoading or ws == null or ctrl == null:
-          Center(child: CircularProgressIndicator(color: Color(0xFF2DD4BF)))
-        else:
-          Stack(
-            children: [
-              Row(
-                children: [
-                  if isWide and showSidebarDesktop:
-                    Row(
-                      children: [
-                        _buildExplorerPane(false),
-                        VerticalDivider(width: 1.0, thickness: 1.0, color: Color(0xFF1E293B)),
-                      ],
-                    ),
-                  Expanded(
-                    child: Column(
-                      children: [
-                        Container(
-                          height: 42.0,
-                          color: Color(0xFF0E131B),
-                          child: ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            padding: EdgeInsets.symmetric(horizontal: 10.0, vertical: 6.0),
-                            itemCount: openTabs.length + (if isWide: 0 else: 1),
-                            separatorBuilder: (_: BuildContext, __: int) -> SizedBox(width: 6.0),
-                            itemBuilder: (ctx: BuildContext, idx: int) -> _buildTabChip(ws!, isWide, idx),
-                          ),
-                        ),
-                        Divider(height: 1.0, thickness: 1.0, color: Color(0xFF1E293B)),
-                        if signatureHelp != null:
-                          Container(
-                            width: double.infinity,
-                            padding: EdgeInsets.symmetric(horizontal: 12.0, vertical: 6.0),
-                            color: Color(0xFF121821),
-                            child: Directionality(
-                              textDirection: TextDirection.ltr,
-                              child: Text(
-                                signatureHelp!.label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: Color(0xFF2DD4BF),
-                                  fontSize: 11.5,
-                                  fontFamily: "JetBrainsMono",
-                                ),
-                              ),
-                            ),
-                          ),
-                        if completions.isNotEmpty:
-                          Container(
-                            height: 36.0,
-                            color: Color(0xFF0E131B),
-                            child: ListView.separated(
-                              scrollDirection: Axis.horizontal,
-                              padding: EdgeInsets.symmetric(horizontal: 10.0, vertical: 5.0),
-                              itemCount: completions.length,
-                              separatorBuilder: (_: BuildContext, __: int) -> SizedBox(width: 6.0),
-                              itemBuilder: (_: BuildContext, i: int) -> _buildCompletionChip(completions[i]),
-                            ),
-                          ),
-                        Expanded(
-                          child: Directionality(
-                            textDirection: TextDirection.ltr,
-                            child: QudsCodeEditorView(
-                              controller: ctrl,
-                              focusNode: editorFocus,
-                              palette: _palette(),
-                              analysis: editorAnalysis,
-                              breakpoints: breakpoints,
-                              pausedLine: null,
-                              completions: completions,
-                              signatureHelp: signatureHelp,
-                              onToggleBreakpoint: _toggleBreakpoint,
-                              onApplyCompletion: _applyCompletion,
-                              onApplyQuickFix: _applyQuickFix,
-                              onSmartEnter: _smartEnter,
-                              onSmartTab: _smartTab,
-                              onFormat: _formatCode,
-                              onToggleComment: _toggleComment,
-                              isArabic: widget.isArabic,
-                            ),
-                          ),
-                        ),
-                        Container(
-                          padding: EdgeInsets.symmetric(horizontal: 14.0, vertical: 8.0),
-                          decoration: BoxDecoration(
-                            color: Color(0xFF0E131B),
-                            border: Border(top: BorderSide(color: Color(0xFF1E293B))),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                (if errCount == 0: Icons.check_circle_outline_rounded else: Icons.error_outline_rounded),
-                                size: 14.0,
-                                color: (if errCount == 0: Color(0xFF34D399) else: Color(0xFFF87171)),
-                              ),
-                              SizedBox(width: 6.0),
-                              Expanded(
-                                child: Text(
-                                  if errCount == 0: t("الكود سليم · {ws.files.length} ملفات في المشروع", "No syntax errors · {ws.files.length} project files") else: t("{errCount} أخطاء في التحليل", "{errCount} diagnostics found"),
-                                  style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
-                                ),
-                              ),
-                              TextButton.icon(
-                                onPressed: _loadWorkspace,
-                                icon: Icon(Icons.refresh_rounded, size: 14.0),
-                                label: Text(t("إعادة ضبط", "Reset"), style: TextStyle(fontSize: 11.5)),
-                                style: TextButton.styleFrom(
-                                  foregroundColor: Color(0xFF94A3B8),
-                                  visualDensity: VisualDensity.compact,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              if not isWide and showMobileDrawer:
-                Positioned.fill(
-                  child: Row(
-                    children: [
-                      Material(
-                        elevation: 16.0,
-                        color: Color(0xFF0E131B),
-                        child: _buildExplorerPane(true),
-                      ),
-                      Expanded(
-                        child: GestureDetector(
-                          onTap: _closeMobileDrawer,
-                          child: Container(color: Color(0xFF0B0F14).withValues(alpha: 0.6)),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
-          )
-        ),
-      ),
-    )
+    var bodyWidget: Widget = Center(child: CircularProgressIndicator(color: Color(0xFF2DD4BF)))
+    if not isLoading and ws != null and ctrl != null:
+      bodyWidget = Stack:
+        children:
+          Row:
+            children:
+              if isWide and showSidebarDesktop:
+                Row:
+                  children:
+                    _buildExplorerPane(false)
+                    VerticalDivider(width: 1.0, thickness: 1.0, color: Color(0xFF1E293B))
+              Expanded(child: _buildEditorColumn(ws, ctrl, isWide, errCount))
+          if not isWide and showMobileDrawer:
+            Positioned.fill:
+              child: Row:
+                children:
+                  Material:
+                    elevation: 16.0
+                    color: Color(0xFF0E131B)
+                    child: _buildExplorerPane(true)
+                  Expanded:
+                    child: GestureDetector:
+                      onTap: _closeMobileDrawer
+                      child: Container(color: Color(0xFF0B0F14).withValues(alpha: 0.6))
+
+    return Directionality:
+      textDirection: (if widget.isArabic: TextDirection.rtl else: TextDirection.ltr)
+      child: Scaffold:
+        backgroundColor: Color(0xFF0B0F14)
+        appBar: _buildAppBar(context, gameTitle, isWide)
+        body: bodyWidget

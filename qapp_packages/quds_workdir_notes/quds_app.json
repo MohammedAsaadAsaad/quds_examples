@@ -1,0 +1,29 @@
+{
+  "id": "quds_workdir_notes",
+  "name": "Quds WorkDir Notes",
+  "nameAr": "مفكرة ومدير مجلد العمل",
+  "version": "1.0.0",
+  "author": "Quds Language Team",
+  "description": "Light-mode sandboxed WorkDir file browser & notes editor showcasing quds:workdir, quds:storage, ui.transition, and full app lifecycle hooks.",
+  "descriptionAr": "متصفح ملفات ومفكرة بواجهة فاتحة يستعرض ويقرأ ويعدّل ويحفظ ملفات مجلد عمل التطبيق عبر quds:workdir مع دورة حياة كاملة.",
+  "category": "app",
+  "accentColor": "#059669",
+  "entryPoint": "main.quds",
+  "runtimeType": "ui",
+  "profile": "standard",
+  "supportedPlatforms": ["all"],
+  "compactControls": false,
+  "iconPath": "assets/icon.png",
+  "compatibility": {
+    "minRuntime": "1.2.0",
+    "maxRuntime": "<2.0.0",
+    "languageSpec": "1.2",
+    "bytecodeAbi": 1
+  },
+  "requiredCapabilities": [
+    "quds:ui@1",
+    "quds:storage@1",
+    "quds:workdir@1"
+  ],
+  "optionalCapabilities": []
+}

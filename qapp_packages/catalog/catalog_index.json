@@ -377,14 +377,14 @@
     {
       "id": "quds_prism_calc",
       "name": "Quds Prism Calc",
-      "nameAr": "آلة قدس العلمية",
-      "version": "1.0.0",
+      "nameAr": "آلة قدس العلمية والرسوم",
+      "version": "2.0.0",
       "author": "Quds Language Team",
       "category": "apps",
       "file": "apps/quds_prism_calc.qapp",
-      "bytes": 61281,
-      "sha256": "e6e79e17e2886bf82cf5c19544518249fd8e4e8572a7a6a023290727f24646f0",
-      "signed": true,
+      "bytes": 254225,
+      "sha256": "9db5529c6dd3b3b6811255b35b7a5679eed486f5d628d1146d884095aface88a",
+      "signed": false,
       "hasIcon": true
     },
     {

@@ -1,4 +1,4 @@
-# آلة قدس العلمية (Quds Prism Calc) — حزمة .qapp متألقة بالوضع الفاتح ومتعددة الشاشات — 100% Quds 1.2
+# آلة قدس العلمية والرسوم (Quds Prism Calc v2.0) — مدعومة بحزمة quds_formula_parser من pub.dev
 use quds:ui as ui
 use lib/calc_engine as eng
 use lib/calc_screens as screens
@@ -9,11 +9,15 @@ render(state: Map) -> Map:
 onAction(action: String, state: Map, payload: Map) -> Map:
   return eng.reduceAction(action, state, payload)
 
-# نقطة التحقق عند التشغيل عبر CLI على سطح المكتب (`quds run quds_prism_calc.qapp`)
+# نقطة التحقق عند التشغيل عبر CLI (`quds app run quds_prism_calc.qapp`)
 _sin30 = eng.formatNumber(eng.evaluateExpression("sin(30) + cos(60)", true), 6)
 _fact5 = eng.formatNumber(eng.evaluateExpression("5! + sqrt(144)", true), 6)
 _log1k = eng.formatNumber(eng.evaluateExpression("log(1000) + 2^8", true), 6)
-print("Quds Prism Calc (.qapp) — Light-Mode Scientific Calculator Ready!")
-print("  sin(30°) + cos(60°) = {_sin30}")
-print("  5! + √144           = {_fact5}")
-print("  log(1000) + 2^8     = {_log1k}")
+_f2d = eng.formatNumber(eng.evaluateXY("Sin(x) + x^2", 2.0, 0.0), 6)
+_f3d = eng.formatNumber(eng.evaluateXY("Sin(Sqrt(x^2 + y^2))", 0.0, 1.5707963267948966), 6)
+print("Quds Prism Calc v2.0 (.qapp) — Powered by pub.dev quds_formula_parser!")
+print("  sin(30°) + cos(60°)       = {_sin30}")
+print("  5! + √144                 = {_fact5}")
+print("  log(1000) + 2^8           = {_log1k}")
+print("  2D Sin(x)+x^2 @ x=2       = {_f2d}")
+print("  3D Sin(Sqrt(x^2+y^2)) @π/2 = {_f3d}")

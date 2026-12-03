@@ -1,4 +1,4 @@
-# واجهات آلة قدس العلمية المتألقة بالوضع الفاتح (4 شاشات + تنقلات سلسة) — 100% Quds 1.2
+# واجهات آلة قدس العلمية والرسوم (v2.0) — وضع نهاري فاتح مع رسم 2D و 3D متعدد الدوال — 100% Quds 1.2
 use quds:ui as ui
 use lib/calc_engine as eng
 
@@ -16,8 +16,8 @@ _navItem(data: Map, id: String, arLbl: String, enLbl: String, iconName: String, 
   if isDesktop:
     row = ui.row(gap: 10.0, crossAlign: "center", children: [ui.icon(iconName, size: 19.0, color: fg), ui.expanded(child: ui.text(lbl, size: 13.5, bold: active, color: fg, maxLines: 1))])
     return ui.box(key: "calc_nav_desktop_{id}", bg: bg, borderColor: borderCol, borderWidth: 1.0, radius: 12.0, px: 12.0, py: 10.0, onTap: "nav:{id}", child: row)
-  col = ui.column(gap: 3.0, crossAlign: "center", children: [ui.icon(iconName, size: 20.0, color: fg), ui.text(lbl, size: 10.5, bold: active, color: fg, maxLines: 1)])
-  box = ui.box(key: "calc_nav_mobile_{id}", bg: bg, borderColor: borderCol, borderWidth: 1.0, radius: 12.0, py: 7.0, onTap: "nav:{id}", child: col)
+  col = ui.column(gap: 2.0, crossAlign: "center", children: [ui.icon(iconName, size: 19.0, color: fg), ui.text(lbl, size: 10.0, bold: active, color: fg, maxLines: 1)])
+  box = ui.box(key: "calc_nav_mobile_{id}", bg: bg, borderColor: borderCol, borderWidth: 1.0, radius: 12.0, py: 6.0, onTap: "nav:{id}", child: col)
   return ui.expanded(child: box)
 
 _pill(lbl: String, fg: String, bg: String, borderCol: String, onTap: String) -> Map:
@@ -51,6 +51,7 @@ _buildDisplayCard(data: Map, isDesktop: bool) -> Map:
   if not isDesktop:
     sciLbl = if showSci: "f(x) ✓" else: "f(x)"
     pills.add(_pill(sciLbl, if showSci: "#6D28D9" else: "#475569", if showSci: "#F5F3FF" else: "#F8FAFC", if showSci: "#DDD6FE" else: "#CBD5E1", "toggle_sci"))
+    pills.add(_pill(_tr(data, "السجل", "Tape"), "#0369A1", "#F0F9FF", "#BAE6FD", "nav:history"))
 
   topRow = ui.row(gap: 6.0, wrap: true, children: pills)
   expr = "{data["expr"] ?? ""}"
@@ -58,11 +59,11 @@ _buildDisplayCard(data: Map, isDesktop: bool) -> Map:
   res = "{data["result"] ?? "0"}"
   err = "{data["errorMsg"] ?? ""}"
 
-  subLine = if err.isNotEmpty: err else if lastEq.isNotEmpty: lastEq else: _tr(data, "أدخل معادلة علمية", "Enter a scientific expression")
+  subLine = if err.isNotEmpty: err else if lastEq.isNotEmpty: lastEq else: _tr(data, "مدعوم بمكتبة quds_formula_parser", "Powered by quds_formula_parser")
   subCol = if err.isNotEmpty: "#DC2626" else: "#64748B"
   mainLine = if expr.isNotEmpty and data["justEvaluated"] != true: expr else: res
 
-  readout = ui.ltr(child: ui.column(gap: 4.0, crossAlign: "end", children: [ui.text(subLine, size: 13.0, color: subCol, align: "end", maxLines: 1), ui.text(mainLine, size: if isDesktop: 38.0 else: 34.0, bold: true, color: "#0F172A", align: "end", tabular: true, maxLines: 2)]))
+  readout = ui.ltr(child: ui.column(gap: 4.0, crossAlign: "end", children: [ui.text(subLine, size: 12.5, color: subCol, align: "end", maxLines: 1), ui.text(mainLine, size: if isDesktop: 38.0 else: 33.0, bold: true, color: "#0F172A", align: "end", tabular: true, maxLines: 2)]))
 
   var livePreview = ""
   if expr.isNotEmpty and data["justEvaluated"] != true:
@@ -72,11 +73,11 @@ _buildDisplayCard(data: Map, isDesktop: bool) -> Map:
     catch e:
       livePreview = ""
 
-  var cardChildren: List<Map> = [topRow, ui.sizedBox(height: 10.0), readout]
+  var cardChildren: List<Map> = [topRow, ui.sizedBox(height: 8.0), readout]
   if livePreview.isNotEmpty:
     cardChildren.add(ui.ltr(child: ui.text(livePreview, size: 15.0, bold: true, color: "#2563EB", align: "end", tabular: true, maxLines: 1)))
 
-  return ui.box(bg: "#FFFFFF", borderColor: "#DBEAFE", borderWidth: 1.5, radius: 22.0, padding: if isDesktop: 20.0 else: 16.0, shadowColor: "#1E3A8A14", shadowBlur: 18.0, child: ui.column(gap: 4.0, children: cardChildren))
+  return ui.box(bg: "#FFFFFF", borderColor: "#DBEAFE", borderWidth: 1.5, radius: 22.0, padding: if isDesktop: 20.0 else: 15.0, shadowColor: "#1E3A8A14", shadowBlur: 18.0, child: ui.column(gap: 4.0, children: cardChildren))
 
 _buildMemoryRow() -> Map:
   b0 = _sciBtn("MC", "mem:mc", "#F8FAFC", "#475569", "#E2E8F0", 36.0)
@@ -88,7 +89,7 @@ _buildMemoryRow() -> Map:
 _buildScientificPad(btnH: double) -> Map:
   r1 = ui.row(gap: 7.0, children: [_sciBtn("sin", "fn:sin", "#ECFDF5", "#047857", "#A7F3D0", btnH), _sciBtn("cos", "fn:cos", "#ECFDF5", "#047857", "#A7F3D0", btnH), _sciBtn("tan", "fn:tan", "#ECFDF5", "#047857", "#A7F3D0", btnH), _sciBtn("√", "fn:sqrt", "#ECFDF5", "#047857", "#A7F3D0", btnH), _sciBtn("x²", "fn:sq", "#ECFDF5", "#047857", "#A7F3D0", btnH)])
   r2 = ui.row(gap: 7.0, children: [_sciBtn("asin", "fn:asin", "#F0F9FF", "#0369A1", "#BAE6FD", btnH), _sciBtn("acos", "fn:acos", "#F0F9FF", "#0369A1", "#BAE6FD", btnH), _sciBtn("atan", "fn:atan", "#F0F9FF", "#0369A1", "#BAE6FD", btnH), _sciBtn("ln", "fn:ln", "#F0F9FF", "#0369A1", "#BAE6FD", btnH), _sciBtn("log", "fn:log", "#F0F9FF", "#0369A1", "#BAE6FD", btnH)])
-  r3 = ui.row(gap: 7.0, children: [_sciBtn("(", "key:(", "#F5F3FF", "#6D28D9", "#DDD6FE", btnH), _sciBtn(")", "key:)", "#F5F3FF", "#6D28D9", "#DDD6FE", btnH), _sciBtn("xʸ", "key:^", "#F5F3FF", "#6D28D9", "#DDD6FE", btnH), _sciBtn("π", "key:pi", "#F5F3FF", "#6D28D9", "#DDD6FE", btnH), _sciBtn("e", "key:e", "#F5F3FF", "#6D28D9", "#DDD6FE", btnH)])
+  r3 = ui.row(gap: 7.0, children: [_sciBtn("(", "key:(", "#F5F3FF", "#6D28D9", "#DDD6FE", btnH), _sciBtn(")", "key:)", "#F5F3FF", "#6D28D9", "#DDD6FE", btnH), _sciBtn("xʸ", "key:^", "#F5F3FF", "#6D28D9", "#DDD6FE", btnH), _sciBtn("π", "key:Pi", "#F5F3FF", "#6D28D9", "#DDD6FE", btnH), _sciBtn("e", "key:E", "#F5F3FF", "#6D28D9", "#DDD6FE", btnH)])
   r4 = ui.row(gap: 7.0, children: [_sciBtn("n!", "key:!", "#FFFBEB", "#B45309", "#FDE68A", btnH), _sciBtn("1/x", "fn:inv", "#FFFBEB", "#B45309", "#FDE68A", btnH), _sciBtn("|x|", "fn:abs", "#FFFBEB", "#B45309", "#FDE68A", btnH), _sciBtn("eˣ", "fn:exp", "#FFFBEB", "#B45309", "#FDE68A", btnH), _sciBtn("%", "key:%", "#FFFBEB", "#B45309", "#FDE68A", btnH)])
   return ui.ltr(child: ui.column(gap: 7.0, children: [r1, r2, r3, r4]))
 
@@ -130,6 +131,105 @@ _buildCalcScreen(data: Map, isDesktop: bool) -> Map:
     mobileChildren.add(_buildScientificPad(32.0))
   mobileChildren.add(_buildStandardPad(42.0))
   return ui.column(gap: 7.0, padding: 10.0, scroll: true, children: mobileChildren)
+
+# --- 2D Multi-Function Graphing Screen (uses quds_formula_parser + generic ui.canvas) ---
+_buildGraph2DScreen(data: Map, isDesktop: bool) -> Map:
+  gData = eng.build2DGraphData(data)
+  canvasNode = ui.canvas(key: "prism_canvas_2d", height: if isDesktop: 440.0 else: 300.0, bg: "#FFFFFF", xMin: (data["g2dXMin"] ?? -8.0) * 1.0, xMax: (data["g2dXMax"] ?? 8.0) * 1.0, yMin: (data["g2dYMin"] ?? -5.0) * 1.0, yMax: (data["g2dYMax"] ?? 5.0) * 1.0, showGrid: true, showAxes: true, interactive: true, showControls: true, allowTrace: true, shapes: gData["shapes"], legend: gData["legend"], onViewportChange: "g2d_viewport")
+
+  # Active function rows
+  cnt = data["g2dCount"] ?? 0
+  var fnRows: List<Map> = []
+  var i = 0
+  while i < cnt:
+    ex = "{data["g2dExpr_{i}"] ?? ""}"
+    vis = data["g2dVis_{i}"] == true
+    col = "{data["g2dColor_{i}"] ?? "#2563EB"}"
+    dot = ui.box(width: 12.0, height: 12.0, bg: col, radius: 999.0)
+    lbl = ui.ltr(child: ui.text("f{i + 1}(x) = {ex}", size: 13.0, bold: true, color: if vis: "#0F172A" else: "#94A3B8", maxLines: 1))
+    eyeBtn = ui.iconButton(key: "g2d_eye_{i}", icon: if vis: "eye" else: "eye_off", color: if vis: col else: "#94A3B8", onTap: "g2d_toggle:{i}")
+    delBtn = ui.iconButton(key: "g2d_del_{i}", icon: "delete", color: "#DC2626", onTap: "g2d_del:{i}")
+    rowCard = ui.box(bg: "#FFFFFF", borderColor: if vis: "#DBEAFE" else: "#E2E8F0", borderWidth: 1.0, radius: 13.0, px: 12.0, py: 4.0, child: ui.row(gap: 8.0, crossAlign: "center", children: [dot, ui.expanded(child: lbl), eyeBtn, delBtn]))
+    fnRows.add(rowCard)
+    i += 1
+
+  errTxt = "{data["g2dErr"] ?? ""}"
+  addField = ui.row(gap: 8.0, crossAlign: "center", children: [ui.expanded(child: ui.textField(key: "g2d_input", value: "{data["g2dDraft"] ?? ""}", hint: _tr(data, "مثال: Sin(2*x) + 0.3*x", "e.g. Sin(2*x) + 0.3*x"), label: _tr(data, "أضف دالة f(x)", "Add function f(x)"), onChanged: "g2d_draft", onSubmitted: "g2d_add")), ui.button(key: "g2d_add_btn", label: _tr(data, "إضافة", "Add"), icon: "add", primary: true, onTap: "g2d_add")])
+
+  quickAdds = ui.row(gap: 6.0, wrap: true, children: [ui.chip(label: "+ Tan(x)", onTap: "g2d_quick:Tan(x)"), ui.chip(label: "+ Abs(x)-2", onTap: "g2d_quick:Abs(x) - 2"), ui.chip(label: "+ Sqrt(Abs(x))", onTap: "g2d_quick:Sqrt(Abs(x))"), ui.chip(label: "+ Exp(-x^2/4)*3", onTap: "g2d_quick:Exp(-x^2 / 4) * 3")])
+
+  presets = ui.row(gap: 6.0, wrap: true, children: [ui.chip(label: _tr(data, "مثلثية", "Trig"), selected: false, onTap: "g2d_preset:trig"), ui.chip(label: _tr(data, "كثيرات حدود", "Polynomials"), selected: false, onTap: "g2d_preset:poly"), ui.chip(label: _tr(data, "موجة متخامدة", "Damped Wave"), selected: false, onTap: "g2d_preset:wave")])
+
+  var ctrlChildren: List<Map> = [addField]
+  if errTxt.isNotEmpty:
+    ctrlChildren.add(ui.text(errTxt, size: 12.0, color: "#DC2626"))
+  ctrlChildren.add(ui.text(_tr(data, "الدوال النشطة ({cnt}/6) — اسحب للتحريك، قرّب للتكبير:", "Active Functions ({cnt}/6) — Drag to pan, pinch/scroll to zoom:"), size: 12.0, bold: true, color: "#475569"))
+  ctrlChildren.add(ui.column(gap: 6.0, children: fnRows))
+  ctrlChildren.add(ui.text(_tr(data, "إضافة سريعة:", "Quick Add:"), size: 12.0, bold: true, color: "#475569"))
+  ctrlChildren.add(quickAdds)
+  ctrlChildren.add(ui.text(_tr(data, "مجموعات جاهزة:", "Multi-Curve Presets:"), size: 12.0, bold: true, color: "#475569"))
+  ctrlChildren.add(presets)
+
+  ctrlPanel = ui.box(bg: "#F8FAFC", borderColor: "#E2E8F0", borderWidth: 1.0, radius: 18.0, padding: 12.0, child: ui.column(gap: 8.0, children: ctrlChildren))
+
+  header = ui.row(gap: 8.0, align: "between", crossAlign: "center", children: [ui.expanded(child: ui.heading(_tr(data, "رسم الدوال ثنائية الأبعاد (2D)", "2D Multi-Function Plotter"), level: 2)), ui.badge(label: "quds_formula_parser", tone: "accent")])
+
+  if isDesktop:
+    return ui.column(gap: 12.0, padding: 18.0, scroll: true, children: [header, ui.row(gap: 16.0, crossAlign: "start", children: [ui.expanded(flex: 3, child: canvasNode), ui.expanded(flex: 2, child: ctrlPanel)])])
+
+  return ui.column(gap: 10.0, padding: 12.0, scroll: true, children: [header, canvasNode, ctrlPanel])
+
+# --- 3D Multi-Surface Graphing Screen (uses quds_formula_parser + generic ui.viewport3d) ---
+_buildGraph3DScreen(data: Map, isDesktop: bool) -> Map:
+  gData = eng.build3DGraphData(data)
+  dom = (data["g3dDomain"] ?? 4.0) * 1.0
+  wire = data["g3dWireframe"] == true
+  spin = data["g3dAutoSpin"] == true
+
+  vpNode = ui.viewport3d(key: "prism_viewport_3d", height: if isDesktop: 450.0 else: 320.0, bg: "#F8FAFC", yaw: 0.68, pitch: 0.50, zoom: 1.02, wireframe: wire, autoSpin: spin, showAxes: true, showBox: true, interactive: true, showControls: true, meshes: gData["meshes"], legend: gData["legend"])
+
+  cnt = data["g3dCount"] ?? 0
+  var surfRows: List<Map> = []
+  var i = 0
+  while i < cnt:
+    ex = "{data["g3dExpr_{i}"] ?? ""}"
+    vis = data["g3dVis_{i}"] == true
+    col = "{data["g3dColor_{i}"] ?? "#2563EB"}"
+    dot = ui.box(width: 12.0, height: 12.0, bg: col, radius: 999.0)
+    lbl = ui.ltr(child: ui.text("z{i + 1} = {ex}", size: 12.5, bold: true, color: if vis: "#0F172A" else: "#94A3B8", maxLines: 1))
+    eyeBtn = ui.iconButton(key: "g3d_eye_{i}", icon: if vis: "eye" else: "eye_off", color: if vis: col else: "#94A3B8", onTap: "g3d_toggle:{i}")
+    delBtn = ui.iconButton(key: "g3d_del_{i}", icon: "delete", color: "#DC2626", onTap: "g3d_del:{i}")
+    surfRows.add(ui.box(bg: "#FFFFFF", borderColor: if vis: "#DBEAFE" else: "#E2E8F0", borderWidth: 1.0, radius: 13.0, px: 12.0, py: 4.0, child: ui.row(gap: 8.0, crossAlign: "center", children: [dot, ui.expanded(child: lbl), eyeBtn, delBtn])))
+    i += 1
+
+  errTxt = "{data["g3dErr"] ?? ""}"
+  addField = ui.row(gap: 8.0, crossAlign: "center", children: [ui.expanded(child: ui.textField(key: "g3d_input", value: "{data["g3dDraft"] ?? ""}", hint: _tr(data, "مثال: Cos(x) + Sin(y)", "e.g. Cos(x) + Sin(y)"), label: _tr(data, "أضف سطحاً z = f(x, y)", "Add surface z = f(x, y)"), onChanged: "g3d_draft", onSubmitted: "g3d_add")), ui.button(key: "g3d_add_btn", label: _tr(data, "إضافة", "Add"), icon: "add", primary: true, onTap: "g3d_add")])
+
+  domRow = ui.row(gap: 6.0, wrap: true, children: [ui.chip(label: "±3", selected: dom == 3.0, onTap: "g3d_dom:3"), ui.chip(label: "±4", selected: dom == 4.0, onTap: "g3d_dom:4"), ui.chip(label: "±6", selected: dom == 6.0, onTap: "g3d_dom:6"), ui.chip(label: _tr(data, "شبكة سلكية", "Wireframe"), selected: wire, onTap: "g3d_wire"), ui.chip(label: _tr(data, "دوران تلقائي", "Auto-Orbit"), selected: spin, onTap: "g3d_spin")])
+
+  quickSurfs = ui.row(gap: 6.0, wrap: true, children: [ui.chip(label: "+ Cos(x)+Sin(y)", onTap: "g3d_quick:Cos(x) + Sin(y)"), ui.chip(label: "+ 0.1*(x^2+y^2)", onTap: "g3d_quick:0.1 * (x^2 + y^2)")])
+
+  presets = ui.row(gap: 6.0, wrap: true, children: [ui.chip(label: _tr(data, "موجة + سرج", "Ripple + Saddle"), onTap: "g3d_preset:ripple"), ui.chip(label: _tr(data, "موجتان + مستوى", "Wave + Plane"), onTap: "g3d_preset:twin"), ui.chip(label: _tr(data, "قبة + مكافئ", "Dome + Paraboloid"), onTap: "g3d_preset:dome")])
+
+  var ctrlChildren: List<Map> = [addField]
+  if errTxt.isNotEmpty:
+    ctrlChildren.add(ui.text(errTxt, size: 12.0, color: "#DC2626"))
+  ctrlChildren.add(ui.text(_tr(data, "الأسطح ثلاثية الأبعاد ({cnt}/4) — اسحب للدوران 360°:", "Active 3D Surfaces ({cnt}/4) — Drag to orbit 360°:"), size: 12.0, bold: true, color: "#475569"))
+  ctrlChildren.add(ui.column(gap: 6.0, children: surfRows))
+  ctrlChildren.add(ui.text(_tr(data, "النطاق والعرض:", "Domain & Display:"), size: 12.0, bold: true, color: "#475569"))
+  ctrlChildren.add(domRow)
+  ctrlChildren.add(quickSurfs)
+  ctrlChildren.add(ui.text(_tr(data, "مشاهد ثلاثية جاهزة:", "3D Multi-Surface Presets:"), size: 12.0, bold: true, color: "#475569"))
+  ctrlChildren.add(presets)
+
+  ctrlPanel = ui.box(bg: "#F8FAFC", borderColor: "#E2E8F0", borderWidth: 1.0, radius: 18.0, padding: 12.0, child: ui.column(gap: 8.0, children: ctrlChildren))
+
+  header = ui.row(gap: 8.0, align: "between", crossAlign: "center", children: [ui.expanded(child: ui.heading(_tr(data, "رسم الأسطح ثلاثية الأبعاد (3D)", "3D Multi-Surface Plotter"), level: 2)), ui.badge(label: "360° Orbit · Z-Sorted", tone: "accent")])
+
+  if isDesktop:
+    return ui.column(gap: 12.0, padding: 18.0, scroll: true, children: [header, ui.row(gap: 16.0, crossAlign: "start", children: [ui.expanded(flex: 3, child: vpNode), ui.expanded(flex: 2, child: ctrlPanel)])])
+
+  return ui.column(gap: 10.0, padding: 12.0, scroll: true, children: [header, vpNode, ctrlPanel])
 
 _unitResultRow(lbl: String, valueText: String, accent: String) -> Map:
   return ui.box(bg: "#FFFFFF", borderColor: "#E2E8F0", borderWidth: 1.0, radius: 14.0, px: 14.0, py: 12.0, child: ui.row(gap: 8.0, align: "between", crossAlign: "center", children: [ui.expanded(child: ui.text(lbl, size: 13.0, bold: true, color: "#334155", maxLines: 1)), ui.text(valueText, size: 16.0, bold: true, color: accent, tabular: true, maxLines: 1)]))
@@ -201,7 +301,7 @@ _buildSettingsScreen(data: Map, isDesktop: bool) -> Map:
 
   card1 = ui.card(title: _tr(data, "اللغة والزوايا والدقة", "Language, Angles & Precision"), body: ui.column(gap: 8.0, children: [tAr, tDeg, ui.text(_tr(data, "عدد الخانات العشرية:", "Decimal Precision:"), size: 12.5, bold: true, color: "#475569"), precRow]))
   card2 = ui.card(title: _tr(data, "حركات التنقل بين الشاشات", "Screen Transitions (ui.transition)"), subtitle: _tr(data, "جرّب حركات فلاتر الجاهزة أو الانتقال المخصّص من المطوّر", "Choose built-in Flutter transitions or developer custom animation"), body: trRow)
-  card3 = ui.card(title: _tr(data, "عن آلة قدس العلمية (.qapp)", "About Quds Prism Calc (.qapp)"), body: ui.column(gap: 6.0, children: [ui.listTile(title: _tr(data, "الواجهة والتصميم", "Light Mode UI"), subtitle: _tr(data, "واجهة نهارية فاتحة متجاوبة للجوال وسطح المكتب", "Radiant light theme responsive for Mobile & Desktop"), icon: "sparkle"), ui.listTile(title: _tr(data, "التخزين المحلي الدائم", "Persistent Storage"), subtitle: "quds:storage · QAPP1 · Ed25519 Signed", icon: "shield")]))
+  card3 = ui.card(title: _tr(data, "عن آلة قدس العلمية v2.0 (.qapp)", "About Quds Prism Calc v2.0 (.qapp)"), body: ui.column(gap: 6.0, children: [ui.listTile(title: _tr(data, "محلل المعادلات من pub.dev", "pub.dev Formula Engine"), subtitle: "package:quds_formula_parser ^0.1.0 (bundled in .qapp)", icon: "science"), ui.listTile(title: _tr(data, "الرسوم 2D و 3D العامة", "Generic 2D & 3D Graphics"), subtitle: "quds:ui (ui.canvas + ui.viewport3d) · Light Mode", icon: "sparkle"), ui.listTile(title: _tr(data, "التخزين المحلي الدائم", "Persistent Storage"), subtitle: "quds:storage · QAPP1 · Ed25519 Signed", icon: "shield")]))
 
   return ui.column(gap: 12.0, padding: if isDesktop: 20.0 else: 14.0, scroll: true, children: [ui.heading(_tr(data, "الإعدادات والتخصيص", "Settings & Personalization"), level: 2), card1, card2, card3])
 
@@ -216,22 +316,25 @@ buildAppRoot(data: Map) -> Map:
   vpW = data["_width"] ?? 390.0
   isDesktop = vpW >= 740.0
   scr = "{data["screen"] ?? "calc"}"
-  rawScreen = if scr == "units": _buildUnitsScreen(data, isDesktop) else if scr == "history": _buildHistoryScreen(data, isDesktop) else if scr == "settings": _buildSettingsScreen(data, isDesktop) else: _buildCalcScreen(data, isDesktop)
+  rawScreen = if scr == "graph2d": _buildGraph2DScreen(data, isDesktop) else if scr == "graph3d": _buildGraph3DScreen(data, isDesktop) else if scr == "units": _buildUnitsScreen(data, isDesktop) else if scr == "history": _buildHistoryScreen(data, isDesktop) else if scr == "settings": _buildSettingsScreen(data, isDesktop) else: _buildCalcScreen(data, isDesktop)
   animatedScreen = _wrapTransition(data, scr, rawScreen)
 
   if isDesktop:
     n0 = _navItem(data, "calc", "الحاسبة العلمية", "Scientific Calc", "calculate", true)
-    n1 = _navItem(data, "units", "محوّل الوحدات", "Unit Converter", "swap", true)
-    n2 = _navItem(data, "history", "سجل العمليات", "History Tape", "history", true)
-    n3 = _navItem(data, "settings", "الإعدادات", "Settings", "settings", true)
+    n1 = _navItem(data, "graph2d", "رسم دوال 2D", "2D Graphing", "chart", true)
+    n2 = _navItem(data, "graph3d", "رسم أسطح 3D", "3D Surfaces", "cube", true)
+    n3 = _navItem(data, "units", "محوّل الوحدات", "Unit Converter", "swap", true)
+    n4 = _navItem(data, "history", "سجل العمليات", "History Tape", "history", true)
+    n5 = _navItem(data, "settings", "الإعدادات", "Settings", "settings", true)
     brand = ui.row(gap: 8.0, crossAlign: "center", children: [ui.icon("science", size: 22.0, color: "#2563EB"), ui.expanded(child: ui.text(_tr(data, "آلة قدس العلمية", "Quds Prism Calc"), size: 16.0, bold: true, color: "#0F172A", maxLines: 1))])
-    sideCol = ui.column(gap: 8.0, mainSize: "max", children: [brand, ui.badge(label: _tr(data, "وضع نهاري فاتح · .qapp", "Light Mode · .qapp"), tone: "accent"), ui.divider(height: 16.0), n0, n1, n2, n3])
+    sideCol = ui.column(gap: 8.0, mainSize: "max", children: [brand, ui.badge(label: _tr(data, "v2.0 · 2D & 3D · pub.dev", "v2.0 · 2D & 3D · pub.dev"), tone: "accent"), ui.divider(height: 16.0), n0, n1, n2, n3, n4, n5])
     sidebar = ui.box(width: 244.0, bg: "#FFFFFF", borderColor: "#E2E8F0", borderWidth: 1.0, padding: 14.0, child: sideCol)
     return ui.page(theme: "light", rtl: data["ar"] == true, bg: "#F4F7FC", body: ui.row(mainSize: "max", crossAlign: "stretch", children: [sidebar, ui.expanded(child: animatedScreen)]))
 
   m0 = _navItem(data, "calc", "الحاسبة", "Calc", "calculate", false)
-  m1 = _navItem(data, "units", "الوحدات", "Units", "swap", false)
-  m2 = _navItem(data, "history", "السجل", "History", "history", false)
-  m3 = _navItem(data, "settings", "الإعدادات", "Settings", "settings", false)
-  bottomBar = ui.box(bg: "#FFFFFF", borderColor: "#E2E8F0", borderWidth: 1.0, px: 8.0, py: 6.0, child: ui.row(gap: 4.0, children: [m0, m1, m2, m3]))
+  m1 = _navItem(data, "graph2d", "رسم 2D", "2D", "chart", false)
+  m2 = _navItem(data, "graph3d", "رسم 3D", "3D", "cube", false)
+  m3 = _navItem(data, "units", "الوحدات", "Units", "swap", false)
+  m4 = _navItem(data, "settings", "الإعدادات", "Settings", "settings", false)
+  bottomBar = ui.box(bg: "#FFFFFF", borderColor: "#E2E8F0", borderWidth: 1.0, px: 6.0, py: 5.0, child: ui.row(gap: 3.0, children: [m0, m1, m2, m3, m4]))
   return ui.page(theme: "light", rtl: data["ar"] == true, bg: "#F4F7FC", bottomBar: bottomBar, body: animatedScreen)

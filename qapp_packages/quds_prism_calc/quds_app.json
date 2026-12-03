@@ -1,11 +1,11 @@
 {
   "id": "quds_prism_calc",
   "name": "Quds Prism Calc",
-  "nameAr": "آلة قدس العلمية",
-  "version": "1.0.0",
+  "nameAr": "آلة قدس العلمية والرسوم",
+  "version": "2.0.0",
   "author": "Quds Language Team",
-  "description": "Radiant light-mode multi-screen scientific calculator with unit converter, persisted storage, and smooth screen transitions.",
-  "descriptionAr": "آلة حاسبة علمية متألقة بواجهة فاتحة ومتعددة الشاشات مع محوّل وحدات وتخزين دائم وتنقلات سلسة.",
+  "description": "Radiant light-mode scientific calculator with interactive 2D multi-function graphing & 3D multi-surface visualization powered by pub.dev quds_formula_parser.",
+  "descriptionAr": "آلة حاسبة علمية متألقة مع رسم دوال ثنائية وثلاثية الأبعاد متعددة تفاعلية باستخدام مكتبة quds_formula_parser من pub.dev.",
   "category": "app",
   "accentColor": "#2563EB",
   "entryPoint": "main.quds",
@@ -14,6 +14,9 @@
   "supportedPlatforms": ["all"],
   "compactControls": false,
   "iconPath": "assets/icon.png",
+  "dependencies": {
+    "quds_formula_parser": "^0.1.0"
+  },
   "compatibility": {
     "minRuntime": "1.2.0",
     "maxRuntime": "<2.0.0",

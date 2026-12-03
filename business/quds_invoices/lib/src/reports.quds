@@ -62,27 +62,26 @@ class InvoiceReportsService:
       "items": rows
     engine = QudsReportEngine.fromXml(xml, fonts: fonts, userName: "Quds Invoices")
     laid = engine.layout(data)
-    return BuiltReport(
-      title: (if (arabic): ("فاتورة {invoice.invoiceNo}") else: ("Invoice {invoice.invoiceNo}")),
-      fileStem: invoice.invoiceNo,
-      engine: engine,
-      data: data,
-      layout: laid,
-      tafqeetText: tafqeet,
-    )
+    return BuiltReport:
+      title: (if arabic: "فاتورة {invoice.invoiceNo}" else: "Invoice {invoice.invoiceNo}")
+      fileStem: invoice.invoiceNo
+      engine: engine
+      data: data
+      layout: laid
+      tafqeetText: tafqeet
 
   buildSalesReport(stats: DashboardStats, invoices: List<InvoiceRecord>, categories: List<CategoryTotal>, arabic: bool) async -> BuiltReport:
     fonts = await loadFonts()
-    xml = (if (arabic): (_salesXmlAr()) else: (_salesXmlEn()))
+    xml = if arabic: _salesXmlAr() else: _salesXmlEn()
     tafqeet = tafqeetSar(stats.totalRevenue)
     invRows: List<Map<String, Object?>> = []
     for inv in invoices:
-      stAr = (if (inv.status == "paid"): ("مدفوعة") else: ("معلقة"))
+      stAr = if inv.status == "paid": "مدفوعة" else: "معلقة"
       row: Map<String, Object?> = map:
         "invoiceNo": inv.invoiceNo
         "customer": inv.customer
         "date": inv.date
-        "status": (if (arabic): (stAr) else: (inv.status))
+        "status": (if arabic: stAr else: inv.status)
         "total": inv.total
       invRows.add(row)
     catRows: List<Map<String, Object?>> = []
@@ -93,7 +92,7 @@ class InvoiceReportsService:
         "units": c.units
       catRows.add(crow)
     data: Map<String, Object?> = map:
-      "company": (if (arabic): ("متجر القدس للتقنية") else: ("Quds Tech Store"))
+      "company": (if arabic: "متجر القدس للتقنية" else: "Quds Tech Store")
       "totalRevenue": stats.totalRevenue
       "paidRevenue": stats.paidRevenue
       "invoiceCount": stats.invoiceCount
@@ -103,18 +102,17 @@ class InvoiceReportsService:
       "categories": catRows
     engine = QudsReportEngine.fromXml(xml, fonts: fonts, userName: "Quds Invoices")
     laid = engine.layout(data)
-    return BuiltReport(
-      title: (if (arabic): ("تقرير تحليل المبيعات") else: ("Sales Analytics Report")),
-      fileStem: "quds_sales_report",
-      engine: engine,
-      data: data,
-      layout: laid,
-      tafqeetText: tafqeet,
-    )
+    return BuiltReport:
+      title: (if arabic: "تقرير تحليل المبيعات" else: "Sales Analytics Report")
+      fileStem: "quds_sales_report"
+      engine: engine
+      data: data
+      layout: laid
+      tafqeetText: tafqeet
 
   buildInventoryReport(stats: DashboardStats, products: List<ProductItem>, arabic: bool) async -> BuiltReport:
     fonts = await loadFonts()
-    xml = (if (arabic): (_inventoryXmlAr()) else: (_inventoryXmlEn()))
+    xml = if arabic: _inventoryXmlAr() else: _inventoryXmlEn()
     tafqeet = tafqeetSar(stats.inventoryValue)
     prodRows: List<Map<String, Object?>> = []
     for p in products:
@@ -127,7 +125,7 @@ class InvoiceReportsService:
         "value": p.price * p.stock
       prodRows.add(row)
     data: Map<String, Object?> = map:
-      "company": (if (arabic): ("متجر القدس للتقنية") else: ("Quds Tech Store"))
+      "company": (if arabic: "متجر القدس للتقنية" else: "Quds Tech Store")
       "productCount": stats.productCount
       "lowStockCount": stats.lowStockCount
       "inventoryValue": stats.inventoryValue
@@ -135,14 +133,13 @@ class InvoiceReportsService:
       "products": prodRows
     engine = QudsReportEngine.fromXml(xml, fonts: fonts, userName: "Quds Invoices")
     laid = engine.layout(data)
-    return BuiltReport(
-      title: (if (arabic): ("تقرير جرد المخزون") else: ("Inventory Valuation Report")),
-      fileStem: "quds_inventory_report",
-      engine: engine,
-      data: data,
-      layout: laid,
-      tafqeetText: tafqeet,
-    )
+    return BuiltReport:
+      title: (if arabic: "تقرير جرد المخزون" else: "Inventory Valuation Report")
+      fileStem: "quds_inventory_report"
+      engine: engine
+      data: data
+      layout: laid
+      tafqeetText: tafqeet
 
   exportReport(report: BuiltReport, format: ReportExportFormat) async -> ExportedFileInfo:
     var bytes: Uint8List = Uint8List(0)
@@ -167,11 +164,10 @@ class InvoiceReportsService:
     await outDir.create(recursive: true)
     outFile = File("{outDir.path}/{report.fileStem}.{ext}")
     await outFile.writeAsBytes(bytes, flush: true)
-    return ExportedFileInfo(
-      formatLabel: formatName,
-      path: outFile.path,
-      sizeBytes: bytes.length,
-    )
+    return ExportedFileInfo:
+      formatLabel: formatName
+      path: outFile.path
+      sizeBytes: bytes.length
 
 _invoiceXmlAr() -> String = r'''
 <QudsReport name="ArabicInvoice" pageSize="A4" orientation="Portrait" direction="rtl" defaultFontFamily="Cairo" defaultFontSize="10">

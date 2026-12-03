@@ -145,23 +145,22 @@ class InvoiceDatabase:
       await db.execute("INSERT INTO invoice_items (invoice_id, sku, name, qty, unit_price) VALUES (?, ?, ?, ?, ?)", [invId, item.sku, item.name, item.qty, item.unitPrice])
       await db.execute("UPDATE products SET stock = CASE WHEN stock - ? < 0 THEN 0 ELSE stock - ? END WHERE sku = ?", [item.qty, item.qty, item.sku])
     await persist()
-    return InvoiceRecord(
-      id: invId,
-      invoiceNo: invNo,
-      customer: customer,
-      date: date,
-      status: status,
-      subtotal: subtotal,
-      vat: vat,
-      total: total,
-      items: items,
-    )
+    return InvoiceRecord:
+      id: invId
+      invoiceNo: invNo
+      customer: customer
+      date: date
+      status: status
+      subtotal: subtotal
+      vat: vat
+      total: total
+      items: items
 
   toggleInvoiceStatus(invoiceId: int) async -> void:
     res = await db.query("SELECT status FROM invoices WHERE id = ?", [invoiceId])
     if res.rows.isEmpty: return
     cur = "{res.rows[0][0]}"
-    next = (if (cur == "paid"): ("unpaid") else: ("paid"))
+    next = if cur == "paid": "unpaid" else: "paid"
     await db.execute("UPDATE invoices SET status = ? WHERE id = ?", [next, invoiceId])
     await persist()
 
@@ -174,11 +173,11 @@ class InvoiceDatabase:
     res = await db.query("SELECT COALESCE(p.category, 'عام') AS cat, SUM(ii.qty * ii.unit_price) AS rev, SUM(ii.qty) AS qty FROM invoice_items ii LEFT JOIN products p ON p.sku = ii.sku GROUP BY COALESCE(p.category, 'عام') ORDER BY rev DESC")
     totals: List<CategoryTotal> = []
     for row in res.rows:
-      totals.add(CategoryTotal(
-        category: "{row[0]}",
-        revenue: _asDouble(row[1]),
-        units: _asInt(row[2]),
-      ))
+      item = CategoryTotal:
+        category: "{row[0]}"
+        revenue: _asDouble(row[1])
+        units: _asInt(row[2])
+      totals.add(item)
     return totals
 
   loadDashboardStats() async -> DashboardStats:
@@ -186,15 +185,14 @@ class InvoiceDatabase:
     prodRes = await db.query("SELECT COUNT(*), COALESCE(SUM(CASE WHEN stock <= 5 THEN 1 ELSE 0 END), 0), COALESCE(SUM(price * stock), 0) FROM products")
     ir = invRes.rows[0]
     pr = prodRes.rows[0]
-    return DashboardStats(
-      invoiceCount: _asInt(ir[0]),
-      totalRevenue: _asDouble(ir[1]),
-      paidRevenue: _asDouble(ir[2]),
-      unpaidCount: _asInt(ir[3]),
-      productCount: _asInt(pr[0]),
-      lowStockCount: _asInt(pr[1]),
-      inventoryValue: _asDouble(pr[2]),
-    )
+    return DashboardStats:
+      invoiceCount: _asInt(ir[0])
+      totalRevenue: _asDouble(ir[1])
+      paidRevenue: _asDouble(ir[2])
+      unpaidCount: _asInt(ir[3])
+      productCount: _asInt(pr[0])
+      lowStockCount: _asInt(pr[1])
+      inventoryValue: _asDouble(pr[2])
 
   close() async -> void:
     await db.close()

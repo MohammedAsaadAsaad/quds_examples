@@ -54,14 +54,7 @@ class AddEntryDialogState extends State<AddEntryDialog>:
       setState(update)
 
   _submit() -> void:
-    outcome = widget.engine.addEntry(
-      titleController.text,
-      amountController.text,
-      kind,
-      category,
-      currency,
-      note: noteController.text,
-    )
+    outcome = widget.engine.addEntry(titleController.text, amountController.text, kind, category, currency, note: noteController.text)
     match outcome:
       Ok(value: _):
         widget.onSaved()

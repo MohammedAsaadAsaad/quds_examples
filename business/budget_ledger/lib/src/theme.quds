@@ -159,7 +159,4 @@ class AnimatedMoneyText extends StatelessWidget:
       tween: Tween<double>(end: target)
       duration: motionDuration(context, 520)
       curve: Curves.easeOutCubic
-      builder: (ctx: BuildContext, animatedCents: double, child: Widget?) -> Text(
-        moneyFromCents(animatedCents.round(), currency: currency).formatted(),
-        style: style,
-      )
+      builder: (ctx: BuildContext, animatedCents: double, child: Widget?) -> Text(moneyFromCents(animatedCents.round(), currency: currency).formatted(), style: style)

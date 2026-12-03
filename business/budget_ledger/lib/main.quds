@@ -502,11 +502,10 @@ class LedgerShellState extends State<LedgerShell>:
                   style: TextStyle(fontSize: 16.0, fontWeight: FontWeight.w800, color: Colors.white)
 
   _transactionsTab(context: BuildContext, wide: bool) -> Widget:
-    items = engine.filteredEntries(
-      query: searchQuery,
-      kindFilter: kindFilter,
-      categoryFilter: categoryFilter,
-    )
+    items = engine.filteredEntries:
+      query: searchQuery
+      kindFilter: kindFilter
+      categoryFilter: categoryFilter
     activeCat = categoryFilter
 
     listCard = if items.isEmpty:

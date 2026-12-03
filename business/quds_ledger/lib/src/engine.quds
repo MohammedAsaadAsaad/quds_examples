@@ -26,16 +26,15 @@ class LedgerEngine:
     centsVal = parsed.cents()
     guard centsVal > 0 else:
       return Error("Amount must be greater than zero.")
-    entry = LedgerEntry(
-      id: "tx-{_nextId}",
-      title: cleanTitle,
-      note: note.trim(),
-      cents: centsVal,
-      currency: currency,
-      kind: kind,
-      category: category,
-      dateIso: dateIso,
-    )
+    entry = LedgerEntry:
+      id: "tx-{_nextId}"
+      title: cleanTitle
+      note: note.trim()
+      cents: centsVal
+      currency: currency
+      kind: kind
+      category: category
+      dateIso: dateIso
     _nextId += 1
     entries.insert(0, entry)
     return Ok(entry)
@@ -53,11 +52,7 @@ class LedgerEngine:
     entries.insert(0, entry)
 
   # Sets or updates the monthly budget limit for [category].
-  setBudget(
-    category: Category,
-    amountText: String,
-    currency: Currency,
-  ) -> Result<BudgetLimit, String>:
+  setBudget(category: Category, amountText: String, currency: Currency) -> Result<BudgetLimit, String>:
     guard let parsed = parseMoney(amountText, currency: currency) else:
       return Error("Enter a valid numeric budget limit.")
     centsVal = parsed.cents()
@@ -144,13 +139,13 @@ class LedgerEngine:
       var status: BudgetStatus? = null
       if let lim = limit:
         status = evaluateStatus(catSum, lim)
-      summaries.add(CategorySummary(
-        category: cat,
-        spent: catSum,
-        share: share,
-        limit: limit,
-        status: status,
-      ))
+      summary = CategorySummary:
+        category: cat
+        spent: catSum
+        share: share
+        limit: limit
+        status: status
+      summaries.add(summary)
     # Sort descending by spent cents.
     summaries.sort((a: CategorySummary, b: CategorySummary) -> b.spent.cents().compareTo(a.spent.cents()))
     return summaries
@@ -165,11 +160,7 @@ class LedgerEngine:
     return alerts
 
   # Filters transactions by optional text query, kind, and category.
-  filteredEntries(
-    query: String = "",
-    kindFilter: EntryKind? = null,
-    categoryFilter: Category? = null,
-  ) -> List<LedgerEntry>:
+  filteredEntries(query: String = "", kindFilter: EntryKind? = null, categoryFilter: Category? = null) -> List<LedgerEntry>:
     needle = query.trim().toLowerCase()
     out: List<LedgerEntry> = []
     for entry in entries:
@@ -188,11 +179,10 @@ class LedgerEngine:
 
   # Serializes the full ledger state into JSON via @Json.
   exportJson() -> String:
-    snapshot = LedgerSnapshot(
-      displayCurrency: displayCurrency,
-      entries: List.of(entries),
-      budgets: List.of(budgets),
-    )
+    snapshot = LedgerSnapshot:
+      displayCurrency: displayCurrency
+      entries: List.of(entries)
+      budgets: List.of(budgets)
     return snapshot.toJsonString()
 
   # Restores ledger state from a JSON snapshot, returning the count of imported entries.

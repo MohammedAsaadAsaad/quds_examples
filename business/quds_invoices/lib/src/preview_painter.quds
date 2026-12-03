@@ -96,18 +96,15 @@ class ReportPagePainter extends CustomPainter:
     align = _textAlign(prim.align)
     direction = (if (prim.rtl): (TextDirection.rtl) else: (TextDirection.ltr))
     weight = (if (prim.font.bold): (FontWeight.w700) else: (FontWeight.w400))
-    tp = TextPainter(
-      text: TextSpan(
-        text: prim.text,
-        style: TextStyle(
-          fontFamily: "Cairo",
-          fontSize: prim.font.size,
-          fontWeight: weight,
-          color: Color(prim.color.argb),
-          height: 1.2,
-        ),
-      ),
-    )
+    tp = TextPainter:
+      text: TextSpan:
+        text: prim.text
+        style: TextStyle:
+          fontFamily: "Cairo"
+          fontSize: prim.font.size
+          fontWeight: weight
+          color: Color(prim.color.argb)
+          height: 1.2
     tp.textDirection = direction
     tp.textAlign = align
     tp.layout(minWidth: prim.contentRect.width, maxWidth: prim.contentRect.width)

@@ -135,7 +135,7 @@ QudsWorkspace _buildSkyKingdomAdventure3D() {
   "worlds": 5
 }''');
   ws.writeFile('main.quds', r'''
-# 🏃‍♂️ مغامرة المملكة الأفقية 3D — عالم أفقي ثلاثي الأبعاد متحرك!
+# 🏃‍♂️ مغامرة المملكة الأفقية 3D — 5 عوالم قصصية، 3 كاميرات سينمائية، إضاءة ديناميكية!
 use quds:engine3d as e3d
 use quds:game as game
 use quds:physics as phys
@@ -145,15 +145,27 @@ use dart:math as math
 clk = e3d.animate(fps: 60)
 ptr = e3d.pointer()
 st = e3d.store(
-  worldNum: 1, score: 0, coins: 0, lives: 3, jumpsLeft: 2, facing: 1.0,
+  worldNum: 1, score: 0, coins: 0, lives: 3, jumpsLeft: 2, facing: 1.0, camMode: 0,
   dashT: 0.0, shake: 0.0, sparkPts: [], sparkT: 0.0,
   coinGot: [false, false, false, false, false, false, false, false, false, false],
   crateHit: [false, false, false, false],
   mobAlive: [true, true, true, true],
   mobX: [11.0, 24.5, 39.0, 52.0],
   mobDir: [1.0, -1.0, 1.0, -1.0],
-  msg: "اسحب يميناً/يساراً للركض واضغط ⬆️ قفز — اضرب الصناديق الذهبية واسحق الوحوش من الأعلى!"
+  msg: "«الفصل 1 · مروج الصباح: اسحب للركض واقفز فوق الوحوش وصولاً لراية القلعة!»"
 )
+
+worldMeta(wn: int) -> List:
+  # [title, preset, grassCol, story]
+  if wn == 1:
+    return ["العالم 1 · مروج الفجر الخضراء", "adventure", "#15803D", "«انطلق عبر الجسور المعلقة نحو القلعة الشرقية — اجمع العملات واسحق الحراس!»"]
+  if wn == 2:
+    return ["العالم 2 · جسور الغروب الذهبي", "sunset", "#3F6212", "«شمس الغروب تضيء القناطر — استخدم الاندفاع لعبور الأنهار الواسعة!»"]
+  if wn == 3:
+    return ["العالم 3 · وادي القلاع الحمراء", "canyon", "#854D0E", "«حراس الوادي أسرع هنا — القفز المزدوج يحميك من السقوط!»"]
+  if wn == 4:
+    return ["العالم 4 · مملكة الشفق الساحر", "twilight", "#1E3A5F", "«فانوسك الذهبي ينير طريق الشفق — القلعة الكبرى على مرمى البصر!»"]
+  return ["العالم 5 · قصر النجوم السماوي", "space", "#312E81", "«الفصل الختامي فوق السحاب — ارفع راية النصر على القبة الذهبية!»"]
 
 w = phys.world("kingdom_3d", gravity: [0.0, -30.0, 0.0], damping: 0.99, substeps: 5)
 
@@ -168,11 +180,13 @@ goalX = 62.0
 
 buildWorld(wn: int):
   w.reset()
+  wm = worldMeta(wn)
+  gCol = wm[2]
   # Solid ground islands separated by scenic water ravines!
-  w.box("g_start", pos: [6.0, -0.5, 0.0], size: [26.0, 1.0, 6.0], fixed: true, friction: 0.65, tag: "ground", color: "#15803D", material: "grass")
-  w.box("g_mid1", pos: [26.5, -0.5, 0.0], size: [12.0, 1.0, 6.0], fixed: true, friction: 0.65, tag: "ground", color: "#15803D", material: "grass")
-  w.box("g_mid2", pos: [44.0, -0.5, 0.0], size: [14.0, 1.0, 6.0], fixed: true, friction: 0.65, tag: "ground", color: "#15803D", material: "grass")
-  w.box("g_end", pos: [60.5, -0.5, 0.0], size: [15.0, 1.0, 6.0], fixed: true, friction: 0.65, tag: "ground", color: "#15803D", material: "grass")
+  w.box("g_start", pos: [6.0, -0.5, 0.0], size: [26.0, 1.0, 6.0], fixed: true, friction: 0.65, tag: "ground", color: gCol, material: "grass")
+  w.box("g_mid1", pos: [26.5, -0.5, 0.0], size: [12.0, 1.0, 6.0], fixed: true, friction: 0.65, tag: "ground", color: gCol, material: "grass")
+  w.box("g_mid2", pos: [44.0, -0.5, 0.0], size: [14.0, 1.0, 6.0], fixed: true, friction: 0.65, tag: "ground", color: gCol, material: "grass")
+  w.box("g_end", pos: [60.5, -0.5, 0.0], size: [15.0, 1.0, 6.0], fixed: true, friction: 0.65, tag: "ground", color: gCol, material: "grass")
 
   # Brick platforms & floating wooden bridges
   w.box("br_1", pos: [9.0, 3.6, 0.0], size: [4.2, 0.8, 2.6], fixed: true, tag: "brick", color: "#B45309", material: "brick")
@@ -240,11 +254,18 @@ onDash():
     w.setVelocity("hero_body", [st.facing * 15.0, math.max(hb.vy, 5.5), 0.0])
     audio.sfx("laser")
 
+@e3d.on("cam", caption: "📷 كاميرا")
+onCam():
+  st.camMode = (st.camMode + 1) % 3
+  st.msg = if st.camMode == 0: "📷 كاميرا جانبية احترافية" else if st.camMode == 1: "📷 كاميرا سينمائية بزاوية 3/4" else: "📷 كاميرا حماسية قريبة"
+  audio.sfx("click")
+
 @e3d.on("reset", caption: "🔄 إعادة العالم")
 onReset():
   st.lives = 3
   buildWorld(st.worldNum)
-  st.msg = "عالم {st.worldNum}/5 — انطلق نحو راية القلعة!"
+  wmR = worldMeta(st.worldNum)
+  st.msg = wmR[3]
   audio.sfx("powerup")
 
 w.step(clk.dt)
@@ -270,7 +291,7 @@ if hy < -4.2:
     st.score = math.max(0, st.score - 200)
   w.setPos("hero_body", [math.max(-1.0, hx - 6.0), 3.5, 0.0])
   w.setVelocity("hero_body", [0.0, 0.0, 0.0])
-  st.msg = "🌊 سقطت في النهر! حاول القفز فوق الجسر المتحرك"
+  st.msg = "🌊 سقطت في النهر! اقفز فوق الجسر المتحرك أو استخدم الاندفاع"
 
 # Collect spinning 3D coins
 for ci in 0..<coinPos.length:
@@ -295,7 +316,7 @@ for bi in 0..<cratePos.length:
       st.shake = 0.22
       st.sparkPts = [[bp[0], bp[1] + 0.9, 0.0], [bp[0] + 0.5, bp[1] + 1.3, 0.2], [bp[0] - 0.5, bp[1] + 1.2, -0.2]]
       st.sparkT = 0.40
-      st.msg = "✨ صندوق كنز! +3 عملات و +250 نقطة!"
+      st.msg = "✨ صندوق كنز ملكي! +3 عملات و +250 نقطة!"
       audio.sfx("powerup")
 
 # Patrolling 3D creature enemies — STOMP from above to bounce & defeat!
@@ -320,12 +341,12 @@ for mi in 0..<4:
         st.shake = 0.25
         st.sparkPts = [[mx, 1.0, 0.0], [mx + 0.5, 1.5, 0.2], [mx - 0.5, 1.4, -0.2]]
         st.sparkT = 0.35
-        st.msg = "💥 سحقت الوحش بقفزة مثالية! +200"
+        st.msg = "💥 سحقت الحارس بقفزة مثالية! +200"
         audio.sfx("coin")
       else:
         w.setVelocity("hero_body", [-st.facing * 8.0, 8.5, 0.0])
         st.shake = 0.35
-        st.msg = "⚠️ اقفز فوق الوحوش من الأعلى لسحقها!"
+        st.msg = "⚠️ اقفز فوق الحراس من الأعلى لسحقهم!"
         audio.sfx("hit")
 
 # Reach the grand Fortress Flagpole to complete the World!
@@ -333,26 +354,48 @@ if hx >= goalX - 1.2:
   st.score += 600
   st.worldNum = if st.worldNum >= 5: 1 else: st.worldNum + 1
   buildWorld(st.worldNum)
-  st.msg = "🏆 وصلت إلى قلعة العالم! +600 — انتقال للعالم {st.worldNum}/5"
+  wmN = worldMeta(st.worldNum)
+  st.msg = "🏆 فتحت القلعة! +600 · {wmN[3]}"
   audio.sfx("success")
 
 # ============================================================================
-# RENDER VIBRANT HORIZONTAL 3D KINGDOM
+# RENDER VIBRANT HORIZONTAL 3D KINGDOM — Dynamic Sky, Pro Cameras & Lighting
 # ============================================================================
-s = e3d.scene("🏃‍♂️ مغامرة المملكة 3D — عالم {st.worldNum}/5", preset: "adventure")
+wm = worldMeta(st.worldNum)
+s = e3d.scene("🏃‍♂️ مغامرة المملكة 3D — {wm[0]}", preset: wm[1])
 if st.shake > 0.01:
   s.shake(st.shake)
 
-# Dynamic side-scrolling 3D perspective camera tracking our hero smoothly!
-camX = hx + 2.2
+# 3 Pro Camera Modes with directional lead & dash FOV boost
+camLead = st.facing * 2.2
 camY = 4.6 + phys.clamp(hy * 0.30, 0.0, 3.2)
-s.camera(pos: [camX, camY, -13.2], target: [camX + 1.2, 2.0 + hy * 0.22, 0.0], fov: 56.0)
+dashFov = if st.dashT > 0.0: 6.0 else: 0.0
+if st.camMode == 0:
+  s.camera(pos: [hx + camLead, camY, -13.4], target: [hx + camLead + st.facing * 1.4, 2.0 + hy * 0.22, 0.0], fov: 56.0 + dashFov)
+else if st.camMode == 1:
+  s.camera(pos: [hx - st.facing * 6.5, camY + 1.8, -12.6], target: [hx + st.facing * 4.2, 2.1 + hy * 0.20, 0.0], fov: 58.0 + dashFov)
+else:
+  s.camera(pos: [hx + camLead * 0.7, camY - 0.9, -9.6], target: [hx + camLead * 1.2, 1.8 + hy * 0.24, 0.0], fov: 62.0 + dashFov)
 
-# Shimmering blue river below the ravines + distant lush green valley hills
+# Dynamic Point Lights: Hero Lantern/Dash Aura + Golden Castle Torchlight
+s.light(pos: [hx, hy + 2.2, -1.8], color: if st.dashT > 0.0: "#38BDF8" else: "#FEF08A", intensity: 1.5, radius: 14.0)
+if (goalX - hx).abs() < 32.0:
+  s.light(pos: [goalX + 4.2, 7.2, -2.5], color: "#F59E0B", intensity: 2.0, radius: 22.0)
+
+# Shimmering river below ravines + distant lush valley terrace
 s.plane("river_water", pos: [30.0, -2.2, 0.0], size: [120.0, 26.0], color: "#0284C7", gridStep: 4.0, material: "water", roughness: 0.14)
-s.plane("far_meadow", pos: [30.0, -0.6, 12.0], size: [125.0, 20.0], color: "#15803D", gridStep: 4.5, material: "grass", roughness: 0.82)
+s.plane("far_meadow", pos: [30.0, -0.6, 12.0], size: [125.0, 20.0], color: wm[2], gridStep: 4.5, material: "grass", roughness: 0.82)
 
-# Sync solid grass islands, brick platforms & moving wooden bridges (excluding hidden hero box)
+# Distant royal stone aqueduct arches for cinematic depth parallax
+archXs = [6.0, 22.0, 38.0, 54.0]
+for ai in 0..<archXs.length:
+  ax = archXs[ai]
+  if (ax - hx).abs() < 34.0:
+    s.box("aq_l_{ai}", pos: [ax - 2.6, 2.5, 8.8], size: [1.1, 6.2, 1.1], color: "#475569", material: "stone", castShadow: false)
+    s.box("aq_r_{ai}", pos: [ax + 2.6, 2.5, 8.8], size: [1.1, 6.2, 1.1], color: "#475569", material: "stone", castShadow: false)
+    s.box("aq_t_{ai}", pos: [ax, 5.4, 8.8], size: [6.4, 1.0, 1.2], color: "#64748B", material: "stone", castShadow: false)
+
+# Sync solid grass islands, brick platforms & moving wooden bridges
 for body in w.bodies():
   if body.id != "hero_body" and body.tag != "pipe":
     s.box(body.id, pos: [body.x, body.y, body.z], size: [body.w, body.h, body.d], color: body.color, material: body.material, castShadow: false)
@@ -378,7 +421,7 @@ for bi in 0..<cratePos.length:
   if (bp[0] - hx).abs() < 24.0:
     hit = st.crateHit[bi]
     bob = if hit: 0.0 else: math.sin(clk.t * 4.0 + bi) * 0.10
-    s.box("crate_{bi}", pos: [bp[0], bp[1] + bob, 0.0], size: [1.05, 1.05, 1.05], color: if hit: "#78716C" else: "#F59E0B", emissive: if hit: 0.0 else: 0.22, material: "crate")
+    s.box("crate_{bi}", pos: [bp[0], bp[1] + bob, 0.0], size: [1.05, 1.05, 1.05], color: if hit: "#78716C" else: "#F59E0B", emissive: if hit: 0.0 else: 0.28, material: "crate")
 
 # Spinning 3D Golden Coins!
 for ci in 0..<coinPos.length:
@@ -387,31 +430,40 @@ for ci in 0..<coinPos.length:
     if (cp[0] - hx).abs() < 24.0:
       game.coin(s, "coin_{ci}", pos: [cp[0], cp[1] + math.sin(clk.t * 3.8 + ci) * 0.18, 0.0], rot: [0.0, clk.t * 3.4 + ci, 0.0], color: "#FACC15", accent: "#D97706")
 
-# Patrolling 3D Enemies
+# Articulated Patrolling 3D Guardian Enemies with glowing eyes & golden horns
 for mi in 0..<4:
   if st.mobAlive[mi] and (st.mobX[mi] - hx).abs() < 24.0:
     mx = st.mobX[mi]
+    md = st.mobDir[mi]
     hop = math.sin(clk.t * 8.0 + mi).abs() * 0.22
-    s.sphere("mob_{mi}", pos: [mx, 0.55 + hop, 0.0], radius: 0.55, color: "#9333EA", accent: "#C084FC", material: "glossy")
+    s.sphere("mob_{mi}", pos: [mx, 0.55 + hop, 0.0], radius: 0.56, color: "#7E22CE", accent: "#C084FC", material: "glossy")
+    s.box("mob_eye_{mi}", pos: [mx + md * 0.42, 0.68 + hop, -0.22], size: [0.22, 0.16, 0.36], color: "#FEF08A", emissive: 0.85, castShadow: false)
+    s.box("mob_cr_{mi}", pos: [mx, 1.15 + hop, 0.0], size: [0.46, 0.20, 0.46], color: "#F59E0B", material: "metal", castShadow: false)
 
-# Grand Summit Fortress & Flagpole at the end of the World!
-if (goalX - hx).abs() < 28.0:
-  s.cylinder("goal_pole", pos: [goalX, 3.5, 0.0], radius: 0.10, height: 7.0, color: "#E2E8F0", material: "metal", metallic: 0.9)
-  s.box("goal_flag", pos: [goalX + 0.85, 6.2, math.sin(clk.t * 5.0) * 0.16], size: [1.6, 0.95, 0.10], color: "#EF4444", emissive: 0.35, material: "felt")
-  s.box("castle_main", pos: [goalX + 4.2, 2.2, 0.0], size: [4.8, 4.4, 4.2], color: "#64748B", material: "brick")
-  s.box("castle_top", pos: [goalX + 4.2, 5.1, 0.0], size: [3.2, 1.8, 3.0], color: "#475569", material: "brick")
-  s.box("castle_door", pos: [goalX + 2.5, 1.1, -2.12], size: [1.4, 2.2, 0.14], color: "#0F172A", material: "wood")
+# Grand Summit Twin-Tower Fortress, Golden Dome & Flagpole!
+if (goalX - hx).abs() < 30.0:
+  s.cylinder("goal_pole", pos: [goalX, 3.6, 0.0], radius: 0.10, height: 7.2, color: "#E2E8F0", material: "metal", metallic: 0.9)
+  s.box("goal_flag", pos: [goalX + 0.85, 6.4, math.sin(clk.t * 5.0) * 0.16], size: [1.65, 0.98, 0.10], color: "#EF4444", emissive: 0.38, material: "felt")
+  s.box("castle_main", pos: [goalX + 4.4, 2.2, 0.0], size: [5.2, 4.4, 4.4], color: "#64748B", material: "brick")
+  s.box("castle_tl", pos: [goalX + 2.0, 3.2, -1.8], size: [1.4, 6.4, 1.4], color: "#475569", material: "brick")
+  s.box("castle_tr", pos: [goalX + 6.8, 3.2, -1.8], size: [1.4, 6.4, 1.4], color: "#475569", material: "brick")
+  s.sphere("castle_dome", pos: [goalX + 4.4, 5.2, 0.0], radius: 1.75, color: "#F59E0B", accent: "#FDE047", emissive: 0.25, material: "metal", metallic: 0.88)
+  s.box("castle_door", pos: [goalX + 4.4, 1.1, -2.24], size: [1.5, 2.2, 0.14], color: "#0F172A", material: "wood")
+  s.particle(pos: [goalX + 2.0, 6.65, -1.8], size: 0.36, color: "#F97316", glow: true)
+  s.particle(pos: [goalX + 6.8, 6.65, -1.8], size: 0.36, color: "#F97316", glow: true)
 
-# Our Animated 3D Adventurer Hero!
+# Our Animated 3D Adventurer Hero + Dash Wind Trail!
 heroYaw = if st.facing > 0.0: 1.45 else: -1.45
 runTilt = if vx.abs() > 1.0: math.sin(clk.t * 14.0) * 0.12 else: 0.0
 game.hero(s, "hero_3d", pos: [hx, hy, 0.0], rot: [runTilt, heroYaw, 0.0], scale: 1.05, color: "#EF4444", accent: "#DC2626")
+if st.dashT > 0.0:
+  s.particle(pos: [hx - st.facing * 0.85, hy + 0.4, 0.0], size: 0.36, color: "#38BDF8", glow: true)
 
 if st.sparkT > 0.0 and st.sparkPts.length > 0:
   s.particles(st.sparkPts, size: 0.28, color: "#FDE047", glow: true)
 
 s.overlay(
-  title: "🏃‍♂️ العالم {st.worldNum}/5  |  النقاط: {st.score}  |  العملات: {st.coins}  |  ❤️ {st.lives}",
+  title: "🏃‍♂️ {wm[0]}  |  النقاط: {st.score}  |  العملات: {st.coins}  |  ❤️ {st.lives}",
   subtitle: st.msg,
   subtitleColor: "#FEF08A",
   stats: [["العالم", "{st.worldNum} / 5", "#EF4444"], ["العملات", st.coins, "#FACC15"], ["النقاط", st.score, "#22C55E"]]
@@ -432,7 +484,7 @@ QudsWorkspace _buildOpenRallyWorld3D() {
   "tours": 5
 }''');
   ws.writeFile('main.quds', r'''
-# 🚙 عالم القيادة المفتوح 3D — خريطة مفتوحة بالكامل بفيزياء quds:physics!
+# 🚙 عالم القيادة المفتوح 3D — 5 جولات زمنية، 3 كاميرات احترافية، إضاءة ديناميكية!
 use quds:engine3d as e3d
 use quds:game as game
 use quds:physics as phys
@@ -442,10 +494,22 @@ use dart:math as math
 clk = e3d.animate(fps: 60)
 ptr = e3d.pointer()
 st = e3d.store(
-  tour: 1, score: 0, gates: 0, yaw: 0.0, nitro: 100.0, boostT: 0.0,
+  tour: 1, score: 0, gates: 0, yaw: 0.0, nitro: 100.0, boostT: 0.0, camMode: 0,
   targetIdx: 0, sparkPts: [], sparkT: 0.0,
-  msg: "اسحب للتوجيه والقيادة الحرة في الوادي المفتوح — اعبر البوابات الذهبية واقفز فوق المنحدرات!"
+  msg: "🎙️ الملاح: أهلاً بك في رالي الوادي! اسحب للتوجيه واعبر البوابات الذهبية"
 )
+
+tourMeta(t: int) -> List:
+  # [name, preset, groundCol, story]
+  if t == 1:
+    return ["جولة 1 · وادي الصباح الأخضر", "meadow", "#1B8A43", "🎙️ الملاح: انطلق في وادي الصباح — استخدم المنحدرات للقفزات الهوائية!"]
+  if t == 2:
+    return ["جولة 2 · أخدود الرمال الحمراء", "canyon", "#854D0E", "🎙️ الملاح: طريق الأخدود وعر — شغّل التيربو عند الخطوط المستقيمة!"]
+  if t == 3:
+    return ["جولة 3 · سباق الغروب الذهبي", "sunset", "#3F6212", "🎙️ الملاح: الشمس تغيب خلف الأقواس — حافظ على اندفاعك عبر البوابات!"]
+  if t == 4:
+    return ["جولة 4 · سباق الشفق الأزرق", "twilight", "#1E3A5F", "🎙️ الملاح: المصابيح الأمامية مشتعلة — اتبع منارة البوابة الذهبية!"]
+  return ["جولة 5 · بطولة النيون الليلية", "cyber", "#0F172A", "🎙️ الملاح: الجولة الختامية! أطلق العنان للنيترو نحو كأس الرالي!"]
 
 world = phys.world("open_rally_3d", gravity: [0.0, -24.0, 0.0], damping: 0.96, substeps: 5, bounds: [-40.0, 40.0, 0.0, 22.0, -40.0, 40.0])
 
@@ -478,6 +542,7 @@ onNitro():
     st.boostT = 1.4
     st.nitro -= 30.0
     world.applyImpulse("rally_car", [math.sin(st.yaw) * 28.0, 0.0, math.cos(st.yaw) * 28.0])
+    st.msg = "🔥 انطلاق التيربو الأقصى!"
     audio.sfx("laser")
 
 @e3d.on("hop", caption: "⬆️ قفزة هوائية")
@@ -486,6 +551,12 @@ onHop():
   if cb != null and (cb.grounded or cb.y < 1.3):
     world.applyImpulse("rally_car", [0.0, 21.0, 0.0])
     audio.sfx("jump")
+
+@e3d.on("cam", caption: "📷 كاميرا")
+onCam():
+  st.camMode = (st.camMode + 1) % 3
+  st.msg = if st.camMode == 0: "📷 كاميرا مطاردة ديناميكية" else if st.camMode == 1: "📷 كاميرا منخفضة سريعة" else: "📷 كاميرا سينمائية بانورامية"
+  audio.sfx("click")
 
 @e3d.on("reset", caption: "🔄 إعادة")
 onReset():
@@ -509,7 +580,7 @@ if car != null:
     if (car.x - rp[0]).abs() < 2.2 and (car.z - rp[1]).abs() < 2.2 and car.speed > 5.0 and car.y < 1.6:
       world.applyImpulse("rally_car", [0.0, 16.5, 0.0])
       st.score += 75
-      st.msg = "🚀 قفزة هوائية رائعة! +75"
+      st.msg = "🚀 قفزة هوائية مذهلة فوق المنحدر! +75"
       audio.sfx("jump")
 
 world.step(clk.dt)
@@ -531,27 +602,47 @@ if (cx - cp[0]).abs() < 3.0 and (cz - cp[1]).abs() < 3.0:
   if st.gates % 6 == 0:
     st.tour = if st.tour >= 5: 1 else: st.tour + 1
     st.score += 500
-    st.msg = "🏆 أكملت جولة الوادي المفتوح! +500 — الجولة {st.tour}/5"
+    nextMeta = tourMeta(st.tour)
+    st.msg = "🏆 أكملت الجولة! +500 · {nextMeta[3]}"
     audio.sfx("success")
   else:
-    st.msg = "✨ عبرت البوابة! اتجه للبوابة الذهبية التالية (+250)"
+    st.msg = "✨ عبرت البوابة #{st.gates}! (+250 · شحن نيترو +35%)"
     audio.sfx("coin")
 
 # ============================================================================
-# RENDER 3D OPEN VALLEY WORLD
+# RENDER 3D OPEN VALLEY WORLD — Dynamic Sky, Pro Cameras & Point Lighting
 # ============================================================================
-s = e3d.scene("🚙 عالم القيادة المفتوح 3D — جولة {st.tour}/5", preset: "meadow")
+tm = tourMeta(st.tour)
+s = e3d.scene("🚙 رالي الوادي 3D — {tm[0]}", preset: tm[1])
 dirX = math.sin(st.yaw)
 dirZ = math.cos(st.yaw)
-s.camera(pos: [cx - dirX * 10.5, cy + 5.0, cz - dirZ * 10.5], target: [cx + dirX * 6.0, cy + 1.1, cz + dirZ * 6.0], fov: 62.0)
+dynFov = 60.0 + phys.clamp(cspd * 0.45, 0.0, 9.0) + (if st.boostT > 0.0: 5.0 else: 0.0)
+if st.camMode == 0:
+  s.camera(pos: [cx - dirX * 10.6, cy + 4.9, cz - dirZ * 10.6], target: [cx + dirX * 6.5, cy + 1.1, cz + dirZ * 6.5], fov: dynFov)
+else if st.camMode == 1:
+  s.camera(pos: [cx - dirX * 6.6, cy + 2.35, cz - dirZ * 6.6], target: [cx + dirX * 10.0, cy + 0.9, cz + dirZ * 10.0], fov: dynFov + 4.0)
+else:
+  s.camera(pos: [cx - dirX * 16.5, cy + 12.2, cz - dirZ * 16.5], target: [cx + dirX * 4.0, cy + 0.5, cz + dirZ * 4.0], fov: 56.0)
 
-# Vast green valley floor + shimmering central lake + cross asphalt roads
-s.plane("valley_grass", pos: [0.0, 0.0, 0.0], size: [92.0, 92.0], color: "#1B8A43", gridStep: 6.0, material: "grass", roughness: 0.82)
+# Dynamic car headlights & checkpoint beacon point lights
+s.light(pos: [cx + dirX * 4.2, cy + 1.6, cz + dirZ * 4.2], color: if st.boostT > 0.0: "#FDE047" else: "#E0F2FE", intensity: 1.6, radius: 18.0)
+nextCp = checkpoints[st.targetIdx % checkpoints.length]
+s.light(pos: [nextCp[0], 3.8, nextCp[1]], color: "#FACC15", intensity: 1.9, radius: 22.0)
+
+# Vast valley floor + shimmering central lake + lakeside pier + cross asphalt roads
+s.plane("valley_grass", pos: [0.0, 0.0, 0.0], size: [94.0, 94.0], color: tm[2], gridStep: 6.0, material: "grass", roughness: 0.82)
 s.plane("valley_lake", pos: [0.0, 0.04, 0.0], size: [11.5, 11.5], color: "#0284C7", gridStep: 3.0, material: "water", roughness: 0.14)
-s.plane("road_ns", pos: [0.0, 0.02, 0.0], size: [5.2, 80.0], color: "#1E293B", gridStep: 6.0, material: "asphalt", roughness: 0.80)
-s.plane("road_ew", pos: [0.0, 0.02, 0.0], size: [80.0, 5.2], color: "#1E293B", gridStep: 6.0, material: "asphalt", roughness: 0.80)
+s.box("lake_pier", pos: [0.0, 0.22, -6.4], size: [2.6, 0.25, 3.6], color: "#92400E", material: "wood")
+s.plane("road_ns", pos: [0.0, 0.02, 0.0], size: [5.4, 82.0], color: "#1E293B", gridStep: 6.0, material: "asphalt", roughness: 0.80)
+s.plane("road_ew", pos: [0.0, 0.02, 0.0], size: [82.0, 5.4], color: "#1E293B", gridStep: 6.0, material: "asphalt", roughness: 0.80)
 
-# Wooden stunt jump ramps
+# Monumental Stone Canyon Arches spanning the main avenue
+for az in [-24.0, 24.0]:
+  s.box("arch_l_{az}", pos: [-3.8, 3.2, az], size: [1.2, 6.4, 1.4], color: "#78716C", material: "stone")
+  s.box("arch_r_{az}", pos: [3.8, 3.2, az], size: [1.2, 6.4, 1.4], color: "#78716C", material: "stone")
+  s.box("arch_t_{az}", pos: [0.0, 6.2, az], size: [9.0, 1.1, 1.5], color: "#B45309", accent: "#F59E0B", material: "brick")
+
+# Wooden stunt jump ramps with glowing chevron stripes
 for ri in 0..<ramps.length:
   rp = ramps[ri]
   s.box("ramp_{ri}", pos: [rp[0], 0.35, rp[1]], rot: [-0.22, 0.0, 0.0], size: [3.6, 0.45, 4.2], color: "#B45309", accent: "#F59E0B", material: "wood", roughness: 0.32)
@@ -566,13 +657,17 @@ for ti in 0..<trees.length:
 for rk in world.bodies(tag: "rock"):
   s.box(rk.id, pos: [rk.x, rk.y, rk.z], size: [rk.w, rk.h, rk.d], color: rk.color, material: "stone")
 
-# Active Checkpoint Golden Ring + Tall Light Beacon
-nextCp = checkpoints[st.targetIdx % checkpoints.length]
-s.ring("cp_ring", pos: [nextCp[0], 2.2, nextCp[1]], radius: 2.3, thickness: 0.28, rot: [0.0, clk.t * 2.2, 0.0], color: "#FACC15", accent: "#F59E0B", emissive: 0.8, glow: true, material: "metal", metallic: 0.92)
-s.billboard("🏁 الهدف", pos: [nextCp[0], 5.2, nextCp[1]], color: "#FEF08A", size: 13.0)
+# Active Checkpoint Golden Ring + Twin Light Pylons + Sky Beacon
+s.cylinder("cp_pl", pos: [nextCp[0] - 2.6, 2.2, nextCp[1]], radius: 0.18, height: 4.4, color: "#F59E0B", emissive: 0.35, material: "metal")
+s.cylinder("cp_pr", pos: [nextCp[0] + 2.6, 2.2, nextCp[1]], radius: 0.18, height: 4.4, color: "#F59E0B", emissive: 0.35, material: "metal")
+s.ring("cp_ring", pos: [nextCp[0], 2.2, nextCp[1]], radius: 2.3, thickness: 0.28, rot: [0.0, clk.t * 2.2, 0.0], color: "#FACC15", accent: "#F59E0B", emissive: 0.85, glow: true, material: "metal", metallic: 0.92)
+s.billboard("🏁 البوابة الذهبية", pos: [nextCp[0], 5.4, nextCp[1]], color: "#FEF08A", size: 13.0)
 
-# Hero 3D Rally Car + live guide dot pointing toward next gate!
+# Hero 3D Rally Car + Nitro Flame Exhaust / Dust + Waypoint Guide Dot
 game.car(s, "hero_rally", pos: [cx, math.max(0.05, cy - 0.80), cz], rot: [0.0, st.yaw, -(ptr.x * 0.14)], scale: 1.15, color: if st.boostT > 0.0: "#FACC15" else: "#EF4444", accent: "#F8FAFC", glow: st.boostT > 0.0)
+if st.boostT > 0.0 or cspd > 6.5:
+  exCol = if st.boostT > 0.0: "#F97316" else: "#CBD5E1"
+  s.particle(pos: [cx - dirX * 2.1, cy - 0.35, cz - dirZ * 2.1], size: if st.boostT > 0.0: 0.42 else: 0.24, color: exCol, glow: st.boostT > 0.0)
 gdx = nextCp[0] - cx
 gdz = nextCp[1] - cz
 gLen = math.sqrt(gdx * gdx + gdz * gdz) + 0.001
@@ -582,7 +677,7 @@ if st.sparkT > 0.0 and st.sparkPts.length > 0:
   s.particles(st.sparkPts, size: 0.35, color: "#FDE047", glow: true)
 
 s.overlay(
-  title: "🚙 جولة {st.tour}/5  |  البوابات: {st.gates}  |  النقاط: {st.score}",
+  title: "🚙 {tm[0]}  |  البوابات: {st.gates}  |  النقاط: {st.score}",
   subtitle: st.msg,
   subtitleColor: "#FEF08A",
   bar: ["⚡ نيترو", st.nitro, 100.0, "#38BDF8"],

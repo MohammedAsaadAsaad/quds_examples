@@ -1,6 +1,8 @@
 // ignore_for_file: avoid_relative_lib_imports
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:quds/editor_engine.dart';
 import 'package:quds/interpreter.dart';
 import '../.dart_tool/quds/out/lib/arcade_catalog.dart';
 import '../.dart_tool/quds/out/lib/game_project_packager.dart';
@@ -75,6 +77,59 @@ void main() {
   });
 
   test(
+      'Every .quds file across all 12 hydrated game projects analyzes with ZERO QudsEditorEngine errors',
+      () {
+    final catalog = buildQudsArcadeCatalog();
+    var analyzedFiles = 0;
+
+    for (final game in catalog) {
+      QudsWorkspace base;
+      if (game.isHorizonFlagship) {
+        base = QudsWorkspace(
+          name: 'quds_horizon_3d',
+          entryPoint: 'quds/baseline/main.quds',
+        );
+        const horizonFiles = [
+          'quds/baseline/main.quds',
+          'quds/baseline/hud.quds',
+          'quds/ota_releases/v1_1_0/main.quds',
+          'quds/ota_releases/v1_1_0/hud.quds',
+          'quds/ota_releases/v1_2_0/main.quds',
+          'quds/ota_releases/v1_2_0/hud.quds',
+        ];
+        for (final rel in horizonFiles) {
+          final f = File('../quds_horizon_3d/$rel');
+          expect(f.existsSync(), isTrue, reason: 'Missing Horizon file: $rel');
+          base.writeFile(rel, f.readAsStringSync());
+        }
+      } else {
+        base = game.template!.builder();
+      }
+
+      final full = hydrateFullGameProject(game, base);
+      final engine = QudsEditorEngine(workspace: full);
+
+      for (final entry in full.files.entries) {
+        if (!entry.key.endsWith('.quds')) continue;
+        analyzedFiles++;
+        final analysis = engine.analyze(entry.value, file: entry.key);
+        final errors = analysis.diagnostics
+            .where((d) => d.severity == QudsDiagnosticSeverity.error)
+            .toList();
+        expect(
+          errors,
+          isEmpty,
+          reason:
+              '${game.id} -> ${entry.key} has editor errors: ${errors.map((e) => 'L${e.line}:${e.code} ${e.message}').join('; ')}',
+        );
+      }
+    }
+
+    // Verify we checked substantial coverage across all 12 games
+    expect(analyzedFiles, greaterThanOrEqualTo(30));
+  });
+
+  test(
       'Pure-Quds project packager exports valid signed .qpkg, standalone .zip & .qproj and round-trips into a playable game',
       () async {
     final catalog = buildQudsArcadeCatalog();
@@ -103,7 +158,8 @@ void main() {
     expect(importedQpkg.entry.id, 'rpg_quds_knight_3d');
     expect(importedQpkg.entry.isImported, isTrue);
     expect(importedQpkg.workspace.files.containsKey('pubspec.yaml'), isTrue);
-    expect(importedQpkg.workspace.files.containsKey('rpg/chapters.quds'), isTrue);
+    expect(
+        importedQpkg.workspace.files.containsKey('rpg/chapters.quds'), isTrue);
 
     // Verify imported .qpkg game executes cleanly
     final session = QudsSession(
@@ -163,26 +219,31 @@ void main() {
     expect(find.byKey(const Key('spotlight_quds_horizon_3d')), findsOneWidget);
     await tester.tap(find.byKey(const Key('filter_cat_worlds3d')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('game_card_game_3d_pro_billiards')), findsOneWidget);
+    expect(find.byKey(const Key('game_card_game_3d_pro_billiards')),
+        findsOneWidget);
 
     await tester.tap(find.byKey(const Key('filter_cat_worlds2d')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('game_card_game_prism_laser_citadel')), findsOneWidget);
+    expect(find.byKey(const Key('game_card_game_prism_laser_citadel')),
+        findsOneWidget);
 
     // 2. Switch to Projects IDE tab & open Knight 3D in full Project Explorer + Editor
     await tester.tap(find.byKey(const Key('nav_studio')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('studio_row_rpg_quds_knight_3d')), findsOneWidget);
+    expect(
+        find.byKey(const Key('studio_row_rpg_quds_knight_3d')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('studio_open_rpg_quds_knight_3d')));
     await tester.pumpAndSettle();
 
     // Verify full standalone project files inside hierarchical Project Explorer
     expect(find.byKey(const Key('explorer_file_pubspec.yaml')), findsOneWidget);
-    expect(find.byKey(const Key('explorer_file_quds_game.json')), findsOneWidget);
+    expect(
+        find.byKey(const Key('explorer_file_quds_game.json')), findsOneWidget);
     expect(find.byKey(const Key('explorer_file_README.md')), findsOneWidget);
     expect(find.byKey(const Key('explorer_file_main.quds')), findsOneWidget);
-    expect(find.byKey(const Key('explorer_file_rpg/chapters.quds')), findsOneWidget);
+    expect(find.byKey(const Key('explorer_file_rpg/chapters.quds')),
+        findsOneWidget);
     expect(find.byKey(const Key('editor_run_game_btn')), findsOneWidget);
 
     // Open rpg/chapters.quds from the Project Explorer tree
@@ -197,7 +258,8 @@ void main() {
     expect(find.byKey(const Key('export_btn_qproj')), findsOneWidget);
 
     // Close modal & return to home
-    Navigator.of(tester.element(find.byKey(const Key('export_btn_qpkg')))).pop();
+    Navigator.of(tester.element(find.byKey(const Key('export_btn_qpkg'))))
+        .pop();
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('editor_back_btn')));
     await tester.pumpAndSettle();

@@ -1571,6 +1571,8 @@ class _GeometryScenePainter extends CustomPainter {
           }
         case QudsGeoLabel():
           final c = viewport.toScreen(p.x, p.y);
+          final isRtl = _hasRtlChars(p.text);
+          final maxTextW = math.max(80.0, size.width - 24.0);
           final tp = TextPainter(
             text: TextSpan(
               text: p.text,
@@ -1580,19 +1582,31 @@ class _GeometryScenePainter extends CustomPainter {
                 fontWeight: p.bold ? FontWeight.w800 : FontWeight.w600,
                 fontFamily: 'IBMPlexSansArabic',
                 fontFamilyFallback: const ['JetBrainsMono'],
+                shadows: p.bg == null
+                    ? const [Shadow(color: Color(0xAA020617), blurRadius: 4)]
+                    : null,
               ),
             ),
-            textDirection: TextDirection.ltr,
-          )..layout();
-          final dx = switch (p.align) {
+            textAlign: p.align == 'center'
+                ? TextAlign.center
+                : (isRtl ? TextAlign.right : TextAlign.left),
+            textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
+          )..layout(maxWidth: maxTextW);
+          final rawDx = switch (p.align) {
             'center' => c.dx - tp.width * 0.5,
             'right' => c.dx - tp.width,
             _ => c.dx,
           };
-          final dy = p.align == 'center' ? c.dy - tp.height * 0.5 : c.dy;
+          final dx = rawDx
+              .clamp(10.0, math.max(10.0, size.width - tp.width - 10.0))
+              .toDouble();
+          final rawDy = p.align == 'center' ? c.dy - tp.height * 0.5 : c.dy;
+          final dy = rawDy
+              .clamp(8.0, math.max(8.0, size.height - tp.height - 8.0))
+              .toDouble();
           if (p.bg != null) {
-            final padH = 7.0;
-            final padV = 3.5;
+            const padH = 8.0;
+            const padV = 4.0;
             final pill = RRect.fromRectAndRadius(
               Rect.fromLTWH(
                 dx - padH,
@@ -1611,6 +1625,22 @@ class _GeometryScenePainter extends CustomPainter {
           }
           tp.paint(canvas, Offset(dx, dy));
       }
+    }
+
+    // Subtle atmospheric edge vignette on interactive 2D game scenes
+    if (scene.animation != null && !scene.showGrid) {
+      final vigCenter = Offset(size.width * 0.5, size.height * 0.5);
+      final vigRadius = math.max(size.width, size.height) * 0.72;
+      canvas.drawRect(
+        Offset.zero & size,
+        Paint()
+          ..shader = ui.Gradient.radial(
+            vigCenter,
+            vigRadius,
+            const [Color(0x00000000), Color(0x00000000), Color(0x30020617)],
+            const [0.0, 0.68, 1.0],
+          ),
+      );
     }
 
     if (scene.hudLabels.isEmpty &&
@@ -1663,6 +1693,7 @@ class _GeometryScenePainter extends CustomPainter {
 
     // Screen-space HUD pill labels (from sc.overlay / sc.hud)
     for (final hud in scene.hudLabels) {
+      final isRtl = _hasRtlChars(hud.text);
       final tp = TextPainter(
         text: TextSpan(
           text: hud.text,
@@ -1674,8 +1705,11 @@ class _GeometryScenePainter extends CustomPainter {
             fontFamilyFallback: const ['JetBrainsMono'],
           ),
         ),
-        textDirection: TextDirection.ltr,
-      )..layout(maxWidth: size.width - 24);
+        textAlign: hud.align == 'center'
+            ? TextAlign.center
+            : (isRtl ? TextAlign.right : TextAlign.left),
+        textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
+      )..layout(maxWidth: math.max(80.0, size.width - 28));
       final cx = hud.x * size.width;
       final cy = hud.y * size.height;
       final dx = (switch (hud.align) {
@@ -1683,7 +1717,7 @@ class _GeometryScenePainter extends CustomPainter {
         'left' => cx,
         _ => cx - tp.width * 0.5,
       })
-          .clamp(8.0, math.max(8.0, size.width - tp.width - 8.0))
+          .clamp(10.0, math.max(10.0, size.width - tp.width - 10.0))
           .toDouble();
       final dy = (cy - tp.height * 0.5)
           .clamp(6.0, math.max(6.0, size.height - tp.height - 6.0))
@@ -1691,23 +1725,36 @@ class _GeometryScenePainter extends CustomPainter {
       if (hud.bg != null) {
         const padH = 10.0;
         const padV = 4.5;
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromLTWH(
-              dx - padH,
-              dy - padV,
-              tp.width + padH * 2,
-              tp.height + padV * 2,
-            ),
-            const Radius.circular(10),
+        final pill = RRect.fromRectAndRadius(
+          Rect.fromLTWH(
+            dx - padH,
+            dy - padV,
+            tp.width + padH * 2,
+            tp.height + padV * 2,
           ),
-          Paint()..color = _parseColor(hud.bg!),
+          const Radius.circular(10),
+        );
+        canvas.drawRRect(pill, Paint()..color = _parseColor(hud.bg!));
+        canvas.drawRRect(
+          pill,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 0.8
+            ..color = Colors.white.withValues(alpha: 0.14),
         );
       }
       tp.paint(canvas, Offset(dx, dy));
     }
 
     canvas.restore();
+  }
+
+  static bool _hasRtlChars(String text) {
+    for (var i = 0; i < text.length; i++) {
+      final c = text.codeUnitAt(i);
+      if (c >= 0x0600 && c <= 0x06FF) return true;
+    }
+    return false;
   }
 
   void _drawDashedLine(Canvas canvas, Offset a, Offset b, Paint paint) {
@@ -1732,6 +1779,7 @@ class _GeometryScenePainter extends CustomPainter {
     double fontSize = 11.5,
     bool bold = false,
   }) {
+    final isRtl = _hasRtlChars(text);
     final tp = TextPainter(
       text: TextSpan(
         text: text,
@@ -1742,7 +1790,7 @@ class _GeometryScenePainter extends CustomPainter {
           fontFamily: 'IBMPlexSansArabic',
         ),
       ),
-      textDirection: TextDirection.ltr,
+      textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
     )..layout();
     tp.paint(canvas, offset);
   }

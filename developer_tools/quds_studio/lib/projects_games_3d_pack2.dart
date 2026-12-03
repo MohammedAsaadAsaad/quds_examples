@@ -106,8 +106,7 @@ QudsWorkspace _buildProBilliards3D() {
   "pockets": 6
 }''');
   ws.writeFile('main.quds', r'''
-# 🎱 بلياردو 8-Ball ثلاثي الأبعاد 3D
-# مكتوبة بأسلوب قدس المختصر: @e3d.once + @e3d.on + aimControl + preset + overlay
+# 🎱 بلياردو 8-Ball ثلاثي الأبعاد 3D — بطولة الصالة الملكية بـ 5 جولات و3 كاميرات وإضاءة فاخرة
 use quds:engine3d as e3d
 use quds:physics as phys
 use quds:audio as audio
@@ -118,8 +117,19 @@ ptr = e3d.pointer()
 st = e3d.store(
   stage: 1, score: 0, shots: 0, combo: 0, camMode: 0,
   strikeAnim: 0.0, shake: 0.0, sparkPts: [], sparkT: 0.0,
-  msg: "اسحب يمين/يسار للتصويب وللأسفل لشحن القوة ثم أفلت أو اضغط 🎱!"
+  msg: "🏆 الجولة 1 · تصفيات النادي الملكي: اسحب للتصويب وللأسفل لشحن القوة ثم أفلت أو اضغط 🎱!"
 )
+
+roundMeta(tbl: int) -> List:
+  if tbl == 1:
+    return ["الجولة 1 · تصفيات النادي", "«ضربة الافتتاح في الصالة الملكية — صوّب بدقة وافتح المثلث!»"]
+  if tbl == 2:
+    return ["الجولة 2 · ربع النهائي", "«تشكيل ماسي متباعد — راقب مؤشر الارتداد الأخضر لزاوية الجيب!»"]
+  if tbl == 3:
+    return ["الجولة 3 · نصف النهائي", "«كرات موزعة قرب الجيوب الجانبية — فرصة لبناء سلسلة متتالية!»"]
+  if tbl == 4:
+    return ["الجولة 4 · تحدي الأساتذة", "«صفوف متوازية تتطلب دقة جراحية — جرّب الكاميرا التكتيكية العلوية!»"]
+  return ["الجولة 5 · النهائي الكبير لكأس قدس", "«الجمهور يترقب! امسح الطاولة الذهبية لتتوّج بطلاً للبطولة!»"]
 
 halfW = 4.5
 halfL = 8.2
@@ -172,25 +182,26 @@ strikeCue():
 onShoot():
   strikeCue()
 
-@e3d.on("power", caption: "⚡ تبديل القوة")
+@e3d.on("power", caption: "⚡ القوة")
 onPower():
   aim.cyclePower([40.0, 72.0, 100.0])
   audio.sfx("click")
 
-@e3d.on("cam", caption: "📷 تبديل الكاميرا")
+@e3d.on("cam", caption: "📷 كاميرا")
 onCam():
-  st.camMode = (st.camMode + 1) % 2
-  st.msg = if st.camMode == 0: "📷 كاميرا احترافية خلف العصا" else: "📷 كاميرا تكتيكية علوية"
+  st.camMode = (st.camMode + 1) % 3
+  st.msg = if st.camMode == 0: "📷 كاميرا احترافية خلف العصا" else if st.camMode == 1: "📷 كاميرا تكتيكية علوية" else: "📷 كاميرا سينمائية منخفضة بمستوى اللباد"
   audio.sfx("click")
 
-@e3d.on("next", caption: "⏭️ الطاولة التالية")
+@e3d.on("next", caption: "⏭️ التالية")
 onNext():
   st.stage = if st.stage >= 5: 1 else: st.stage + 1
   st.shots = 0
   st.combo = 0
   aim.setAngle(0.0)
   setupRack(st.stage)
-  st.msg = "الطاولة {st.stage}/5 جاهزة — حظاً موفقاً!"
+  rmN = roundMeta(st.stage)
+  st.msg = "{rmN[0]} — {rmN[1]}"
   audio.sfx("levelup")
 
 @e3d.on("reset", caption: "🔄 إعادة")
@@ -248,33 +259,51 @@ if remainingObjs <= 0:
   st.stage = if st.stage >= 5: 1 else: st.stage + 1
   st.shots = 0
   setupRack(st.stage)
-  st.msg = "🏆 مسحت الطاولة بالكامل! +500 — انتقال للطاولة {st.stage}/5"
+  rmW = roundMeta(st.stage)
+  st.msg = "🏆 مسحت الطاولة بالكامل! +500 · {rmW[0]}"
   audio.sfx("success")
 
-# RENDER 3D CHAMPIONSHIP HALL (1-line preset + realistic surfaces!)
+# RENDER 3D ROYAL CHAMPIONSHIP HALL — Warm Overhead Spotlights & Pro Cameras
 cue = world.body("cue")
 cx = if cue != null: cue.x else: 0.0
 cz = if cue != null: cue.z else: -4.4
+rm = roundMeta(st.stage)
 
-scene = e3d.scene("🎱 بلياردو 8-Ball ثلاثي الأبعاد — طاولة {st.stage}/5", preset: "hall")
+scene = e3d.scene("🎱 بلياردو 8-Ball — {rm[0]}", preset: "hall")
 if st.shake > 0.01:
   scene.shake(st.shake)
 
 if st.camMode == 0:
   scene.camera(pos: [phys.clamp(cx - aim.dirX * 7.4, -9.5, 9.5), 5.2, phys.clamp(cz - aim.dirZ * 7.4, -14.5, 14.5)], target: [cx + aim.dirX * 3.8, 0.35, cz + aim.dirZ * 3.8], fov: 56.0)
+else if st.camMode == 1:
+  scene.camera(pos: [0.0, 16.8, -10.4], target: [0.0, 0.2, 0.4], fov: 54.0)
 else:
-  scene.camera(pos: [0.0, 16.5, -10.8], target: [0.0, 0.2, 0.4], fov: 54.0)
+  scene.camera(pos: [phys.clamp(cx - aim.dirX * 4.6, -8.5, 8.5), 1.85, phys.clamp(cz - aim.dirZ * 4.6, -12.5, 12.5)], target: [cx + aim.dirX * 6.0, 0.40, cz + aim.dirZ * 6.0], fov: 58.0)
 
-scene.plane("hall_floor", pos: [0.0, -0.55, 0.0], size: [38.0, 44.0], color: "#0B1120", gridColor: "#1E293B", gridStep: 3.0, material: "stone", roughness: 0.78)
+# Twin Warm Overhead Championship Spotlights illuminating the emerald felt
+scene.light(pos: [0.0, 5.8, -3.5], color: "#FEF3C7", intensity: 1.85, radius: 18.0)
+scene.light(pos: [0.0, 5.8, 3.5], color: "#FEF3C7", intensity: 1.85, radius: 18.0)
+# Overhead 3D Brass & Emerald Pendant Lamps (visible in low/side views!)
+for lz in [-3.5, 3.5]:
+  scene.cylinder("lamp_sh_{lz}", pos: [0.0, 7.6, lz], radius: 1.15, height: 0.48, color: "#065F46", accent: "#F59E0B", material: "metal", castShadow: false)
+  scene.sphere("lamp_blb_{lz}", pos: [0.0, 7.3, lz], radius: 0.28, color: "#FEF08A", emissive: 0.95, castShadow: false)
+
+# Royal Hall Marble Floor + Flanking Columns + Table Pedestal
+scene.plane("hall_floor", pos: [0.0, -0.55, 0.0], size: [40.0, 46.0], color: "#0B1120", gridColor: "#1E293B", gridStep: 3.0, material: "stone", roughness: 0.78)
+for colPos in [[-13.0, -11.0], [13.0, -11.0], [-13.0, 11.0], [13.0, 11.0]]:
+  scene.cylinder("col_{colPos[0]}_{colPos[1]}", pos: [colPos[0], 4.0, colPos[1]], radius: 0.85, height: 9.2, color: "#1E293B", accent: "#D97706", material: "stone", castShadow: false)
+
 scene.plane("felt_surface", pos: [0.0, 0.0, 0.0], size: [9.2, 16.6], color: "#0C6F47", gridStep: 1.4, material: "felt", roughness: 0.88)
 scene.box("baulk_line", pos: [0.0, 0.015, -4.4], size: [8.8, 0.02, 0.05], color: "#A7F3D0", emissive: 0.22, castShadow: false, material: "matte")
 scene.cylinder("foot_spot", pos: [0.0, 0.015, 2.2], radius: 0.14, height: 0.02, color: "#FDE047", accent: "#FDE047", emissive: 0.35, castShadow: false, material: "matte")
 
-# Seamless Mahogany Wooden Rails & Non-Overlapping Split Emerald Cushions
+# Seamless Mahogany Wooden Rails, Brass Corner Plates & Split Emerald Cushions
 scene.box("rail_l", pos: [-5.06, 0.34, 0.0], size: [0.84, 0.72, 18.2], color: "#5A2A14", accent: "#7C3F1E", material: "wood", roughness: 0.26)
 scene.box("rail_r", pos: [5.06, 0.34, 0.0], size: [0.84, 0.72, 18.2], color: "#5A2A14", accent: "#7C3F1E", material: "wood", roughness: 0.26)
 scene.box("rail_b", pos: [0.0, 0.34, -8.78], size: [10.96, 0.72, 0.84], color: "#5A2A14", accent: "#7C3F1E", material: "wood", roughness: 0.26)
 scene.box("rail_t", pos: [0.0, 0.34, 8.78], size: [10.96, 0.72, 0.84], color: "#5A2A14", accent: "#7C3F1E", material: "wood", roughness: 0.26)
+for cc in [[-5.18, -8.88], [5.18, -8.88], [-5.18, 8.88], [5.18, 8.88]]:
+  scene.box("cap_{cc[0]}_{cc[1]}", pos: [cc[0], 0.40, cc[1]], size: [0.92, 0.76, 0.92], color: "#D97706", accent: "#FDE047", material: "metal", metallic: 0.9, roughness: 0.18, castShadow: false)
 scene.box("cush_l1", pos: [-4.56, 0.26, -4.15], size: [0.16, 0.42, 6.7], color: "#085E3B", castShadow: false, material: "felt", roughness: 0.86)
 scene.box("cush_l2", pos: [-4.56, 0.26, 4.15], size: [0.16, 0.42, 6.7], color: "#085E3B", castShadow: false, material: "felt", roughness: 0.86)
 scene.box("cush_r1", pos: [4.56, 0.26, -4.15], size: [0.16, 0.42, 6.7], color: "#085E3B", castShadow: false, material: "felt", roughness: 0.86)
@@ -290,7 +319,7 @@ for d in [-2, -1, 1, 2]:
 for pi in 0..<pockets.length:
   pk = pockets[pi]
   scene.cylinder("pk_hole_{pi}", pos: [pk[0], 0.02, pk[1]], radius: 0.58, height: 0.04, color: "#020617", accent: "#020617", castShadow: false, material: "matte")
-  scene.ring("pk_rim_{pi}", pos: [pk[0], 0.05, pk[1]], rot: [1.5708, 0.0, 0.0], radius: 0.62, thickness: 0.09, color: "#D97706", emissive: 0.18, castShadow: false, material: "metal", metallic: 0.88, roughness: 0.20)
+  scene.ring("pk_rim_{pi}", pos: [pk[0], 0.05, pk[1]], rot: [1.5708, 0.0, 0.0], radius: 0.62, thickness: 0.09, color: "#D97706", emissive: 0.22, castShadow: false, material: "metal", metallic: 0.88, roughness: 0.20)
 
 scene.attach(world, glowTags: ["cue"])
 
@@ -315,7 +344,7 @@ if st.sparkT > 0.0 and st.sparkPts.length > 0:
   scene.particles(st.sparkPts, size: 0.24, color: "#FDE047", glow: true)
 
 scene.overlay(
-  title: "🎱 طاولة {st.stage}/5  |  النقاط: {st.score}  |  المتبقية: {remainingObjs}",
+  title: "🎱 {rm[0]}  |  النقاط: {st.score}  |  المتبقية: {remainingObjs}",
   subtitle: st.msg,
   bar: ["⚡ القوة", aim.power, 100.0, "#F59E0B"],
   stats: [["النقاط", st.score, "#10B981"], ["الضربات", st.shots, "#38BDF8"], ["الكرات المتبقية", remainingObjs, "#FACC15"]]
@@ -623,16 +652,32 @@ QudsWorkspace _buildCanyonGolf3D() {
   "holes": 5
 }''');
   ws.writeFile('main.quds', r'''
-# ⛳ غولف الوادي ثلاثي الأبعاد 3D
+# ⛳ غولف الوادي ثلاثي الأبعاد 3D — 5 حفر بسموات متغيرة، فيزياء رياح، و3 كاميرات احترافية!
 use quds:engine3d as e3d
+use quds:game as game
 use quds:physics as phys
 use quds:audio as audio
 use dart:math as math
 
 clk = e3d.animate(fps: 60)
 ptr = e3d.pointer()
-st = e3d.store(hole: 1, strokes: 0, score: 0, msg: "اسحب للتصويب واضغط ⛳ اضرب الكرة نحو الراية الحمراء!")
+st = e3d.store(
+  hole: 1, strokes: 0, score: 0, camMode: 0,
+  msg: "⛳ الحفرة 1 · هضبة الفجر (Par 2): اسحب للتصويب واضغط ⛳ للضرب نحو الراية!"
+)
 world = phys.world("canyon_golf3d", gravity: [0.0, 0.0, 0.0], damping: 0.978, substeps: 6, bounds: [-4.6, 4.6, 0.0, 4.0, -7.8, 8.2])
+
+holeMeta(h: int) -> List:
+  # [title, preset, par, windX, story]
+  if h == 1:
+    return ["الحفرة 1 · هضبة الفجر", "meadow", 2, 0.0, "«صباح هادئ بلا رياح — فرصة ذهبية لضربة Hole-in-One!»"]
+  if h == 2:
+    return ["الحفرة 2 · صخور الأخدود", "canyon", 3, 0.55, "«رياح شرقية خفيفة — استغل الجدار الصخري للارتداد نحو الحفرة!»"]
+  if h == 3:
+    return ["الحفرة 3 · ممر الغروب", "sunset", 3, -0.75, "«غروب ساحر مع نسيم غربي — صوّب يمين الراية قليلاً لتعويض الرياح!»"]
+  if h == 4:
+    return ["الحفرة 4 · البوابة المتحركة", "twilight", 4, 0.65, "«شفق أرجواني — راقب توقيت البوابة الخشبية قبل إطلاق ضربتك!»"]
+  return ["الحفرة 5 · قمة السحاب الملكية", "adventure", 4, -0.95, "«الحفرة الختامية! احذر المصد المعدني المرتد في منتصف المسار!»"]
 
 holePos(h: int) -> List:
   if h == 1:
@@ -673,18 +718,25 @@ onPutt():
     st.msg = "⛳ ضربة #{st.strokes} بقوة {aim.power.round()}%"
     audio.tone(360.0, ms: 40, wave: "triangle", volume: 0.5)
 
-@e3d.on("pow", caption: "⚡ تغيير القوة")
+@e3d.on("pow", caption: "⚡ القوة")
 onPow():
   aim.cyclePower([38.0, 70.0, 100.0])
   audio.sfx("click")
 
-@e3d.on("next", caption: "⏭️ الحفرة التالية")
+@e3d.on("cam", caption: "📷 كاميرا")
+onCam():
+  st.camMode = (st.camMode + 1) % 3
+  st.msg = if st.camMode == 0: "📷 كاميرا احترافية خلف الكرة" else if st.camMode == 1: "📷 استعراض جوي شامل للحفرة" else: "📷 كاميرا منخفضة دقيقة للتصويب"
+  audio.sfx("click")
+
+@e3d.on("next", caption: "⏭️ التالية")
 onNext():
   st.hole = if st.hole >= 5: 1 else: st.hole + 1
   st.strokes = 0
   aim.setAngle(0.0)
   setupHole(st.hole)
-  st.msg = "⛳ انتقلت إلى الحفرة {st.hole}/5"
+  hmN = holeMeta(st.hole)
+  st.msg = "{hmN[0]} — {hmN[4]}"
   audio.sfx("levelup")
 
 @e3d.on("reset", caption: "🔄 إعادة")
@@ -694,8 +746,15 @@ onReset():
   setupHole(1)
   audio.sfx("powerup")
 
+hm = holeMeta(st.hole)
+windX = hm[3]
+
 if st.hole >= 4:
   world.setPos("gate", [math.sin(clk.t * 1.9) * 2.5, 0.45, -1.6])
+
+# Subtle real crosswind force while ball is rolling!
+if not stopped and windX != 0.0:
+  world.applyForce("gball", [windX * 1.35, 0.0, 0.0])
 
 onBounce(ev: Object):
   audio.tone(220.0, ms: 30, wave: "sine", volume: 0.35)
@@ -707,45 +766,76 @@ world.keepY(0.30)
 hp = holePos(st.hole)
 gb = world.body("gball")
 if gb != null and gb.speed < 8.5 and world.inZones([hp], r: 0.68, tag: "ball").length > 0:
-  bonus = math.max(100, 450 - st.strokes * 65)
+  par = hm[2]
+  rank = if st.strokes == 1: "🏆 ضربة أسطورية (Hole-in-One)!" else if st.strokes < par: "🦅 إيغل / بيردي رائع!" else if st.strokes == par: "✨ بار مثالي (Par)!" else: "✅ في الحفرة!"
+  bonus = math.max(120, 520 - st.strokes * 65)
   st.score += bonus
   st.hole = if st.hole >= 5: 1 else: st.hole + 1
   st.strokes = 0
   aim.setAngle(0.0)
   setupHole(st.hole)
-  st.msg = "🏆 في الحفرة! +{bonus} — الحفرة {st.hole}/5"
+  st.msg = "{rank} +{bonus} — الحفرة {st.hole}/5"
   audio.sfx("success")
 
 bx = if gb != null: gb.x else: 0.0
 bz = if gb != null: gb.z else: -6.0
 
-scene = e3d.scene("⛳ غولف الوادي 3D — الحفرة {st.hole}/5", preset: "canyon")
-scene.camera(pos: [bx * 0.55 - aim.dirX * 5.2, 6.2, bz - aim.dirZ * 6.8], target: [bx + aim.dirX * 3.5, 0.5, bz + aim.dirZ * 3.5], fov: 56.0)
+scene = e3d.scene("⛳ غولف الوادي 3D — {hm[0]}", preset: hm[1])
+if st.camMode == 0:
+  scene.camera(pos: [bx * 0.55 - aim.dirX * 5.2, 6.0, bz - aim.dirZ * 6.8], target: [bx + aim.dirX * 3.5, 0.5, bz + aim.dirZ * 3.5], fov: 56.0)
+else if st.camMode == 1:
+  scene.camera(pos: [math.sin(clk.t * 0.35) * 3.2, 16.2, -12.4], target: [0.0, 0.4, 1.2], fov: 54.0)
+else:
+  scene.camera(pos: [bx - aim.dirX * 3.4, 2.35, bz - aim.dirZ * 3.8], target: [bx + aim.dirX * 5.0, 0.55, bz + aim.dirZ * 5.0], fov: 60.0)
 
-scene.plane("canyon_abyss", pos: [0.0, -3.5, 0.0], size: [60.0, 60.0], color: "#451A03", gridColor: "#78350F", gridStep: 5.0, material: "stone", roughness: 0.88)
+# Dynamic golden sun highlight over fairway & glowing hole beacon light
+scene.light(pos: [hp[0], 4.2, hp[1]], color: "#FDE047", intensity: 1.7, radius: 16.0)
+scene.light(pos: [bx, 3.2, bz - 1.5], color: "#FEF9C3", intensity: 1.2, radius: 12.0)
+
+# Scenic canyon abyss + sculpted sandstone rock pillars + cliffside pine trees
+scene.plane("canyon_abyss", pos: [0.0, -3.8, 0.0], size: [66.0, 66.0], color: "#451A03", gridColor: "#78350F", gridStep: 5.0, material: "stone", roughness: 0.88)
+scene.box("mesa_l1", pos: [-11.5, -1.0, 4.0], size: [4.8, 7.6, 5.2], color: "#9A3412", material: "stone", castShadow: false)
+scene.box("mesa_r1", pos: [11.8, -0.4, 7.0], size: [5.2, 8.8, 5.0], color: "#7C2D12", material: "stone", castShadow: false)
+scene.box("mesa_b1", pos: [-6.5, -0.8, 16.5], size: [6.4, 9.2, 4.6], color: "#92400E", material: "stone", castShadow: false)
+scene.box("mesa_b2", pos: [7.5, -0.2, 17.5], size: [6.8, 10.4, 4.8], color: "#78350F", material: "stone", castShadow: false)
+game.tree(scene, "c_tree_1", pos: [-6.6, -0.2, -3.5], scale: [1.1, 1.1, 1.1], color: "#15803D")
+game.tree(scene, "c_tree_2", pos: [6.8, -0.2, 2.2], scale: [1.25, 1.25, 1.25], color: "#166534")
+game.tree(scene, "c_tree_3", pos: [-6.4, -0.2, 7.4], scale: [1.0, 1.0, 1.0], color: "#15803D")
+
+# Lush putting green fairway & carved sandstone canyon borders
 scene.plane("fairway", pos: [0.0, 0.0, 0.2], size: [9.4, 16.2], color: "#1B8A43", gridStep: 2.0, material: "grass", roughness: 0.82)
+scene.box("tee_pad", pos: [0.0, 0.02, -6.0], size: [2.2, 0.04, 1.2], color: "#166534", castShadow: false, material: "felt")
 scene.box("edge_l", pos: [-4.85, 0.35, 0.2], size: [0.45, 0.7, 16.6], color: "#C26D27", accent: "#8A4614", material: "stone", roughness: 0.78)
 scene.box("edge_r", pos: [4.85, 0.35, 0.2], size: [0.45, 0.7, 16.6], color: "#C26D27", accent: "#8A4614", material: "stone", roughness: 0.78)
 scene.box("edge_b", pos: [0.0, 0.35, -8.05], size: [10.1, 0.7, 0.45], color: "#C26D27", accent: "#8A4614", material: "stone", roughness: 0.78)
 scene.box("edge_t", pos: [0.0, 0.35, 8.45], size: [10.1, 0.7, 0.45], color: "#C26D27", accent: "#8A4614", material: "stone", roughness: 0.78)
 
+# Cup, Brass Rim, Flagpole & Wind-Reactive Pennant
+wSign = if windX < 0.0: -1.0 else: 1.0
 scene.cylinder("cup", pos: [hp[0], 0.02, hp[1]], radius: 0.54, height: 0.04, color: "#020617", accent: "#020617", castShadow: false, material: "matte")
-scene.ring("cup_rim", pos: [hp[0], 0.05, hp[1]], rot: [1.5708, 0.0, 0.0], radius: 0.56, thickness: 0.07, color: "#FACC15", emissive: 0.35, castShadow: false, material: "metal", metallic: 0.88)
-scene.cylinder("pole", pos: [hp[0], 1.75, hp[1]], radius: 0.06, height: 3.5, color: "#E2E8F0", material: "metal", metallic: 0.85, roughness: 0.20)
-scene.box("flag", pos: [hp[0] + 0.55, 3.05, hp[1] + math.sin(clk.t * 6.0) * 0.14], size: [1.05, 0.65, 0.08], color: "#EF4444", emissive: 0.25, material: "felt", roughness: 0.78)
+scene.ring("cup_rim", pos: [hp[0], 0.05, hp[1]], rot: [1.5708, 0.0, 0.0], radius: 0.56, thickness: 0.07, color: "#FACC15", emissive: 0.45, castShadow: false, material: "metal", metallic: 0.88)
+scene.cylinder("pole", pos: [hp[0], 1.80, hp[1]], radius: 0.06, height: 3.6, color: "#E2E8F0", material: "metal", metallic: 0.85, roughness: 0.20)
+scene.box("flag", pos: [hp[0] + wSign * 0.56, 3.10, hp[1] + math.sin(clk.t * 7.0) * 0.16], size: [1.08, 0.66, 0.08], color: "#EF4444", emissive: 0.28, material: "felt", roughness: 0.78)
+
+# Drifting wind particles across the canyon when crosswind is active
+if windX != 0.0:
+  for wi in 0..<4:
+    wx = ((clk.t * windX * 4.5 + wi * 2.4) % 9.0) - 4.5
+    scene.particle(pos: [wx, 1.4 + (wi % 2) * 0.8, -3.5 + wi * 3.2], size: 0.12, color: "#E0F2FE", glow: false)
 
 if stopped:
-  for i in 1..7:
+  for i in 1..8:
     d = i * 0.78
     scene.particle(pos: [bx + aim.dirX * d, 0.35, bz + aim.dirZ * d], size: 0.14, color: "#FDE047", glow: true)
 
 scene.attach(world, glowTags: ["ball"])
+wTxt = if windX == 0.0: "هادئة" else if windX > 0.0: "شرقية ➔" else: "غربية ⬅"
 scene.overlay(
-  title: "⛳ حفرة {st.hole}/5  |  الضربات: {st.strokes}  |  النقاط: {st.score}",
+  title: "⛳ {hm[0]} (Par {hm[2]})  |  الضربات: {st.strokes}  |  النقاط: {st.score}",
   subtitle: st.msg,
   subtitleColor: "#FDE047",
   bar: ["⚡ القوة", aim.power, 100.0, "#22C55E"],
-  stats: [["النقاط", st.score, "#22C55E"], ["الضربات", st.strokes, "#FACC15"]]
+  stats: [["الرياح", wTxt, "#38BDF8"], ["الضربات", "{st.strokes} / Par {hm[2]}", "#FACC15"], ["النقاط", st.score, "#22C55E"]]
 )
 scene.render()
 ''');

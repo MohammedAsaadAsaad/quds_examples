@@ -217,7 +217,7 @@ class _ArcadeCodeEditorPageState extends State<ArcadeCodeEditorPage>:
     safeOffset = if offset < 0: 0 else: (if offset > src.length: src.length else: offset)
     lang = _languageForFile(activeFile)
     if lang == StudioEditorLanguage.quds:
-      analysis = eng.analyze(src)
+      analysis = eng.analyze(src, file: activeFile)
       var items: List<QudsCompletionItem> = []
       if safeOffset > 0:
         items = eng.completeAt(src, safeOffset)

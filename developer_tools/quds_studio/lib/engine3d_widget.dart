@@ -489,31 +489,101 @@ class _QudsGame3DPainter extends CustomPainter {
         ),
     );
 
-    // Subtle distant starfield in night skies OR sunlit drifting clouds in daytime skies
+    // Volumetric Sun / Moon disc & atmospheric scattering corona projected from sunDir
+    final sunVec = _V3(scene.sunX, scene.sunY, scene.sunZ).normalized();
+    final sunColSky = _parseHex(scene.sunColor, const Color(0xFFFFFBEB));
+    final sunCamZ = sunVec.dot(forward);
+    final sunCamX = sunVec.dot(right);
+    final sunCamY = sunVec.dot(camUp);
+    if (sunCamZ > 0.08) {
+      final sInv = focal / math.max(0.35, sunCamZ);
+      final sunPt = Offset(
+        (cxScreen + sunCamX * sInv).clamp(-w * 0.2, w * 1.2),
+        (cyScreen - sunCamY * sInv).clamp(h * 0.04, horizonY + 12.0),
+      );
+      final haloR = math.min(w, h) * (skyLuminance < 0.16 ? 0.24 : 0.34);
+      canvas.drawCircle(
+        sunPt,
+        haloR,
+        Paint()
+          ..shader = ui.Gradient.radial(
+            sunPt,
+            haloR,
+            [
+              sunColSky.withValues(alpha: skyLuminance < 0.16 ? 0.32 : 0.42),
+              sunColSky.withValues(alpha: 0.12),
+              sunColSky.withValues(alpha: 0.0),
+            ],
+            const [0.0, 0.38, 1.0],
+          ),
+      );
+      final discR = math.min(w, h) * (skyLuminance < 0.16 ? 0.032 : 0.042);
+      canvas.drawCircle(
+        sunPt,
+        discR,
+        Paint()
+          ..shader = ui.Gradient.radial(
+            sunPt,
+            discR,
+            [
+              Colors.white.withValues(alpha: 0.92),
+              sunColSky.withValues(alpha: 0.80),
+              sunColSky.withValues(alpha: 0.0),
+            ],
+            const [0.0, 0.65, 1.0],
+          ),
+      );
+    }
+
+    // Subtle distant starfield in night skies OR sunlit drifting clouds + distant horizon ridges
     if (skyLuminance < 0.16) {
-      final starPaint = Paint()..color = const Color(0x55E2E8F0);
-      for (var i = 0; i < 24; i++) {
+      final t = scene.animation?.time ?? 0.0;
+      for (var i = 0; i < 34; i++) {
         final sx = ((i * 97 + 19) % 100) * 0.01 * w;
-        final sy = ((i * 53 + 7) % 38) * 0.01 * h;
-        final r = (i % 3 == 0) ? 1.4 : 0.85;
-        canvas.drawCircle(Offset(sx, sy), r, starPaint);
+        final sy = ((i * 53 + 7) % 40) * 0.01 * h;
+        final twinkle = 0.42 + 0.52 * (0.5 + 0.5 * math.sin(t * 2.4 + i * 1.7));
+        final r = (i % 4 == 0) ? 1.55 : 0.9;
+        canvas.drawCircle(
+          Offset(sx, sy),
+          r,
+          Paint()
+            ..color = const Color(0xFFE2E8F0).withValues(alpha: twinkle * 0.55),
+        );
       }
     } else {
-      final drift = ((scene.animation?.time ?? 0.0) * 8.0) % (w + 160.0);
-      final cloudPaint = Paint()..color = Colors.white.withValues(alpha: 0.34);
-      for (var i = 0; i < 5; i++) {
-        final cx = ((i * 217.0 + drift) % (w + 160.0)) - 80.0;
-        final cy = h * (0.09 + (i % 3) * 0.075);
+      final drift = ((scene.animation?.time ?? 0.0) * 7.5) % (w + 180.0);
+      final cloudPaint = Paint()..color = Colors.white.withValues(alpha: 0.36);
+      for (var i = 0; i < 6; i++) {
+        final cx = ((i * 217.0 + drift) % (w + 180.0)) - 90.0;
+        final cy = h * (0.08 + (i % 3) * 0.07);
         final s = 18.0 + (i % 3) * 7.0;
         canvas.drawOval(
-          Rect.fromCenter(center: Offset(cx, cy), width: s * 3.4, height: s),
+          Rect.fromCenter(center: Offset(cx, cy), width: s * 3.6, height: s),
           cloudPaint,
         );
         canvas.drawCircle(
-            Offset(cx - s * 0.7, cy - s * 0.25), s * 0.62, cloudPaint);
+            Offset(cx - s * 0.72, cy - s * 0.25), s * 0.64, cloudPaint);
         canvas.drawCircle(
-            Offset(cx + s * 0.45, cy - s * 0.32), s * 0.72, cloudPaint);
+            Offset(cx + s * 0.48, cy - s * 0.32), s * 0.74, cloudPaint);
       }
+      // Atmospheric distant mountain silhouettes along the horizon
+      final ridgeCol = Color.lerp(fogColor, skyList.first, 0.38) ?? fogColor;
+      final yawShift = math.atan2(forward.x, forward.z) * w * 0.32;
+      final ridgePath = Path()..moveTo(0, horizonY + 18);
+      for (var seg = 0; seg <= 14; seg++) {
+        final rx = (seg / 14.0) * w;
+        final phase = (rx + yawShift) * 0.012;
+        final peak = (math.sin(phase) * 0.5 + 0.5) * 26.0 +
+            (math.sin(phase * 2.3 + 1.4) * 0.5 + 0.5) * 14.0;
+        ridgePath.lineTo(rx, horizonY - peak);
+      }
+      ridgePath
+        ..lineTo(w, horizonY + 24)
+        ..close();
+      canvas.drawPath(
+        ridgePath,
+        Paint()..color = ridgeCol.withValues(alpha: 0.34),
+      );
     }
 
     _V3 toCam(_V3 p) {
@@ -1241,6 +1311,20 @@ class _QudsGame3DPainter extends CustomPainter {
         bg: bb.bg != null ? _parseHex(bb.bg) : const Color(0xBB0F172A),
       );
     }
+
+    // 8.5. Subtle cinematic lens vignette framing the 3D viewport
+    final vigCenter = Offset(w * 0.5, h * 0.5);
+    final vigRadius = math.max(w, h) * 0.74;
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..shader = ui.Gradient.radial(
+          vigCenter,
+          vigRadius,
+          const [Color(0x00000000), Color(0x00000000), Color(0x36020617)],
+          const [0.0, 0.66, 1.0],
+        ),
+    );
 
     // 9. Screen-Space HUD Bars
     for (final bar in scene.hudBars) {

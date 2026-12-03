@@ -131,13 +131,13 @@ chapterDialogue(ch: int) -> String:
 
 chapterPreset(ch: int) -> String:
   if ch == 1:
-    return "sunset_desert"
+    return "sunset"
   if ch == 2:
-    return "ocean_day"
+    return "adventure"
   if ch == 3:
-    return "volcano_lava"
+    return "canyon"
   if ch == 4:
-    return "arctic_ice"
+    return "twilight"
   return "night_neon"
 """)
   ws.writeFile("main.quds", r"""
@@ -271,6 +271,8 @@ onHeal():
 @e3d.on("cam", caption: "🎥 كاميرا")
 onCam():
   st.camIdx = (st.camIdx + 1) % 4
+  camNames = ["مطاردة تكتيكية", "قتالية قريبة", "علوية شاملة", "سينمائية دائرية"]
+  st.msg = "🎥 زاوية الكاميرا: {camNames[st.camIdx]}"
   audio.sfx("coin")
 
 @e3d.on("reset", caption: "🔄 إعادة")
@@ -377,14 +379,24 @@ s.plane("courtyard", pos: [0.0, 0.0, 0.0], size: [28.0, 28.0], color: "#1A1629",
 s.ring("runeOuter", pos: [0.0, 0.08, 0.0], radius: 8.2, thickness: 0.16, rot: [1.5708, 0.0, clk.time * 0.35], color: "#06B6D4", emissive: 0.72, glow: true, castShadow: false)
 s.ring("runeInner", pos: [0.0, 0.1, 0.0], radius: 4.4, thickness: 0.12, rot: [1.5708, 0.0, -clk.time * 0.55], color: "#F59E0B", emissive: 0.75, glow: true, castShadow: false)
 
-# 8 illuminated citadel colonnade pillars + braziers + crystals
+# 8 illuminated citadel colonnade pillars + braziers + royal north archway
 for p in 0..7:
   ang = p * 0.785398
   px = math.cos(ang) * 12.6
   pz = math.sin(ang) * 12.6
   s.box("base_{p}", pos: [px, 0.5, pz], size: [2.0, 1.0, 2.0], color: "#78350F", material: "stone")
   s.cylinder("pillar_{p}", pos: [px, 3.6, pz], radius: 0.72, height: 5.8, color: "#B45309", accent: "#F59E0B", material: "stone")
-  s.sphere("flame_{p}", pos: [px, 7.1, pz], radius: 0.55, color: "#FDE047", emissive: 0.96, glow: true, castShadow: false, segments: 8)
+  s.sphere("flame_{p}", pos: [px, 7.1, pz], radius: 0.55 + math.sin(clk.time * 9.0 + p) * 0.06, color: "#FDE047", emissive: 0.96, glow: true, castShadow: false, segments: 8)
+# Royal Citadel North Archway & Golden Dome silhouette
+s.box("gateL", pos: [-4.6, 4.4, 15.2], size: [2.4, 8.8, 2.4], color: "#475569", material: "stone", castShadow: false)
+s.box("gateR", pos: [4.6, 4.4, 15.2], size: [2.4, 8.8, 2.4], color: "#475569", material: "stone", castShadow: false)
+s.box("gateTop", pos: [0.0, 8.8, 15.2], size: [12.0, 1.8, 2.6], color: "#78350F", accent: "#F59E0B", material: "brick", castShadow: false)
+s.sphere("gateDome", pos: [0.0, 10.6, 15.6], radius: 2.8, color: "#D97706", accent: "#FDE047", emissive: 0.25, material: "metal", metallic: 0.9, castShadow: false)
+# Floating golden courtyard embers
+for em in 0..5:
+  eAng = clk.time * 0.45 + em * 1.05
+  ey = 1.2 + ((clk.time * 1.4 + em * 1.1) % 6.5)
+  s.particle(pos: [math.cos(eAng) * 9.8, ey, math.sin(eAng) * 9.8], size: 0.22, color: if st.quest == 5: "#EC4899" else: "#FDE047", glow: true)
 
 # Articulated 3D Hero Knight (armor torso, cape, pauldrons, visor helm, shield & glowing energy blade)
 bob = math.sin(clk.time * 6.0) * 0.08
@@ -418,14 +430,18 @@ for i in 0..3:
   s.sphere("enHead_{i}", pos: [ex, 2.45, ez], radius: 0.42, color: "#1E0533", accent: "#F43F5E", emissive: 0.5, segments: 8)
   s.sphere("enEye_{i}", pos: [ex, 2.5, ez - 0.32], radius: 0.18, color: "#F43F5E", emissive: 0.98, glow: true, castShadow: false, segments: 6)
 
-# Chapter 5 Boss: Multi-Part Shadow Warden with Dark Wings & Spinning Crown
+# Chapter 5 Boss: Multi-Part Shadow Warden with Dark Wings, Spinning Crown & Crimson Aura Light
 if st.quest == 5 and st.bossHp > 0.0:
   s.box("bossArmor", pos: [st.bossX, 2.5, st.bossZ], size: [2.7, 4.4, 2.2], rot: [0.0, math.sin(clk.time) * 0.35, 0.0], color: "#1E0533", accent: "#F43F5E", emissive: 0.48)
   s.box("bossWingL", pos: [st.bossX - 2.6, 3.2, st.bossZ + 0.4], size: [2.6, 1.6, 0.28], rot: [0.0, 0.3, math.sin(clk.time * 4.0) * 0.35], color: "#831843", emissive: 0.62, glow: true)
   s.box("bossWingR", pos: [st.bossX + 2.6, 3.2, st.bossZ + 0.4], size: [2.6, 1.6, 0.28], rot: [0.0, -0.3, -math.sin(clk.time * 4.0) * 0.35], color: "#831843", emissive: 0.62, glow: true)
   s.ring("bossCrown", pos: [st.bossX, 5.2, st.bossZ], radius: 2.1, thickness: 0.25, rot: [1.5708, clk.time * 2.2, 0.0], color: "#EC4899", emissive: 0.95, glow: true)
+  s.light(pos: [st.bossX, 4.8, st.bossZ], color: "#EC4899", intensity: 2.2, radius: 18.0)
 
+# Dynamic Point Lighting: Hero Golden Lantern + Flickering Twin Gate Braziers
 s.light(pos: [st.hx, 5.0, st.hz], color: "#FBBF24", intensity: 2.4, radius: 20.0)
+s.light(pos: [-8.5, 6.8, 8.5], color: "#F97316", intensity: 1.45 + math.sin(clk.time * 10.0) * 0.2, radius: 18.0)
+s.light(pos: [8.5, 6.8, 8.5], color: "#F97316", intensity: 1.45 - math.sin(clk.time * 10.0) * 0.2, radius: 18.0)
 
 var bars = [["الحياة HP", st.hp, st.maxHp, "#10B981"], ["المانا MP", st.mp, st.maxMp, "#38BDF8"], ["الخبرة XP", st.xp * 1.0, st.xpNext * 1.0, "#F59E0B"]]
 if st.quest == 5 and st.bossHp > 0.0:

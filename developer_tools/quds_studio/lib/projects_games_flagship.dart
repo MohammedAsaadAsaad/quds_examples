@@ -614,16 +614,16 @@ QudsWorkspace buildPrismLaserCitadelWorkspace() => QudsWorkspace(
 # Tile codes: 0=empty, 1=wall, 2=emitter, 3=target core, 4=mirror(/), 5=mirror(\\), 6=splitter(+), 7=portalA, 8=portalB
 
 stageMeta(stage: int) -> List:
-    # [title, bg, accent, emitR, emitC, emitDir(0=R,1=D,2=L,3=U)]
+    # [title, bg, accent, emitR, emitC, emitDir(0=R,1=D,2=L,3=U), story]
     if stage == 1:
-        return ["المرحلة 1 · بوابة النور", "#060D1E", "#38BDF8", 5, 0, 0]
+        return ["الفصل 1 · بوابة مرصد النور", "#060D1E", "#38BDF8", 5, 0, 0, "«أيقظ بلورة المرصد الأولى بتدوير المرايا الكريستالية»"]
     if stage == 2:
-        return ["المرحلة 2 · ممر الموشور الثنائي", "#04161A", "#34D399", 3, 0, 0]
+        return ["الفصل 2 · ممر الموشور الثنائي", "#04161A", "#34D399", 3, 0, 0, "«الموشور يشطر الشعاع — غذِّ البلورتين التوأمتين معاً»"]
     if stage == 3:
-        return ["المرحلة 3 · بوابات الزمن الكمية", "#120720", "#E879F9", 5, 0, 0]
+        return ["الفصل 3 · بوابات الزمن الكمية", "#120720", "#E879F9", 5, 0, 0, "«جدار الأوبسيديان حصين — اعبره عبر البوابة الكمية»"]
     if stage == 4:
-        return ["المرحلة 4 · حصن المرايا الثلاثي", "#161006", "#FBBF24", 6, 1, 3]
-    return ["المرحلة 5 · قبة الكريستال الكبرى", "#0C061C", "#A78BFA", 6, 0, 0]
+        return ["الفصل 4 · حصن المرايا الثلاثي", "#161006", "#FBBF24", 6, 1, 3, "«ثلاث بلورات نائمة تحرس خزائن المرصد — وجّه النور إليها»"]
+    return ["الفصل 5 · قبة الكريستال الكبرى", "#0C061C", "#A78BFA", 6, 0, 0, "«اختبار الحكيم الأعظم: اجمع المرايا والموشور والبوابة لإضاءة القبة!»"]
 
 buildGrid(stage: int) -> List:
     var g = []
@@ -883,11 +883,16 @@ viz.setState("solved", solved)
 viz.setState("allCleared", allCleared)
 viz.setState("grid", grid)
 
-scene = viz.scene(title: "ساحر المرايا — {meta[0]}", grid: false, axes: false, bounds: [-5.0, 5.0, -5.2, 5.2], touch: true)
-scene.polygon("bg", [[-4.8, -5.0], [4.8, -5.0], [4.8, 5.0], [-4.8, 5.0]], stroke: "#1E293B", fill: meta[1], closed: true)
-scene.polygon("board_bg", [[-4.28, -4.28], [4.28, -4.28], [4.28, 4.28], [-4.28, 4.28]], stroke: meta[2], fill: "#0B1326", closed: true)
+scene = viz.scene(title: "ساحر المرايا — {meta[0]}", grid: false, axes: false, bounds: [-5.1, 5.1, -5.3, 5.3], touch: true)
+# 1. Celestial Observatory backdrop + rotating golden astrolabe rings
+scene.polygon("bg", [[-5.1, -5.3], [5.1, -5.3], [5.1, 5.3], [-5.1, 5.3]], stroke: "#1E293B", fill: meta[1], closed: true)
+scene.circle("ast_1", [0.0, 0.0], 4.88, stroke: "#F59E0B33", fill: "#00000000")
+scene.arc("ast_2", [0.0, 0.0], 4.65, clk.time * 0.28, clk.time * 0.28 + 2.4, color: meta[2])
+scene.arc("ast_3", [0.0, 0.0], 4.65, clk.time * 0.28 + 3.14, clk.time * 0.28 + 5.54, color: "#FBBF2466")
+scene.polygon("board_rim", [[-4.42, -4.42], [4.42, -4.42], [4.42, 4.42], [-4.42, 4.42]], stroke: "#F59E0B88", fill: "#070E1F", closed: true)
+scene.polygon("board_bg", [[-4.26, -4.26], [4.26, -4.26], [4.26, 4.26], [-4.26, 4.26]], stroke: meta[2], fill: "#0B1326", closed: true)
 
-# Subtle sanctuary grid tiles
+# 2. Ornate sanctuary grid tiles, walls, emitters, mirrors, splitters & portals
 var gr = 0
 while gr < 7:
     var gc = 0
@@ -898,16 +903,19 @@ while gr < 7:
         if cell == 0:
             scene.polygon("tl_{gr}_{gc}", [[cx - 0.56, cy - 0.56], [cx + 0.56, cy - 0.56], [cx + 0.56, cy + 0.56], [cx - 0.56, cy + 0.56]], stroke: "#1E293B88", fill: "#0F172A66", closed: true)
         else if cell == 1:
-            # Obsidian fortress wall with golden corner trim
+            # Carved Obsidian Pillar with golden arabesque filigree
             scene.polygon("wl_{gr}_{gc}", [[cx - 0.55, cy - 0.55], [cx + 0.55, cy - 0.55], [cx + 0.55, cy + 0.55], [cx - 0.55, cy + 0.55]], stroke: "#64748B", fill: "#1E293B", closed: true)
-            scene.polygon("wli_{gr}_{gc}", [[cx - 0.36, cy - 0.36], [cx + 0.36, cy - 0.36], [cx + 0.36, cy + 0.36], [cx - 0.36, cy + 0.36]], stroke: "#F59E0B66", fill: "#0F172A", closed: true)
+            scene.polygon("wli_{gr}_{gc}", [[cx - 0.38, cy - 0.38], [cx + 0.38, cy - 0.38], [cx + 0.38, cy + 0.38], [cx - 0.38, cy + 0.38]], stroke: "#F59E0B88", fill: "#0F172A", closed: true)
+            scene.polygon("wld_{gr}_{gc}", [[cx, cy + 0.24], [cx + 0.24, cy], [cx, cy - 0.24], [cx - 0.24, cy]], stroke: "#FBBF2466", fill: "#33415555", closed: true)
         else if cell == 2:
-            # Ornate octagonal laser emitter
-            scene.circle("em_g", [cx, cy], 0.52, stroke: meta[2], fill: "#38BDF825")
-            scene.polygon("em_b", [[cx - 0.38, cy - 0.38], [cx + 0.38, cy - 0.38], [cx + 0.48, cy], [cx + 0.38, cy + 0.38], [cx - 0.38, cy + 0.38]], stroke: "#FBBF24", fill: "#1E3A5F", closed: true)
-            scene.circle("em_c", [cx, cy], 0.18, stroke: "#FFFFFF", fill: meta[2])
+            # Multi-coil octagonal celestial laser emitter
+            ep = 0.05 * math.sin(clk.time * 5.0)
+            scene.circle("em_g", [cx, cy], 0.56 + ep, stroke: meta[2], fill: "#38BDF828")
+            scene.polygon("em_b", [[cx - 0.40, cy - 0.40], [cx + 0.40, cy - 0.40], [cx + 0.50, cy], [cx + 0.40, cy + 0.40], [cx - 0.40, cy + 0.40]], stroke: "#FBBF24", fill: "#1E3A5F", closed: true)
+            scene.circle("em_r", [cx, cy], 0.28, stroke: "#FDE047", fill: "#0C4A6E")
+            scene.circle("em_c", [cx, cy], 0.16, stroke: "#FFFFFF", fill: meta[2])
         else if cell == 3:
-            # Radiant Energy Core (blooms emerald/gold when lit!)
+            # Multi-ring Radiant Energy Core (blooms emerald/gold when lit!)
             idx = gr * 7 + gc
             var isLit = false
             var hi = 0
@@ -915,34 +923,38 @@ while gr < 7:
                 if hitCores[hi] == idx:
                     isLit = true
                 hi = hi + 1
-            pulse = 0.06 * math.sin(clk.time * 6.0)
+            pulse = 0.07 * math.sin(clk.time * 6.0)
             cStroke = if isLit: "#34D399" else: "#475569"
             cFill = if isLit: "#10B98155" else: "#1E293B"
             if isLit:
-                scene.circle("cg_{gr}_{gc}", [cx, cy], 0.56 + pulse, stroke: "#34D39966", fill: "#10B98126")
-            scene.polygon("cr_{gr}_{gc}", [[cx, cy + 0.42], [cx + 0.42, cy], [cx, cy - 0.42], [cx - 0.42, cy]], stroke: cStroke, fill: cFill, closed: true)
-            scene.circle("cc_{gr}_{gc}", [cx, cy], 0.16, stroke: "#FFFFFF", fill: if isLit: "#A7F3D0" else: "#64748B")
+                scene.circle("cg_{gr}_{gc}", [cx, cy], 0.58 + pulse, stroke: "#34D39988", fill: "#10B98128")
+                scene.arc("ca_{gr}_{gc}", [cx, cy], 0.48, clk.time * 4.0, clk.time * 4.0 + 3.8, color: "#FDE047")
+            scene.polygon("cr_{gr}_{gc}", [[cx, cy + 0.44], [cx + 0.44, cy], [cx, cy - 0.44], [cx - 0.44, cy]], stroke: cStroke, fill: cFill, closed: true)
+            scene.circle("cc_{gr}_{gc}", [cx, cy], 0.17, stroke: "#FFFFFF", fill: if isLit: "#A7F3D0" else: "#64748B")
         else if cell == 4 or cell == 5:
-            # Interactive rotatable crystal mirror (tap to rotate!)
-            scene.polygon("mb_{gr}_{gc}", [[cx - 0.54, cy - 0.54], [cx + 0.54, cy - 0.54], [cx + 0.54, cy + 0.54], [cx - 0.54, cy + 0.54]], stroke: "#38BDF844", fill: "#0F1E36AA", closed: true)
+            # Interactive faceted crystal mirror (tap to rotate!)
+            scene.polygon("mb_{gr}_{gc}", [[cx - 0.54, cy - 0.54], [cx + 0.54, cy - 0.54], [cx + 0.54, cy + 0.54], [cx - 0.54, cy + 0.54]], stroke: "#38BDF866", fill: "#0F1E36CC", closed: true)
+            scene.circle("mh_{gr}_{gc}", [cx, cy], 0.44, stroke: "#38BDF82A", fill: "#00000000")
             if cell == 4:
-                scene.curve("mr_{gr}_{gc}", [[cx - 0.42, cy - 0.42], [cx + 0.42, cy + 0.42]], gradient: ["#E0F2FE", "#38BDF8", "#E0F2FE"], strokeWidth: 4.5, glow: true)
+                scene.curve("mr_{gr}_{gc}", [[cx - 0.43, cy - 0.43], [cx + 0.43, cy + 0.43]], gradient: ["#FFFFFF", "#38BDF8", "#FFFFFF"], strokeWidth: 5.0, glow: true)
             else:
-                scene.curve("mr_{gr}_{gc}", [[cx - 0.42, cy + 0.42], [cx + 0.42, cy - 0.42]], gradient: ["#E0F2FE", "#38BDF8", "#E0F2FE"], strokeWidth: 4.5, glow: true)
-            scene.circle("mp_{gr}_{gc}", [cx, cy], 0.11, stroke: "#FBBF24", fill: "#FDE047")
+                scene.curve("mr_{gr}_{gc}", [[cx - 0.43, cy + 0.43], [cx + 0.43, cy - 0.43]], gradient: ["#FFFFFF", "#38BDF8", "#FFFFFF"], strokeWidth: 5.0, glow: true)
+            scene.circle("mp_{gr}_{gc}", [cx, cy], 0.12, stroke: "#FBBF24", fill: "#FEF08A")
         else if cell == 6:
-            # Triangular Prism Beam Splitter
-            scene.circle("spg_{gr}_{gc}", [cx, cy], 0.48, stroke: "#A855F755", fill: "#A855F720")
-            scene.polygon("sp_{gr}_{gc}", [[cx, cy + 0.44], [cx + 0.44, cy - 0.34], [cx - 0.44, cy - 0.34]], stroke: "#E879F9", fill: "#3B0764AA", closed: true)
+            # Faceted Triangular Prism Beam Splitter
+            scene.circle("spg_{gr}_{gc}", [cx, cy], 0.52, stroke: "#A855F766", fill: "#A855F724")
+            scene.polygon("sp_{gr}_{gc}", [[cx, cy + 0.46], [cx + 0.46, cy - 0.36], [cx - 0.46, cy - 0.36]], stroke: "#E879F9", fill: "#3B0764CC", closed: true)
+            scene.polygon("spi_{gr}_{gc}", [[cx, cy + 0.22], [cx + 0.22, cy - 0.18], [cx - 0.22, cy - 0.18]], stroke: "#FFFFFF", fill: "#F0ABFC66", closed: true)
         else if cell == 7 or cell == 8:
-            # Swirling Quantum Portal Ring
+            # Dual-Ring Swirling Quantum Portal
             pCol = if cell == 7: "#E879F9" else: "#38BDF8"
-            scene.circle("pt_{gr}_{gc}", [cx, cy], 0.44, stroke: pCol, fill: "#A855F728")
-            scene.arc("pta_{gr}_{gc}", [cx, cy], 0.32, clk.time * 4.0, clk.time * 4.0 + 4.2, color: "#FDE047")
+            scene.circle("pt_{gr}_{gc}", [cx, cy], 0.48, stroke: pCol, fill: "#A855F728")
+            scene.arc("pta_{gr}_{gc}", [cx, cy], 0.38, clk.time * 4.2, clk.time * 4.2 + 3.8, color: "#FDE047")
+            scene.arc("ptb_{gr}_{gc}", [cx, cy], 0.24, -clk.time * 5.0, -clk.time * 5.0 + 3.2, color: pCol)
         gc = gc + 1
     gr = gr + 1
 
-# Draw glowing ray-traced laser beams on top!
+# 3. Glowing ray-traced laser beams + luminous reflection node sparks
 var si = 0
 while si < segs.length:
     s = segs[si]
@@ -951,17 +963,19 @@ while si < segs.length:
     x2 = -3.6 + s[3] * 1.2
     y2 = 3.6 - s[2] * 1.2
     grad = if s[4] == 0: ["#38BDF8", "#A855F7", "#34D399"] else: ["#F472B6", "#FBBF24", "#38BDF8"]
-    scene.curve("ray_{si}", [[x1, y1], [(x1 + x2) * 0.5, (y1 + y2) * 0.5], [x2, y2]], gradient: grad, strokeWidth: 3.6, glow: true)
+    scene.curve("ray_{si}", [[x1, y1], [(x1 + x2) * 0.5, (y1 + y2) * 0.5], [x2, y2]], gradient: grad, strokeWidth: 3.8, glow: true)
+    scene.circle("rn_{si}", [x2, y2], 0.11, stroke: "#FFFFFF", fill: meta[2])
     si = si + 1
 
-if solved:
-    scene.polygon("slv_bg", [[-4.4, -0.8], [4.4, -0.8], [4.4, 0.9], [-4.4, 0.9]], stroke: "#34D399", fill: "#041412EE", closed: true)
-    if allCleared:
-        scene.label("slv_t", [-3.3, 0.12], "🏆 أبدعت! أتممت الـ 5 غرف الضوئية بنجاح", color: "#FDE047")
-    else:
-        scene.label("slv_t", [-3.2, 0.15], "✨ شُحنت البلورات! المس الشاشة للمرحلة {stage + 1}", color: "#34D399")
-else:
-    scene.label("hint_l", [-3.7, -4.72], "المس أي مرآة زرقاء لتدويرها وتوجيه الليزر نحو البلورات", color: "#94A3B8")
+# 4. Clamped Screen-Space Observatory Story & Progress Overlay (never clipped!)
+scene.overlay(
+    title: meta[0],
+    subtitle: meta[6],
+    bar: ["شحن البلورات", hitCores.length, if totalCores > 0: totalCores else: 1, "#34D399"],
+    hint: if solved: (if allCleared: "🏆 أبدعت! أنرت جميع غرف المرصد الـ 5" else: "✨ شُحنت البلورات! المس الشاشة للانتقال إلى الفصل {stage + 1}") else: "المس أي مرآة زرقاء لتدويرها وتوجيه الشعاع نحو البلورات",
+    banner: if solved: (if allCleared: "🏆 حكيم المرصد! أنرت القبة الكبرى" else: "✨ أُنيرت الغرفة! المس للمرحلة {stage + 1}") else: null,
+    bannerBg: "#065F46"
+)
 
 scene.readout("المرحلة", "{stage}/5", color: meta[2])
 scene.readout("البلورات", "{hitCores.length}/{totalCores} 💎", color: "#34D399")
@@ -994,16 +1008,16 @@ QudsWorkspace buildQudsCitadelDefenseWorkspace() => QudsWorkspace(
             '''# 5 Winding Tower Defense Maps, Build Pads & Wave Configurations
 
 stageConfig(stage: int) -> List:
-    # [title, bg, pathColor, accent, waveTotal]
+    # [title, bg, pathColor, accent, waveTotal, hillCol, story]
     if stage == 1:
-        return ["المرحلة 1 · طريق الواحة", "#071318", "#1E3A5F", "#38BDF8", 7]
+        return ["الفصل 1 · طريق الواحة الشرقية", "#071318", "#1E3A5F", "#38BDF8", 7, "#0B242B", "«قوافل الغزاة تقترب من الواحة — شيّد أبراج الليزر لحماية الطريق»"]
     if stage == 2:
-        return ["المرحلة 2 · جسر الوادي", "#130D08", "#451A03", "#F59E0B", 9]
+        return ["الفصل 2 · جسر الوادي الذهبي", "#130D08", "#451A03", "#F59E0B", 9, "#24170D", "«العدو يتدفق عبر الجسر — برج الصقيع يبطئ الفرسان السريعين»"]
     if stage == 3:
-        return ["المرحلة 3 · حدائق الزمرد", "#041612", "#064E3B", "#34D399", 11]
+        return ["الفصل 3 · حدائق الزمرد المسوّرة", "#041612", "#064E3B", "#34D399", 11, "#082920", "«الحشود تطوّق الحدائق — مدفع البلازما يدمر المجموعات معاً»"]
     if stage == 4:
-        return ["المرحلة 4 · بوابات النار", "#1A070D", "#4C0519", "#FB7185", 13]
-    return ["المرحلة 5 · حصار القبة الذهبية (زعيم)", "#110820", "#3B0764", "#FBBF24", 10]
+        return ["الفصل 4 · بوابات النار القرمزية", "#1A070D", "#4C0519", "#FB7185", 13, "#2A0B15", "«المعركة اشتدت عند البوابات — رقِّ أبراجك للمستوى الثالث!»"]
+    return ["الفصل 5 · حصار القبة الذهبية (الزعيم)", "#110820", "#3B0764", "#FBBF24", 10, "#1E0F36", "«قائد الحصار المدرّع يزحف نحو القبة — استنفر كل الأبراج!»"]
 
 stagePath(stage: int) -> List:
     if stage == 1:
@@ -1298,30 +1312,55 @@ viz.setState("victory", victory)
 viz.setState("gameOver", gameOver)
 
 scene = viz.scene(title: "حارس قلعة قدس — {cfg[0]}", grid: false, axes: false, bounds: [-5.6, 5.6, -5.8, 5.8], touch: true)
-scene.polygon("bg", [[-5.5, -5.6], [5.5, -5.6], [5.5, 5.6], [-5.5, 5.6]], stroke: "#1E293B", fill: cfg[1], closed: true)
+# 1. Battlefield terrain + layered hills & stylized oasis groves
+scene.polygon("bg", [[-5.6, -5.8], [5.6, -5.8], [5.6, 5.8], [-5.6, 5.8]], stroke: "#1E293B", fill: cfg[1], closed: true)
+scene.polygon("hill_n", [[-5.6, 5.8], [5.6, 5.8], [5.6, 4.9], [1.8, 5.1], [-2.2, 4.8], [-5.6, 5.2]], stroke: "#00000000", fill: cfg[5], closed: true)
+scene.polygon("hill_s", [[-5.6, -5.8], [5.6, -5.8], [5.6, -5.0], [1.2, -5.2], [-2.6, -4.9], [-5.6, -5.1]], stroke: "#00000000", fill: cfg[5], closed: true)
+# Scenic border rocks & trees (placed outside roads)
+treePos = [[-4.8, 5.1], [4.9, 5.0], [-4.9, -4.8], [-4.8, 2.2], [4.9, 0.2]]
+var tri = 0
+while tri < treePos.length:
+    tp = treePos[tri]
+    scene.circle("tr_s_{tri}", [tp[0], tp[1]], 0.42, stroke: cfg[3], fill: cfg[5])
+    scene.circle("tr_c_{tri}", [tp[0] - 0.08, tp[1] + 0.08], 0.22, stroke: "#00000000", fill: "#10B98144")
+    tri = tri + 1
 
-# Winding illuminated battlefield road
-scene.curve("road_outer", path, color: cfg[2], strokeWidth: 16.0, glow: false)
+# 2. Winding stone-bordered battlefield road with luminous center guide
+scene.curve("road_rim", path, color: "#0F172A", strokeWidth: 20.0, glow: false)
+scene.curve("road_outer", path, color: cfg[2], strokeWidth: 15.0, glow: false)
 scene.curve("road_glow", path, color: cfg[3], strokeWidth: 2.2, glow: true)
 
-# Ornate Golden-Domed Citadel at the end of the path!
+# 3. Dark Enemy Spawn Portal at road entrance
+spn = path[0]
+scene.circle("spn_o", [spn[0] + 0.2, spn[1]], 0.62, stroke: "#FB718588", fill: "#88133744")
+scene.arc("spn_a", [spn[0] + 0.2, spn[1]], 0.44, clk.time * 3.5, clk.time * 3.5 + 3.4, color: "#FDA4AF")
+
+# 4. Ornate Multi-Dome Golden Citadel with twin watchtowers & flickering braziers
 goal = path[path.length - 1]
 gx = goal[0]
 gy = goal[1]
-scene.circle("cit_glow", [gx, gy], 1.15, stroke: "#FBBF2455", fill: "#F59E0B22")
-scene.polygon("cit_base", [[gx - 0.72, gy - 0.55], [gx + 0.72, gy - 0.55], [gx + 0.72, gy + 0.25], [gx - 0.72, gy + 0.25]], stroke: "#F59E0B", fill: "#1E293B", closed: true)
-scene.arc("cit_dome", [gx, gy + 0.22], 0.55, 0.0, 3.14159, color: "#FDE047")
-scene.circle("cit_spire", [gx, gy + 0.85], 0.11, stroke: "#FEF08A", fill: "#FBBF24")
+flk = 0.05 * math.sin(clk.time * 12.0)
+scene.circle("cit_glow", [gx, gy], 1.32, stroke: "#FBBF2455", fill: "#F59E0B20")
+# Twin flanking watchtowers
+scene.polygon("cit_tl", [[gx - 0.96, gy - 0.56], [gx - 0.64, gy - 0.56], [gx - 0.64, gy + 0.44], [gx - 0.96, gy + 0.44]], stroke: "#F59E0B", fill: "#0F172A", closed: true)
+scene.polygon("cit_tr", [[gx + 0.64, gy - 0.56], [gx + 0.96, gy - 0.56], [gx + 0.96, gy + 0.44], [gx + 0.64, gy + 0.44]], stroke: "#F59E0B", fill: "#0F172A", closed: true)
+scene.circle("cit_bl", [gx - 0.80, gy + 0.52], 0.12 + flk, stroke: "#FEF08A", fill: "#F97316")
+scene.circle("cit_br", [gx + 0.80, gy + 0.52], 0.12 - flk, stroke: "#FEF08A", fill: "#F97316")
+# Main citadel wall, glowing gate & golden dome + finial
+scene.polygon("cit_base", [[gx - 0.68, gy - 0.56], [gx + 0.68, gy - 0.56], [gx + 0.68, gy + 0.26], [gx - 0.68, gy + 0.26]], stroke: "#FBBF24", fill: "#1E293B", closed: true)
+scene.polygon("cit_gate", [[gx - 0.22, gy - 0.56], [gx + 0.22, gy - 0.56], [gx + 0.22, gy - 0.08], [gx - 0.22, gy - 0.08]], stroke: "#FDE047", fill: "#F59E0B55", closed: true)
+scene.arc("cit_dome", [gx, gy + 0.24], 0.56, 0.0, 3.14159, color: "#FDE047")
+scene.circle("cit_spire", [gx, gy + 0.88], 0.12, stroke: "#FEF08A", fill: "#FBBF24")
 
-# Render glowing build pads
+# 5. Glowing carved stone build pads
 var pdi = 0
 while pdi < pads.length:
     pd = pads[pdi]
-    scene.circle("pad_{pdi}", [pd[0], pd[1]], 0.48, stroke: "#94A3B866", fill: "#0F172AAA")
-    scene.circle("padi_{pdi}", [pd[0], pd[1]], 0.14, stroke: cfg[3], fill: "#00000000")
+    scene.circle("pad_{pdi}", [pd[0], pd[1]], 0.50, stroke: "#94A3B877", fill: "#0F172ABB")
+    scene.circle("padi_{pdi}", [pd[0], pd[1]], 0.16, stroke: cfg[3], fill: "#00000000")
     pdi = pdi + 1
 
-# Render constructed towers (with level crowns & range halos)
+# 6. Multi-part detailed towers (Laser Obelisk / Frost Spire / Solar Mortar) + Level Crowns
 var twi = 0
 while twi < towers.length:
     tw = towers[twi]
@@ -1331,43 +1370,70 @@ while twi < towers.length:
     lvl = tw[3]
     tCol = if tType == 1: "#38BDF8" else: (if tType == 2: "#67E8F9" else: "#FBBF24")
     tFill = if tType == 1: "#0C4A6E" else: (if tType == 2: "#164E63" else: "#78350F")
-    scene.circle("twr_{twi}", [tx, ty], 0.55, stroke: tCol, fill: tFill)
-    scene.polygon("twt_{twi}", [[tx, ty + 0.44], [tx + 0.36, ty - 0.26], [tx - 0.36, ty - 0.26]], stroke: "#F8FAFC", fill: tCol, closed: true)
+    # Octagonal stone foundation + tower silhouette
+    scene.circle("twr_{twi}", [tx, ty], 0.56, stroke: tCol, fill: tFill)
+    if tType == 1:
+        # Laser Obelisk prism
+        scene.polygon("twt_{twi}", [[tx, ty + 0.48], [tx + 0.28, ty - 0.28], [tx - 0.28, ty - 0.28]], stroke: "#E0F2FE", fill: "#0284C7", closed: true)
+        scene.circle("twc_{twi}", [tx, ty + 0.18], 0.14, stroke: "#FFFFFF", fill: "#38BDF8")
+    else if tType == 2:
+        # Frost Crystal Spire
+        scene.polygon("twt_{twi}", [[tx, ty + 0.44], [tx + 0.36, ty], [tx, ty - 0.44], [tx - 0.36, ty]], stroke: "#E0F2FE", fill: "#06B6D4", closed: true)
+        scene.circle("twc_{twi}", [tx, ty], 0.15, stroke: "#FFFFFF", fill: "#A5F3FC")
+    else:
+        # Solar Plasma Mortar
+        scene.circle("twt_{twi}", [tx, ty], 0.34, stroke: "#FEF08A", fill: "#B45309")
+        scene.circle("twc_{twi}", [tx, ty], 0.18, stroke: "#FFFFFF", fill: "#FDE047")
     if lvl >= 2:
-        scene.circle("twu_{twi}", [tx, ty], 0.72, stroke: "#FDE04788", fill: "#00000000")
+        scene.circle("twu_{twi}", [tx, ty], 0.72, stroke: "#FDE04799", fill: "#00000000")
     if lvl >= 3:
-        scene.circle("twu3_{twi}", [tx, ty], 0.84, stroke: "#F59E0B", fill: "#F59E0B18")
+        scene.circle("twu3_{twi}", [tx, ty], 0.86, stroke: "#F59E0B", fill: "#F59E0B1A")
     twi = twi + 1
 
-# Render enemies with health bars
+# 7. Detailed enemy classes (Raider / Sprinter / Armored Ram / Crowned Siege Boss)
 var eni = 0
 while eni < enemies.length:
     e = enemies[eni]
     ex = e[0]
     ey = e[1]
-    rad = if e[6] == 3: 0.62 else: (if e[6] == 2: 0.38 else: 0.30)
-    eCol = if e[7] > 0.0: "#67E8F9" else: (if e[6] == 3: "#E879F9" else: (if e[6] == 2: "#F97316" else: "#FB7185"))
-    scene.circle("en_{eni}", [ex, ey], rad, stroke: "#F8FAFC", fill: eCol)
+    kind = e[6]
+    rad = if kind == 3: 0.64 else: (if kind == 2: 0.40 else: 0.30)
+    eCol = if e[7] > 0.0: "#67E8F9" else: (if kind == 3: "#C026D3" else: (if kind == 2: "#EA580C" else: (if kind == 1: "#F43F5E" else: "#E11D48")))
+    if kind == 3:
+        # Winged Crowned Siege Boss with pulsing aura
+        scene.circle("enb_{eni}", [ex, ey], 0.86 + flk, stroke: "#E879F977", fill: "#A21CAF26")
+        scene.polygon("enw_{eni}", [[ex - 0.80, ey + 0.12], [ex + 0.80, ey + 0.12], [ex + 0.42, ey - 0.38], [ex - 0.42, ey - 0.38]], stroke: "#F0ABFC", fill: "#701A75", closed: true)
+        scene.circle("en_{eni}", [ex, ey], rad, stroke: "#FEF08A", fill: eCol)
+        scene.polygon("encr_{eni}", [[ex - 0.34, ey + 0.48], [ex - 0.18, ey + 0.76], [ex, ey + 0.56], [ex + 0.18, ey + 0.76], [ex + 0.34, ey + 0.48]], stroke: "#FEF08A", fill: "#F59E0B", closed: true)
+    else if kind == 2:
+        # Armored Siege Knight (hexagonal shield plating)
+        scene.polygon("en_{eni}", [[ex - 0.38, ey - 0.28], [ex + 0.38, ey - 0.28], [ex + 0.44, ey + 0.08], [ex, ey + 0.42], [ex - 0.44, ey + 0.08]], stroke: "#FDE047", fill: eCol, closed: true)
+    else:
+        scene.circle("en_{eni}", [ex, ey], rad, stroke: "#F8FAFC", fill: eCol)
     hf = e[3] / e[4]
     bw = rad * 2.2
-    scene.segment("ehp_{eni}", [ex - bw * 0.5, ey + rad + 0.16], [ex - bw * 0.5 + bw * hf, ey + rad + 0.16], color: "#34D399", strokeWidth: 3.0)
+    hpCol = if hf > 0.55: "#34D399" else: (if hf > 0.28: "#FBBF24" else: "#FB7185")
+    scene.segment("ehpbg_{eni}", [ex - bw * 0.5, ey + rad + 0.18], [ex + bw * 0.5, ey + rad + 0.18], color: "#0F172A", strokeWidth: 4.0)
+    scene.segment("ehp_{eni}", [ex - bw * 0.5, ey + rad + 0.18], [ex - bw * 0.5 + bw * hf, ey + rad + 0.18], color: hpCol, strokeWidth: 3.0)
     eni = eni + 1
 
-# Render glowing attack beams
+# 8. Glowing attack beams + impact flares
 var bmi = 0
 while bmi < beams.length:
     bm = beams[bmi]
-    scene.curve("bm_{bmi}", [[bm[0], bm[1]], [bm[2], bm[3]]], color: bm[4], strokeWidth: 3.6, glow: true, showHead: true)
+    scene.curve("bm_{bmi}", [[bm[0], bm[1]], [bm[2], bm[3]]], color: bm[4], strokeWidth: 3.8, glow: true, showHead: true)
+    scene.circle("bmi_{bmi}", [bm[2], bm[3]], 0.26, stroke: "#FFFFFF", fill: bm[4])
     bmi = bmi + 1
 
-if victory:
-    scene.polygon("v_bg", [[-4.6, -1.0], [4.6, -1.0], [4.6, 1.0], [-4.6, 1.0]], stroke: "#FBBF24", fill: "#090D1FEE", closed: true)
-    scene.label("v_t", [-3.3, 0.05], "🏆 دافعت عن القبة الذهبية عبر 5 مراحل!", color: "#FDE047")
-else if gameOver:
-    scene.polygon("g_bg", [[-4.4, -0.9], [4.4, -0.9], [4.4, 0.9], [-4.4, 0.9]], stroke: "#FB7185", fill: "#1A070DEE", closed: true)
-    scene.label("g_t", [-2.9, 0.05], "🛡️ سقطت القلعة — اضغط إعادة للمحاولة", color: "#FB7185")
-else:
-    scene.label("td_h", [-4.6, -5.32], "المس أي دائرة فارغة لبناء برج، أو المس برجاً قائماً لترقيته (65g)", color: "#94A3B8")
+# 9. Clamped Screen-Space Story & Siege Overlay (never clipped!)
+scene.overlay(
+    title: cfg[0],
+    subtitle: cfg[6],
+    bar: ["سلامة القبة", lives, 10, "#34D399"],
+    hint: if victory: "🏆 دافعت عن القبة الذهبية عبر 5 فصول بنقاط {score}" else if gameOver: "🛡️ سقطت القلعة — اضغط إعادة للمحاولة" else: "المس دائرة لبناء برج · المس برجاً قائماً لترقيته (65g)",
+    banner: if victory: "🏆 نصر القلعة! صمدت القبة الذهبية ({score})" else if gameOver: "🛡️ سقطت القلعة — أعد التشكيل" else: null,
+    bannerBg: if victory: "#065F46" else: "#881337"
+)
 
 tName = if selTower == 1: "ليزر" else: (if selTower == 2: "صقيع" else: "بلازما")
 scene.readout("المرحلة", "{stage}/5", color: cfg[3])
@@ -1399,16 +1465,16 @@ QudsWorkspace buildCrystalCavernClimberWorkspace() => QudsWorkspace(
             '''# 5 Handcrafted Vertical Platformer Realms with Moving Bridges, Springs & Sentinels
 
 realmMeta(stage: int) -> List:
-    # [title, bg, archColor, platFill, accent, hazardColor]
+    # [title, bg, archColor, platFill, accent, hazardColor, bgTop, story]
     if stage == 1:
-        return ["المرحلة 1 · كهف الزمرد", "#041315", "#064E3B44", "#0F3D3E", "#34D399", "#0EA5E9"]
+        return ["الفصل 1 · كهف الزمرد المنسي", "#041315", "#064E3B55", "#0F3D3E", "#34D399", "#0EA5E9", "#020A0E", "«بلورة الفجر سقطت في الهاوية — تسلّق الكهف لاستعادة النور»"]
     if stage == 2:
-        return ["المرحلة 2 · أطلال السماء الذهبية", "#0B1124", "#1E3A8A44", "#3B2F1E", "#FBBF24", "#38BDF8"]
+        return ["الفصل 2 · أطلال السماء الذهبية", "#0B1124", "#1E3A8A55", "#3B2F1E", "#FBBF24", "#38BDF8", "#050918", "«أعمدة السماء تتأرجح فوق الغيوم — استغل النوابض الذهبية»"]
     if stage == 3:
-        return ["المرحلة 3 · قلب البركان", "#1A0805", "#7C2D1244", "#451A03", "#F97316", "#EF4444"]
+        return ["الفصل 3 · قلب البركان المستعر", "#1A0805", "#7C2D1255", "#451A03", "#F97316", "#EF4444", "#0C0302", "«جمر الأرض يصعد تحت قدميك — لا تتوقف عند الجسور المتحركة»"]
     if stage == 4:
-        return ["المرحلة 4 · قصر الجليد المتلألئ", "#061523", "#0369A144", "#0C4A6E", "#67E8F9", "#38BDF8"]
-    return ["المرحلة 5 · برج النجوم الأسمى", "#0E0520", "#581C8744", "#2E1065", "#E879F9", "#F43F5E"]
+        return ["الفصل 4 · قصر الجليد المتلألئ", "#061523", "#0369A155", "#0C4A6E", "#67E8F9", "#38BDF8", "#020B16", "«حراس الصقيع يطوفون القاعات — القفز المزدوج طوق نجاتك»"]
+    return ["الفصل 5 · برج النجوم الأسمى", "#0E0520", "#581C8755", "#2E1065", "#E879F9", "#F43F5E", "#060212", "«بوابة التاج السماوي تنتظرك في القمة — اختم رحلة الفارس!»"]
 
 buildPlatforms(stage: int) -> List:
     # [x, y, halfWidth, moveAmp, moveSpd, hasSpring]
@@ -1698,35 +1764,69 @@ viz.setState("victory", victory)
 viz.setState("gameOver", gameOver)
 
 scene = viz.scene(title: "فارس الأعماق — {meta[0]}", grid: false, axes: false, bounds: [-5.5, 5.5, -6.2, 6.6], touch: true)
-scene.polygon("bg", [[-5.4, -6.0], [5.4, -6.0], [5.4, 6.4], [-5.4, 6.4]], stroke: "#1E293B", fill: meta[1], closed: true)
-# Atmospheric cavern arches
+# 1. Layered cavern atmosphere + carved stone walls
+scene.polygon("bg_top", [[-5.5, 0.2], [5.5, 0.2], [5.5, 6.6], [-5.5, 6.6]], stroke: "#00000000", fill: meta[6], closed: true)
+scene.polygon("bg_bot", [[-5.5, -6.2], [5.5, -6.2], [5.5, 0.2], [-5.5, 0.2]], stroke: "#1E293B", fill: meta[1], closed: true)
 scene.arc("arch1", [0.0, -5.8], 6.4, 0.2, 2.94, color: meta[2])
 scene.arc("arch2", [0.0, -5.8], 9.2, 0.35, 2.79, color: meta[2])
-# Glowing hazard floor
-scene.polygon("haz", [[-5.4, -6.0], [5.4, -6.0], [5.4, -5.55], [-5.4, -5.55]], stroke: meta[5], fill: "#EF444438", closed: true)
+scene.arc("arch3", [0.0, -5.8], 11.4, 0.55, 2.59, color: meta[2])
 
-# Render platforms & spring bounce pads
+# 2. Hanging crystal stalactites & rising background spires
+stalXs = [-4.6, -3.1, -1.5, 0.4, 2.1, 3.8, 4.9]
+var stIdx = 0
+while stIdx < stalXs.length:
+    stx = stalXs[stIdx]
+    stLen = 0.85 + (stIdx % 3) * 0.42
+    scene.polygon("st_{stIdx}", [[stx - 0.36, 6.55], [stx + 0.36, 6.55], [stx, 6.55 - stLen]], stroke: meta[4], fill: meta[3], closed: true)
+    stIdx = stIdx + 1
+# Background crystal cluster silhouettes
+scene.polygon("sp_l", [[-5.4, -5.5], [-4.2, -5.5], [-4.65, -2.8], [-5.4, -3.4]], stroke: "#334155", fill: "#0F172A99", closed: true)
+scene.polygon("sp_r", [[4.1, -5.5], [5.4, -5.5], [5.4, -2.9], [4.55, -2.5]], stroke: "#334155", fill: "#0F172A99", closed: true)
+
+# 3. Drifting ambient fireflies / cavern embers
+var fi = 0
+while fi < 9:
+    fx = -4.5 + fi * 1.12 + math.sin(clk.time * 1.3 + fi * 1.7) * 0.35
+    fy = -5.0 + ((clk.time * (0.65 + (fi % 3) * 0.25) + fi * 1.35) % 10.6)
+    fRad = 0.055 + 0.025 * math.sin(clk.time * 5.0 + fi)
+    scene.circle("ff_{fi}", [fx, fy], fRad, stroke: "#FFFFFF88", fill: meta[4])
+    fi = fi + 1
+
+# 4. Glowing abyss / magma floor with animated crest waves
+scene.polygon("haz", [[-5.5, -6.2], [5.5, -6.2], [5.5, -5.52], [-5.5, -5.52]], stroke: meta[5], fill: "#EF444444", closed: true)
+wShift = math.sin(clk.time * 3.2) * 0.14
+scene.curve("haz_w", [[-5.4, -5.52 + wShift], [-2.7, -5.42 - wShift], [0.0, -5.52 + wShift], [2.7, -5.42 - wShift], [5.4, -5.52 + wShift]], color: meta[5], strokeWidth: 2.6, glow: true)
+
+# 5. Carved stone platforms with glowing rune trim & coiled golden spring pads
 var pi2 = 0
 while pi2 < plats.length:
     p = plats[pi2]
     px = p[0] + math.sin(clk.time * p[4]) * p[3]
     py = p[1]
     hw = p[2]
+    # Under-bevel shadow
+    scene.polygon("pld_{pi2}", [[px - hw + 0.14, py - 0.30], [px + hw - 0.14, py - 0.30], [px + hw, py - 0.16], [px - hw, py - 0.16]], stroke: "#0F172A", fill: "#090E1A", closed: true)
+    # Main carved stone slab + luminous top rune edge
     scene.polygon("pl_{pi2}", [[px - hw, py - 0.18], [px + hw, py - 0.18], [px + hw, py + 0.14], [px - hw, py + 0.14]], stroke: meta[4], fill: meta[3], closed: true)
+    scene.segment("plr_{pi2}", [px - hw + 0.12, py + 0.11], [px + hw - 0.12, py + 0.11], color: "#F8FAFC99", strokeWidth: 2.0)
     if p[5]:
-        # Golden spring bounce pad
-        scene.polygon("sp_{pi2}", [[px - 0.42, py + 0.14], [px + 0.42, py + 0.14], [px + 0.32, py + 0.34], [px - 0.32, py + 0.34]], stroke: "#FDE047", fill: "#F59E0B", closed: true)
+        # Coiled golden spring bounce pad
+        scene.curve("spc_{pi2}", [[px - 0.24, py + 0.14], [px + 0.22, py + 0.21], [px - 0.22, py + 0.28], [px + 0.24, py + 0.34]], color: "#FBBF24", strokeWidth: 2.4)
+        scene.polygon("sp_{pi2}", [[px - 0.44, py + 0.30], [px + 0.44, py + 0.30], [px + 0.34, py + 0.44], [px - 0.34, py + 0.44]], stroke: "#FEF08A", fill: "#F59E0B", closed: true)
     pi2 = pi2 + 1
 
-# Render swirling Golden Summit Portal
+# 6. Swirling Golden Summit Portal with twin rune rings
 topPl = plats[plats.length - 1]
 ptx = topPl[0]
-pty = topPl[1] + 0.95
-scene.circle("prt_g", [ptx, pty], 0.72, stroke: "#FDE04788", fill: "#F59E0B28")
-scene.circle("prt_i", [ptx, pty], 0.44, stroke: "#38BDF8", fill: "#A855F755")
-scene.arc("prt_s", [ptx, pty], 0.58, clk.time * 4.5, clk.time * 4.5 + 3.8, color: "#FDE047")
+pty = topPl[1] + 0.98
+pPulse = 0.08 * math.sin(clk.time * 4.5)
+scene.circle("prt_o", [ptx, pty], 0.86 + pPulse, stroke: "#FDE04755", fill: "#F59E0B1A")
+scene.circle("prt_g", [ptx, pty], 0.66, stroke: "#FDE047AA", fill: "#F59E0B28")
+scene.circle("prt_i", [ptx, pty], 0.42, stroke: "#38BDF8", fill: "#A855F766")
+scene.arc("prt_s1", [ptx, pty], 0.56, clk.time * 4.5, clk.time * 4.5 + 3.6, color: "#FDE047")
+scene.arc("prt_s2", [ptx, pty], 0.74, -clk.time * 3.0, -clk.time * 3.0 + 2.8, color: meta[4])
 
-# Render rotating diamond crystal gems
+# 7. Faceted floating diamond crystal gems
 var gi2 = 0
 while gi2 < gems.length:
     g = gems[gi2]
@@ -1734,35 +1834,57 @@ while gi2 < gems.length:
         bob = math.sin(clk.time * 4.5 + gi2) * 0.12
         gx = g[0]
         gy = g[1] + bob
-        scene.polygon("gm_{gi2}", [[gx, gy + 0.30], [gx + 0.24, gy], [gx, gy - 0.30], [gx - 0.24, gy]], stroke: "#E0F2FE", fill: "#38BDF8CC", closed: true)
+        scene.circle("gmg_{gi2}", [gx, gy], 0.40, stroke: "#38BDF844", fill: "#0EA5E922")
+        scene.polygon("gm_{gi2}", [[gx, gy + 0.32], [gx + 0.25, gy], [gx, gy - 0.32], [gx - 0.25, gy]], stroke: "#E0F2FE", fill: "#0284C7DD", closed: true)
+        scene.polygon("gmi_{gi2}", [[gx, gy + 0.16], [gx + 0.12, gy], [gx, gy - 0.16], [gx - 0.12, gy]], stroke: "#FFFFFF", fill: "#BAE6FD", closed: true)
     gi2 = gi2 + 1
 
-# Render patrolling sentinel orbs
+# 8. Detailed patrolling rotating-blade sentinel drones
 var si2 = 0
 while si2 < sentinels.length:
     sn = sentinels[si2]
     sx = sn[0] + math.sin(clk.time * sn[3] + si2) * sn[2]
     sy = sn[1]
-    scene.circle("sng_{si2}", [sx, sy], 0.44, stroke: "#FB718566", fill: "#E11D4826")
-    scene.circle("sn_{si2}", [sx, sy], 0.25, stroke: "#FDE047", fill: "#F43F5E")
+    ang = clk.time * 5.2 + si2
+    bx = math.cos(ang) * 0.42
+    by = math.sin(ang) * 0.42
+    scene.circle("sng_{si2}", [sx, sy], 0.48, stroke: "#FB718555", fill: "#E11D4822")
+    scene.segment("snb1_{si2}", [sx - bx, sy - by], [sx + bx, sy + by], color: "#FDA4AF", strokeWidth: 3.0)
+    scene.segment("snb2_{si2}", [sx + by, sy - bx], [sx - by, sy + bx], color: "#FDA4AF", strokeWidth: 3.0)
+    scene.circle("sn_{si2}", [sx, sy], 0.24, stroke: "#FDE047", fill: "#E11D48")
+    scene.circle("snc_{si2}", [sx, sy], 0.09, stroke: "#FFFFFF", fill: "#FEF08A")
     si2 = si2 + 1
 
-# Render flowing cape trail + armored Crystal Knight hero
+# 9. Flowing cape trail + Articulated Armored Crystal Knight
 if capeTrail.length >= 2:
-    scene.trail("cape", capeTrail, gradient: [meta[4], "#38BDF8", "#A855F7"], strokeWidth: 4.0, glow: true)
+    scene.trail("cape", capeTrail, gradient: [meta[4], "#38BDF8", "#A855F7"], strokeWidth: 4.5, glow: true)
 kFill = if invuln > 0.0: "#FB7185" else: "#1E3A5F"
-scene.polygon("hero_b", [[hx - 0.26, hy - 0.32], [hx + 0.26, hy - 0.32], [hx + 0.30, hy + 0.16], [hx - 0.30, hy + 0.16]], stroke: meta[4], fill: kFill, closed: true)
+faceDir = if hvx < -0.2: -1.0 else: 1.0
+# Double-jump aura halo when airborne with 2nd jump ready
+if jumpsLeft == 1:
+    scene.circle("hero_aura", [hx, hy], 0.56, stroke: "#38BDF855", fill: "#0EA5E918")
+# Boots & greaves
+scene.polygon("hero_lg", [[hx - 0.22, hy - 0.42], [hx - 0.04, hy - 0.42], [hx - 0.06, hy - 0.24], [hx - 0.20, hy - 0.24]], stroke: "#94A3B8", fill: "#0F172A", closed: true)
+scene.polygon("hero_rg", [[hx + 0.04, hy - 0.42], [hx + 0.22, hy - 0.42], [hx + 0.20, hy - 0.24], [hx + 0.06, hy - 0.24]], stroke: "#94A3B8", fill: "#0F172A", closed: true)
+# Armored torso + golden pauldrons + kite shield
+scene.polygon("hero_b", [[hx - 0.26, hy - 0.26], [hx + 0.26, hy - 0.26], [hx + 0.30, hy + 0.18], [hx - 0.30, hy + 0.18]], stroke: meta[4], fill: kFill, closed: true)
+scene.circle("hero_pl", [hx - 0.28, hy + 0.14], 0.12, stroke: "#FDE047", fill: "#F59E0B")
+scene.circle("hero_pr", [hx + 0.28, hy + 0.14], 0.12, stroke: "#FDE047", fill: "#F59E0B")
+scene.polygon("hero_sh", [[hx + faceDir * 0.24, hy + 0.12], [hx + faceDir * 0.42, hy + 0.02], [hx + faceDir * 0.34, hy - 0.22], [hx + faceDir * 0.20, hy - 0.12]], stroke: "#FDE047", fill: "#0369A1", closed: true)
+# Plumed helm + luminous visor
+scene.polygon("hero_plume", [[hx - faceDir * 0.06, hy + 0.54], [hx - faceDir * 0.38, hy + 0.62], [hx - faceDir * 0.24, hy + 0.44]], stroke: "#FDA4AF", fill: "#E11D48", closed: true)
 scene.circle("hero_h", [hx, hy + 0.36], 0.24, stroke: "#E2E8F0", fill: "#0F172A")
-scene.segment("hero_v", [hx - 0.12, hy + 0.38], [hx + 0.14, hy + 0.38], color: "#38BDF8", strokeWidth: 3.0)
+scene.segment("hero_v", [hx + faceDir * 0.02, hy + 0.38], [hx + faceDir * 0.20, hy + 0.38], color: "#38BDF8", strokeWidth: 3.2)
 
-if victory:
-    scene.polygon("vw", [[-4.6, -0.95], [4.6, -0.95], [4.6, 1.05], [-4.6, 1.05]], stroke: "#FBBF24", fill: "#0E0520EE", closed: true)
-    scene.label("vw_t", [-3.3, 0.08], "🏆 بطل القمة! أتممت العوالم الخمسة · {score}", color: "#FDE047")
-else if gameOver:
-    scene.polygon("gw", [[-4.4, -0.9], [4.4, -0.9], [4.4, 0.9], [-4.4, 0.9]], stroke: "#FB7185", fill: "#1A0805EE", closed: true)
-    scene.label("gw_t", [-2.9, 0.05], "💥 سقط الفارس — اضغط بداية جديدة", color: "#FB7185")
-else:
-    scene.label("cc_h", [-4.4, -5.85], "اسحب إصبعك يميناً/يساراً للحركة والمس فوقك أو زر القفز للقفز المزدوج", color: "#94A3B8")
+# 10. Crisp Clamped Screen-Space Story & Status Overlay (never clipped!)
+scene.overlay(
+    title: meta[0],
+    subtitle: meta[7],
+    bar: ["القلوب", hearts, 3, "#FB7185"],
+    hint: if victory: "🏆 بطل القمة! أتممت العوالم الخمسة بنقاط {score}" else if gameOver: "💥 سقط الفارس — اضغط بداية جديدة" else: "اسحب يميناً/يساراً للحركة · المس فوقك أو زر القفز للقفز المزدوج",
+    banner: if victory: "🏆 بطل القمة! فتحت بوابة التاج السماوي ({score})" else if gameOver: "💥 سقط الفارس — اضغط بداية جديدة" else: null,
+    bannerBg: if victory: "#4C1D95" else: "#881337"
+)
 
 scene.readout("العالم", "{stage}/5", color: meta[4])
 scene.readout("النقاط", score, color: "#FBBF24")
@@ -1792,16 +1914,16 @@ QudsWorkspace buildGoldenArcherSiegeWorkspace() => QudsWorkspace(
             '''# 5 Scenic Fortress Siege Stages with Targets, Barrels, Shields & Dynamic Wind
 
 fortMeta(stage: int) -> List:
-    # [title, skyTop, skyHorizon, mountainCol, accent, windAccel, arrowsQuota]
+    # [title, skyTop, skyHorizon, mountainCol, accent, windAccel, arrowsQuota, storyLine, sunCol]
     if stage == 1:
-        return ["المرحلة 1 · برج الحراسة", "#0A1428", "#1E3A5F55", "#0F172A", "#38BDF8", 0.35, 7]
+        return ["فصل 1 · برج حراسة الفجر", "#091326", "#1E3A5F66", "#0D1A2F", "#38BDF8", 0.35, 7, "القائد سيف: دمّر بلورات الإنذار في برج الفجر قبل طلوع الشمس!", "#FDE68A"]
     if stage == 2:
-        return ["المرحلة 2 · قلاع الوادي", "#1A1025", "#7C2D1244", "#1C1917", "#F59E0B", -0.95, 7]
+        return ["فصل 2 · قلاع الوادي الأحمر", "#1C0E1E", "#9A341255", "#1C1414", "#F59E0B", -0.95, 7, "القائد سيف: احذر الدرع الحديدي المتحرّك واستغل براميل البارود!", "#FDBA74"]
     if stage == 3:
-        return ["المرحلة 3 · جسر العاصفة", "#06191D", "#0F766E44", "#0B1F22", "#34D399", -1.95, 8]
+        return ["فصل 3 · جسر العاصفة العاتية", "#05191F", "#0F766E55", "#091C22", "#34D399", -1.95, 8, "الحكيم زيد: الرياح عاتية! ارفع قوسك عالياً لتعويض الانحراف!", "#99F6E4"]
     if stage == 4:
-        return ["المرحلة 4 · حصن الدرع الحديدي", "#1F0A14", "#9F123944", "#180A12", "#FB7185", 1.55, 8]
-    return ["المرحلة 5 · القلعة الملكية الكبرى", "#100724", "#6B21A844", "#140D26", "#FBBF24", -1.45, 9]
+        return ["فصل 4 · حصن الدرع الحديدي", "#1E0914", "#9F123955", "#190B13", "#FB7185", 1.55, 8, "القائد سيف: درعان يحميان الحصن — توقيتك وسهامك المتفجرة مفتاح النصر!", "#FDA4AF"]
+    return ["فصل 5 · القلعة الملكية الكبرى", "#100826", "#6B21A855", "#130D28", "#FBBF24", -1.45, 9, "المعركة الأخيرة: أسقط بلورات القلعة الملكية وحرّر المملكة!", "#FEF08A"]
 
 buildTargets(stage: int) -> List:
     # [x, y, kind(0=crystal target, 1=explosive barrel), alive(1/0)]
@@ -1888,8 +2010,8 @@ var victory = viz.state("victory", false)
 var stageFailed = viz.state("stageFailed", false)
 
 dt = if clk.dt > 0.045: 0.045 else: (if clk.dt < 0.005: 0.016 else: clk.dt)
-bowX = -4.6
-bowY = -1.7
+bowX = -4.55
+bowY = -1.65
 
 if btnPrec > lastT1:
     lastT1 = btnPrec
@@ -1974,15 +2096,15 @@ if not victory and not stageFailed:
         ak = ar[4]
         var trail = ar[5]
         trail.add([ax, ay])
-        if trail.length > 10:
+        if trail.length > 12:
             var trimmed = []
-            var ti = trail.length - 10
+            var ti = trail.length - 12
             while ti < trail.length:
                 trimmed.add(trail[ti])
                 ti = ti + 1
             trail = trimmed
 
-        var alive = ax < 6.0 and ay > -3.6 and ax > -6.0
+        var alive = ax < 6.0 and ay > -3.5 and ax > -6.0
         # Shield deflect check
         if alive:
             var shi = 0
@@ -1991,7 +2113,7 @@ if not victory and not stageFailed:
                 sy = sh[1] + math.sin(clk.time * sh[3] + shi) * sh[2]
                 if (ax - sh[0]).abs() < 0.28 and (ay - sy).abs() < sh[4]:
                     alive = false
-                    blasts.add([ax, ay, 0.25, "#94A3B8"])
+                    blasts.add([ax, ay, 0.22, "#CBD5E1"])
                     audio.sfx("paddle", volume: 0.6, pitch: 0.7)
                     break
                 shi = shi + 1
@@ -2012,7 +2134,6 @@ if not victory and not stageFailed:
                         blasts.add([tg[0], tg[1], 0.35, if isExpl: "#F97316" else: "#38BDF8"])
                         audio.sfx(if isExpl: "explosion" else: "brick", volume: 0.78)
                         if isExpl:
-                            # Splash damage radius destroys nearby crystals/barrels!
                             var sj = 0
                             while sj < targets.length:
                                 if targets[sj][3] == 1:
@@ -2031,7 +2152,6 @@ if not victory and not stageFailed:
         ai = ai + 1
     arrows = nextArrows
 
-    # Count remaining crystal targets (kind == 0)
     var crystalsLeft = 0
     var ci = 0
     while ci < targets.length:
@@ -2055,13 +2175,13 @@ if not victory and not stageFailed:
         stageFailed = true
         audio.sfx("crash", volume: 0.75)
 
-# Animate expanding blast rings
+# Animate expanding blast shockwaves
 var nextBlasts = []
 var bli = 0
 while bli < blasts.length:
     bl = blasts[bli]
-    nr = bl[2] + dt * 4.2
-    if nr < 1.65:
+    nr = bl[2] + dt * 4.4
+    if nr < 1.85:
         nextBlasts.add([bl[0], bl[1], nr, bl[3]])
     bli = bli + 1
 blasts = nextBlasts
@@ -2084,56 +2204,130 @@ viz.setState("blasts", blasts)
 viz.setState("victory", victory)
 viz.setState("stageFailed", stageFailed)
 
-scene = viz.scene(title: "سهام الرياح — {meta[0]}", grid: false, axes: false, bounds: [-6.0, 6.0, -4.2, 4.4], touch: true)
-# Scenic sky + horizon glow + distant layered mountains
-scene.polygon("sky", [[-5.9, -4.0], [5.9, -4.0], [5.9, 4.2], [-5.9, 4.2]], stroke: "#1E293B", fill: meta[1], closed: true)
-scene.polygon("hor", [[-5.9, -3.4], [5.9, -3.4], [5.9, 0.4], [-5.9, 0.4]], stroke: "#00000000", fill: meta[2], closed: true)
-scene.polygon("mtn", [[-5.9, -3.4], [-3.8, 0.2], [-1.5, -1.6], [0.8, 0.9], [3.0, -1.2], [5.9, 0.6], [5.9, -3.4]], stroke: "#33415555", fill: meta[3], closed: true)
-scene.polygon("gnd", [[-5.9, -4.0], [5.9, -4.0], [5.9, -3.15], [-5.9, -3.15]], stroke: meta[4], fill: "#0F172A", closed: true)
+scene = viz.scene(title: "سهام الرياح — {meta[0]}", grid: false, axes: false, bounds: [-6.0, 6.0, -4.3, 4.5], touch: true)
 
-# Animated wind ribbons across the upper sky
-wShift = (clk.time * wind * 1.4) % 4.0
-scene.curve("w1", [[-2.5 + wShift, 3.2], [-0.5 + wShift, 3.45], [1.4 + wShift, 3.2]], color: meta[4], strokeWidth: 2.0, glow: true)
-scene.curve("w2", [[-1.2 + wShift, 2.55], [0.6 + wShift, 2.75], [2.4 + wShift, 2.55]], color: "#94A3B888", strokeWidth: 1.5, glow: false)
+# 1. Atmospheric Layered Sky + Sun/Moon Halo + Twinkling Stars
+scene.polygon("sky_top", [[-6.0, -4.3], [6.0, -4.3], [6.0, 4.5], [-6.0, 4.5]], stroke: "#00000000", fill: meta[1], closed: true)
+scene.polygon("sky_mid", [[-6.0, -3.4], [6.0, -3.4], [6.0, 1.3], [-6.0, 1.3]], stroke: "#00000000", fill: meta[2], closed: true)
+scene.circle("celest_h1", [0.4, 2.3], 2.2, stroke: "#00000000", fill: "{meta[8]}14")
+scene.circle("celest_h2", [0.4, 2.3], 1.25, stroke: "#00000000", fill: "{meta[8]}26")
+scene.circle("celest_d", [0.4, 2.3], 0.56, stroke: "#FFFFFF55", fill: meta[8])
+starXs = [-5.1, -3.9, -2.4, -0.9, 1.9, 3.3, 4.8, -1.6, 2.7]
+starYs = [3.6, 3.1, 3.8, 3.4, 3.7, 3.2, 3.5, 2.6, 2.8]
+var stIdx = 0
+while stIdx < starXs.length:
+    tw = 0.03 + 0.025 * math.sin(clk.time * 3.1 + stIdx * 1.4).abs()
+    scene.circle("st_{stIdx}", [starXs[stIdx], starYs[stIdx]], tw, stroke: "#00000000", fill: "#F8FAFCAA")
+    stIdx = stIdx + 1
 
-# Ornate Archer Bastion & Hero with live rotating Recurve Bow!
-scene.polygon("bast", [[-5.5, -3.15], [-3.9, -3.15], [-4.05, -2.05], [-5.35, -2.05]], stroke: "#F59E0B", fill: "#1E293B", closed: true)
-scene.circle("arch_h", [bowX - 0.12, bowY + 0.34], 0.22, stroke: "#FDE047", fill: "#0F172A")
-scene.polygon("arch_b", [[bowX - 0.30, bowY - 0.35], [bowX + 0.06, bowY - 0.35], [bowX + 0.04, bowY + 0.14], [bowX - 0.28, bowY + 0.14]], stroke: "#38BDF8", fill: "#1E3A5F", closed: true)
+# 2. Dual Parallax Mountain Ridges + Valley Mist
+scene.polygon("mtn_far", [[-6.0, -3.3], [-4.4, 0.9], [-2.5, -0.8], [-0.4, 1.5], [1.8, -0.4], [3.9, 1.2], [6.0, -0.5], [6.0, -3.3]], stroke: "#47556933", fill: "#1E293B66", closed: true)
+scene.polygon("mtn_near", [[-6.0, -3.3], [-4.1, -0.2], [-2.0, -1.9], [0.5, 0.4], [2.7, -1.4], [4.9, 0.3], [6.0, -1.2], [6.0, -3.3]], stroke: "#33415555", fill: meta[3], closed: true)
+scene.polygon("mist", [[-6.0, -3.3], [6.0, -3.3], [6.0, -2.2], [-6.0, -2.2]], stroke: "#00000000", fill: "{meta[4]}14", closed: true)
+
+# 3. Sculpted Battlefield Terrain with Stone Trim
+scene.polygon("gnd_deep", [[-6.0, -4.3], [6.0, -4.3], [6.0, -3.15], [-6.0, -3.15]], stroke: "#00000000", fill: "#090E17", closed: true)
+scene.polygon("gnd_top", [[-6.0, -3.28], [6.0, -3.28], [6.0, -3.08], [-6.0, -3.08]], stroke: "{meta[4]}88", fill: "#17202C", closed: true)
+
+# 4. Animated Wind Ribbons + Bastion Wind-Vane Banner
+wShift = (clk.time * wind * 1.45) % 4.5
+scene.curve("w1", [[-2.6 + wShift, 3.15], [-0.6 + wShift, 3.42], [1.4 + wShift, 3.15]], color: meta[4], strokeWidth: 2.2, glow: true)
+scene.curve("w2", [[-1.3 + wShift, 2.55], [0.5 + wShift, 2.74], [2.3 + wShift, 2.55]], color: "#CBD5E177", strokeWidth: 1.4, glow: false)
+wSign = if wind >= 0.0: 1.0 else: -1.0
+flWave = math.sin(clk.time * 7.5) * 0.14
+scene.segment("pole_b", [-5.42, -2.05], [-5.42, -0.85], color: "#CBD5E1", strokeWidth: 2.4)
+scene.polygon("flag_b", [[-5.42, -0.88], [-5.42 + wSign * 0.72, -1.04 + flWave], [-5.42, -1.30]], stroke: "#FDE047", fill: meta[4], closed: true)
+
+# 5. Detailed Stone Archer Bastion + Flickering Torch Brazier + Armored Archer
+scene.polygon("bast_base", [[-5.65, -3.10], [-3.75, -3.10], [-3.92, -2.02], [-5.48, -2.02]], stroke: "#D4A853", fill: "#1E293B", closed: true)
+scene.polygon("bast_trim", [[-5.55, -2.18], [-3.85, -2.18], [-3.85, -1.96], [-5.55, -1.96]], stroke: "#F59E0B", fill: "#334155", closed: true)
+scene.polygon("bast_m1", [[-5.50, -1.96], [-5.22, -1.96], [-5.22, -1.78], [-5.50, -1.78]], stroke: "#94A3B8", fill: "#1E293B", closed: true)
+scene.polygon("bast_m2", [[-4.18, -1.96], [-3.90, -1.96], [-3.90, -1.78], [-4.18, -1.78]], stroke: "#94A3B8", fill: "#1E293B", closed: true)
+# Warm torch brazier on bastion edge
+flick = 0.06 * math.sin(clk.time * 16.0)
+scene.circle("tr_gl", [-3.95, -1.62], 0.42 + flick, stroke: "#00000000", fill: "#F9731630")
+scene.polygon("tr_fl", [[-4.06, -1.78], [-3.84, -1.78], [-3.95, -1.42 + flick]], stroke: "#FEF08A", fill: "#F97316", closed: true)
+
+# Armored Golden Archer (billowing cloak, quiver, chestplate, helmet, recurve bow + taut string)
+capeFl = math.sin(clk.time * 5.2) * 0.12
+scene.polygon("arch_cape", [[bowX - 0.24, bowY + 0.16], [bowX - 0.72 + capeFl, bowY - 0.36], [bowX - 0.16, bowY - 0.36]], stroke: "#F43F5E88", fill: "#9F1239", closed: true)
+scene.polygon("arch_quiv", [[bowX - 0.36, bowY - 0.08], [bowX - 0.24, bowY - 0.08], [bowX - 0.30, bowY + 0.34], [bowX - 0.42, bowY + 0.34]], stroke: "#F59E0B", fill: "#78350F", closed: true)
+scene.polygon("arch_torso", [[bowX - 0.28, bowY - 0.35], [bowX + 0.08, bowY - 0.35], [bowX + 0.10, bowY + 0.18], [bowX - 0.26, bowY + 0.18]], stroke: "#38BDF8", fill: "#1E3A5F", closed: true)
+scene.polygon("arch_pauld", [[bowX - 0.30, bowY + 0.08], [bowX + 0.12, bowY + 0.08], [bowX + 0.08, bowY + 0.22], [bowX - 0.26, bowY + 0.22]], stroke: "#FDE047", fill: "#D97706", closed: true)
+scene.circle("arch_helm", [bowX - 0.08, bowY + 0.40], 0.23, stroke: "#FDE047", fill: "#0F172A")
+scene.segment("arch_vis", [bowX - 0.04, bowY + 0.42], [bowX + 0.14, bowY + 0.42], color: "#38BDF8", strokeWidth: 2.6)
+
 aimAng = math.atan2(aimY - bowY, aimX - bowX)
-scene.arc("bow_arc", [bowX, bowY], 0.56, aimAng - 1.15, aimAng + 1.15, color: "#FBBF24")
+bowTopX = bowX + math.cos(aimAng + 1.05) * 0.62
+bowTopY = bowY + math.sin(aimAng + 1.05) * 0.62
+bowBotX = bowX + math.cos(aimAng - 1.05) * 0.62
+bowBotY = bowY + math.sin(aimAng - 1.05) * 0.62
+pullD = if ptr.down: 0.32 else: 0.12
+nockX = bowX - math.cos(aimAng) * pullD
+nockY = bowY - math.sin(aimAng) * pullD
+tipX = bowX + math.cos(aimAng) * 0.72
+tipY = bowY + math.sin(aimAng) * 0.72
+scene.arc("bow_arc", [bowX, bowY], 0.62, aimAng - 1.05, aimAng + 1.05, color: "#FBBF24")
+scene.curve("bow_str", [[bowTopX, bowTopY], [nockX, nockY], [bowBotX, bowBotY]], color: "#E2E8F0AA", strokeWidth: 1.4, glow: false)
+nCol = if arrowKind == 2: "#F97316" else: (if arrowKind == 3: "#A78BFA" else: "#38BDF8")
+scene.segment("nock_arr", [nockX, nockY], [tipX, tipY], color: nCol, strokeWidth: 2.8)
 
-# Dotted trajectory preview while aiming
+# Dotted wind-compensated ballistic aim arc while dragging
 if ptr.down:
     var pvx = (aimX - bowX) * 2.55
-    pvy = (aimY - bowY) * 2.55
+    var pvy = (aimY - bowY) * 2.55
     if pvx < 2.2:
         pvx = 2.2
     if pvx > 13.5:
         pvx = 13.5
+    if pvy < -2.0:
+        pvy = -2.0
+    if pvy > 11.5:
+        pvy = 11.5
     var step = 1
-    while step <= 8:
-        tt = step * 0.11
+    while step <= 10:
+        tt = step * 0.095
         px = bowX + pvx * tt + 0.5 * wind * tt * tt
         py = bowY + pvy * tt - 4.7 * tt * tt
-        scene.circle("pr_{step}", [px, py], 0.075, stroke: "#FDE047", fill: "#FDE047")
+        prad = 0.09 - step * 0.005
+        scene.circle("pr_{step}", [px, py], prad, stroke: "#FDE047", fill: nCol)
         step = step + 1
 
-# Fortress masonry platforms on the right
-scene.polygon("f_twr1", [[1.4, -3.15], [5.3, -3.15], [5.3, -2.85], [1.4, -2.85]], stroke: "#64748B", fill: "#1E293B", closed: true)
-scene.polygon("f_twr2", [[2.8, -2.85], [5.1, -2.85], [5.1, -0.9], [2.8, -0.9]], stroke: "#47556988", fill: "#0F172A99", closed: true)
+# 6. Ornate Multi-Tier Stone Fortress with Battlements, Lit Windows & Royal Banners
+scene.polygon("f_plinth", [[1.25, -3.10], [5.45, -3.10], [5.45, -2.75], [1.25, -2.75]], stroke: "#94A3B8", fill: "#1E293B", closed: true)
+scene.polygon("f_keep", [[2.65, -2.75], [5.25, -2.75], [5.25, -0.75], [2.65, -0.75]], stroke: "#64748B", fill: "#141D2B", closed: true)
+scene.polygon("f_parapet", [[2.55, -0.82], [5.35, -0.82], [5.35, -0.58], [2.55, -0.58]], stroke: "#94A3B8", fill: "#1E293B", closed: true)
+# Battlement merlons
+merXs = [2.65, 3.25, 3.85, 4.45, 5.00]
+var mi = 0
+while mi < merXs.length:
+    mx = merXs[mi]
+    scene.polygon("mer_{mi}", [[mx, -0.58], [mx + 0.30, -0.58], [mx + 0.30, -0.36], [mx, -0.36]], stroke: "#64748B", fill: "#334155", closed: true)
+    mi = mi + 1
+# Warm glowing castle windows
+scene.polygon("win_1", [[3.05, -2.20], [3.35, -2.20], [3.35, -1.65], [3.05, -1.65]], stroke: "#F59E0B", fill: "#F59E0B55", closed: true)
+scene.polygon("win_2", [[4.55, -2.20], [4.85, -2.20], [4.85, -1.65], [4.55, -1.65]], stroke: "#F59E0B", fill: "#F59E0B55", closed: true)
+# Upper spire tower & royal banner on stages 3–5
+if stage >= 3:
+    scene.polygon("f_upper", [[3.05, -0.58], [4.75, -0.58], [4.75, 1.55], [3.05, 1.55]], stroke: "#64748B", fill: "#172030", closed: true)
+    scene.polygon("win_3", [[3.75, 0.25], [4.05, 0.25], [4.05, 0.85], [3.75, 0.85]], stroke: "#FDE047", fill: "#F59E0B66", closed: true)
 if stage >= 4:
-    scene.arc("f_dome", [3.4, 2.2], 0.72, 0.0, 3.14159, color: "#FBBF24")
+    scene.arc("f_dome", [3.90, 1.55], 0.85, 0.0, 3.14159, color: "#FBBF24")
+    scene.circle("f_finial", [3.90, 2.52], 0.12, stroke: "#FEF08A", fill: "#F59E0B")
+# Fortress pennant waving in wind
+scene.segment("f_pole", [5.15, -0.58], [5.15, 0.55], color: "#CBD5E1", strokeWidth: 2.0)
+scene.polygon("f_flag", [[5.15, 0.52], [5.15 + wSign * 0.65, 0.36 - flWave], [5.15, 0.14]], stroke: "#FDA4AF", fill: "#BE123C", closed: true)
 
-# Moving Iron Shields
+# 7. Articulated Riveted Iron Shields
 var shi2 = 0
 while shi2 < shields.length:
     sh = shields[shi2]
     sy = sh[1] + math.sin(clk.time * sh[3] + shi2) * sh[2]
-    scene.polygon("sh_{shi2}", [[sh[0] - 0.16, sy - sh[4]], [sh[0] + 0.16, sy - sh[4]], [sh[0] + 0.16, sy + sh[4]], [sh[0] - 0.16, sy + sh[4]]], stroke: "#CBD5E1", fill: "#475569", closed: true)
+    scene.polygon("sh_{shi2}", [[sh[0] - 0.18, sy - sh[4]], [sh[0] + 0.18, sy - sh[4]], [sh[0] + 0.18, sy + sh[4]], [sh[0] - 0.18, sy + sh[4]]], stroke: "#E2E8F0", fill: "#334155", closed: true)
+    scene.segment("sh_g_{shi2}", [sh[0], sy - sh[4] + 0.12], [sh[0], sy + sh[4] - 0.12], color: "#F59E0B", strokeWidth: 2.5)
     shi2 = shi2 + 1
 
-# Targets (Crystals & Explosive Oil Barrels)
+# 8. Faceted Radiant Crystal Targets & Banded Powder Barrels with Live Fuse Sparks
 var tgi2 = 0
 while tgi2 < targets.length:
     tg = targets[tgi2]
@@ -2141,38 +2335,43 @@ while tgi2 < targets.length:
         tx = tg[0]
         ty = tg[1]
         if tg[2] == 0:
-            scene.circle("tgg_{tgi2}", [tx, ty], 0.48, stroke: "#38BDF855", fill: "#0EA5E922")
-            scene.polygon("tg_{tgi2}", [[tx, ty + 0.36], [tx + 0.30, ty], [tx, ty - 0.36], [tx - 0.30, ty]], stroke: "#E0F2FE", fill: "#38BDF8", closed: true)
+            tpulse = 0.06 * math.sin(clk.time * 5.0 + tgi2)
+            scene.circle("tgg_{tgi2}", [tx, ty], 0.52 + tpulse, stroke: "#38BDF855", fill: "#0EA5E924")
+            scene.polygon("tg_{tgi2}", [[tx, ty + 0.38], [tx + 0.30, ty], [tx, ty - 0.38], [tx - 0.30, ty]], stroke: "#E0F2FE", fill: "#0284C7", closed: true)
+            scene.polygon("tgi_{tgi2}", [[tx, ty + 0.20], [tx + 0.15, ty], [tx, ty - 0.20], [tx - 0.15, ty]], stroke: "#FFFFFF", fill: "#7DD3FC", closed: true)
         else:
-            scene.polygon("br_{tgi2}", [[tx - 0.28, ty - 0.34], [tx + 0.28, ty - 0.34], [tx + 0.28, ty + 0.34], [tx - 0.28, ty + 0.34]], stroke: "#FDE047", fill: "#DC2626", closed: true)
-            scene.circle("brf_{tgi2}", [tx, ty], 0.12, stroke: "#FEF08A", fill: "#F97316")
+            scene.polygon("br_{tgi2}", [[tx - 0.28, ty - 0.34], [tx + 0.28, ty - 0.34], [tx + 0.28, ty + 0.34], [tx - 0.28, ty + 0.34]], stroke: "#F59E0B", fill: "#991B1B", closed: true)
+            scene.segment("br_b1_{tgi2}", [tx - 0.28, ty - 0.14], [tx + 0.28, ty - 0.14], color: "#FDE047", strokeWidth: 2.2)
+            scene.segment("br_b2_{tgi2}", [tx - 0.28, ty + 0.14], [tx + 0.28, ty + 0.14], color: "#FDE047", strokeWidth: 2.2)
+            scene.circle("brf_{tgi2}", [tx, ty + 0.44], 0.10 + flick * 0.5, stroke: "#FEF08A", fill: "#F97316")
     tgi2 = tgi2 + 1
 
-# Flying arrows with glowing trails
+# 9. Flying Arrows with Radiant Trails
 var ai2 = 0
 while ai2 < arrows.length:
     ar = arrows[ai2]
     tr = ar[5]
     aCol = if ar[4] == 2: "#F97316" else: "#FDE047"
     if tr.length >= 2:
-        scene.trail("atr_{ai2}", tr, gradient: ["#FFFFFF", aCol, "#38BDF8"], strokeWidth: 3.0, glow: true, showHead: true)
+        scene.trail("atr_{ai2}", tr, gradient: ["#FFFFFF", aCol, "#38BDF8"], strokeWidth: 3.4, glow: true, showHead: true)
     ai2 = ai2 + 1
 
-# Explosion blasts
+# 10. Multi-Ring Fiery Blasts
 var bli2 = 0
 while bli2 < blasts.length:
     bl = blasts[bli2]
-    scene.circle("bl_{bli2}", [bl[0], bl[1]], bl[2], stroke: bl[3], fill: "#F9731628")
+    scene.circle("bl_{bli2}", [bl[0], bl[1]], bl[2], stroke: bl[3], fill: "#F973162A")
+    scene.circle("bli_{bli2}", [bl[0], bl[1]], bl[2] * 0.52, stroke: "#FEF08A", fill: "#FDE04744")
     bli2 = bli2 + 1
 
-if victory:
-    scene.polygon("aw", [[-4.8, -0.9], [4.8, -0.9], [4.8, 1.0], [-4.8, 1.0]], stroke: "#FBBF24", fill: "#100724EE", closed: true)
-    scene.label("aw_t", [-3.5, 0.08], "🏆 أسطورة الرماية! فتحت الـ 5 قلاع · {score}", color: "#FDE047")
-else if stageFailed:
-    scene.polygon("af", [[-4.6, -0.9], [4.6, -0.9], [4.6, 0.9], [-4.6, 0.9]], stroke: "#FB7185", fill: "#1F0A14EE", closed: true)
-    scene.label("af_t", [-3.1, 0.05], "🏹 نفدت السهام — اضغط إعادة للمحاولة", color: "#FB7185")
-else:
-    scene.label("ar_h", [-5.0, -3.72], "اسحب للتصويب نحو القلعة ثم ارفع إصبعك لإطلاق السهم (راقب اتجاه الرياح!)", color: "#94A3B8")
+# 11. Crisp Clamped Screen-Space Story & Status HUD (never clipped!)
+scene.overlay(
+    title: meta[0],
+    subtitle: meta[7],
+    hint: if victory: "🏆 أسطورة الرماية! فتحت الـ 5 قلاع بنقاط {score}" else if stageFailed: "🏹 نفدت السهام — اضغط إعادة للمحاولة" else: "اسحب للتصويب وأفلت للإطلاق · انتبه لسرعة الرياح",
+    banner: if victory: "🏆 انتصار ملكي! أتممت حصار القلاع الـ 5" else if stageFailed: "🏹 نفدت السهام — حاول مجدداً" else: null,
+    bannerBg: if victory: "#065F46" else: "#881337"
+)
 
 kLbl = if arrowKind == 1: "دقيق" else: (if arrowKind == 2: "متفجر 🔥" else: "ثلاثي ✨")
 scene.readout("القلعة", "{stage}/5", color: meta[4])

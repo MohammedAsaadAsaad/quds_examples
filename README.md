@@ -28,7 +28,8 @@
 | التطبيق | الوصف |
 |---|---|
 | [`developer_tools/quds_studio`](developer_tools/quds_studio) | **Quds Studio** — بيئة التطوير والاستوديو العلمي التفاعلي مع محرر قدس ومصحّح AST ومختبرات علمية وألعاب |
-| [`developer_tools/quds_control`](developer_tools/quds_control) | **Quds Web Control** — لوحة تحكم سحابية وسطح مكتب/جوال لإدارة خوادم وحاويات `quds web panel` |
+
+> **ملاحظة:** أداة **Quds Web Control** (`tools/quds_control`) أداة أساسية أصيلة مع اللغة وتوجد مباشرة داخل مستودع [`quds_lang/tools/quds_control`](https://github.com/MohammedAsaadAsaad/quds_lang/tree/main/tools/quds_control).
 
 ### 🌐 تطبيقات الويب (`web/`)
 | التطبيق | الوصف |

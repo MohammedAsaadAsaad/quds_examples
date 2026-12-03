@@ -64,21 +64,6 @@ jobs:
       - run: flutter pub get
       - run: flutter test
 
-  control:
-    name: Developer Tools · Quds Control
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: developer_tools/quds_control
-    steps:
-      - uses: actions/checkout@v7
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-      - run: flutter pub get
-      - run: flutter test
-
   invoices:
     name: Business · Quds Invoices (100% Pure Quds)
     runs-on: ubuntu-latest

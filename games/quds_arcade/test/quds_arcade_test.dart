@@ -6,6 +6,7 @@ import 'package:quds/editor_engine.dart';
 import 'package:quds/interpreter.dart';
 import 'package:quds_studio/standalone_app_page.dart';
 import '../.dart_tool/quds/out/lib/arcade_catalog.dart';
+import '../.dart_tool/quds/out/lib/arcade_sprites_pack.dart';
 import '../.dart_tool/quds/out/lib/game_project_packager.dart';
 import '../.dart_tool/quds/out/lib/main.dart';
 
@@ -418,6 +419,76 @@ void main() {
         isTrue,
         reason: 'Gallery launch of Dawn Wings missing sprite $spritePath',
       );
+    }
+    expect(
+      standalone.workspace!.binaryAssets
+          .containsKey('assets/sprites/star_coin.png'),
+      isTrue,
+      reason: 'Gallery launch of Dawn Wings missing star_coin.png',
+    );
+  });
+
+  test(
+      'All 6 remaining 2D Arcade games attach and render real hand-painted PNG sprites with zero errors',
+      () async {
+    final catalog = buildQudsArcadeCatalog();
+    const gameIds = [
+      'rpg_chronicles_turn',
+      'rpg_crystal_dungeon',
+      'game_golden_archer_siege',
+      'game_crystal_cavern_climber',
+      'game_quds_citadel_defense',
+      'game_prism_laser_citadel',
+    ];
+
+    for (final id in gameIds) {
+      final game = catalog.firstWhere((g) => g.id == id);
+      final ws = game.template!.builder();
+      final entries = arcadeSpriteEntriesForGame(id);
+      expect(entries, isNotEmpty, reason: '$id has no sprite entries');
+
+      for (final pair in entries) {
+        final f = File(pair[1]);
+        expect(f.existsSync(), isTrue, reason: 'Missing PNG file: ${pair[1]}');
+        ws.writeAssetBytes(pair[0], f.readAsBytesSync());
+      }
+
+      final session = QudsSession(
+        allowTopLevelRebind: true,
+        policy: QudsExecutionPolicy.standard(
+          maxSteps: 600000,
+          maxCallDepth: 128,
+          maxCollectionLength: 50000,
+          timeout: const Duration(seconds: 12),
+        ),
+      );
+      session.attachWorkspace(ws);
+      final entrySrc = ws.readFile(ws.entryPoint)!;
+      final res = await session.run(
+        entrySrc,
+        file: ws.entryPoint,
+        interactiveInputs: const {
+          '__quds_anim_t': 0.5,
+          '__quds_anim_dt': 0.016,
+          '__quds_anim_frame': 30,
+          '__quds_pointer': {'x': 0.1, 'y': 0.1, 'down': false, 'taps': 0},
+        },
+      );
+      expect(res.succeeded, isTrue, reason: '$id failed: ${res.error}');
+      final scene = res.outputs.whereType<QudsGeometrySceneOutput>().single;
+      final sprites = scene.primitives.whereType<QudsGeoSprite>().toList();
+      expect(
+        sprites.length,
+        greaterThanOrEqualTo(2),
+        reason: '$id rendered only ${sprites.length} QudsGeoSprite primitives',
+      );
+      expect(
+        scene.textures.values
+            .any((uri) => uri.startsWith('data:image/png;base64,')),
+        isTrue,
+        reason: '$id did not resolve any real PNG textures',
+      );
+      await session.dispose();
     }
   });
 }

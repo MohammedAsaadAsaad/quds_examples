@@ -1,7 +1,7 @@
 name: quds_arcade
 description: Quds Arcade — Curated, duplicate-free 2D & 3D flagship Quds gaming gallery with a calm editorial UI, full Studio-grade project file explorer & code editor, and standalone .qpkg/.zip/.qproj game packaging & export (100% written in Quds).
 publish_to: none
-version: 2.0.0+2
+version: 3.0.0+4
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -56,6 +56,22 @@ flutter:
     - assets/dawn_wings/pillar.png
     - assets/dawn_wings/skyline.png
     - assets/dawn_wings/ground.png
+    - assets/arcade_sprites/paladin.png
+    - assets/arcade_sprites/dragon_boss.png
+    - assets/arcade_sprites/shadow_emperor.png
+    - assets/arcade_sprites/warlord_orc.png
+    - assets/arcade_sprites/treasure_chest.png
+    - assets/arcade_sprites/golden_archer.png
+    - assets/arcade_sprites/fortress_keep.png
+    - assets/arcade_sprites/powder_barrel.png
+    - assets/arcade_sprites/crystal_knight.png
+    - assets/arcade_sprites/blade_sentinel.png
+    - assets/arcade_sprites/golden_citadel.png
+    - assets/arcade_sprites/tower_defense.png
+    - assets/arcade_sprites/crystal_gem.png
+    - assets/arcade_sprites/arcane_portal.png
+    - assets/arcade_sprites/laser_emitter.png
+    - assets/arcade_sprites/siege_raider.png
     - assets/textures/hero_icon.jpg
     - assets/textures/splash_hero.jpg
     - assets/textures/road_dawn.jpg

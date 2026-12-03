@@ -7,7 +7,7 @@ use package:quds/interpreter.dart
 use package:quds_studio/editor_widget.dart
 use package:quds_studio/standalone_app_page.dart
 use arcade_catalog
-use dawn_wings_game
+use arcade_sprites_pack
 use game_project_packager
 use horizon_launcher_page
 
@@ -115,8 +115,7 @@ class _ArcadeCodeEditorPageState extends State<ArcadeCodeEditorPage>:
         baseWs.writeFile("quds/baseline/main.quds", "# Quds Horizon 3D\n")
     else if tpl != null:
       baseWs = tpl.builder()
-      if widget.game.id == "dawn_wings_flappy":
-        await attachDawnWingsSprites(baseWs)
+      await attachArcadeSpritesForGame(widget.game.id, baseWs)
     else:
       baseWs.writeFile("main.quds", "# {widget.game.nameEn}\n")
 

@@ -474,8 +474,9 @@ _buildCrystalDungeonRpg() -> QudsWorkspace:
   "biomes": ["سرداب الحجر", "دهاليز الزمرد", "أتون البركان", "معبد الصقيع", "عرش ساحر الكريستال"]
 }""")
   ws.writeFile("rpg/art.quds", r"""
-# Layered illustrated vector artwork for Crystal Depths Dungeon RPG
+# Layered illustrated sprite & vector artwork for Crystal Depths Dungeon RPG
 use dart:math as math
+use quds:assets as assets
 
 biomeBg(fl: int) -> String:
   if fl == 1:
@@ -521,8 +522,9 @@ drawDungeonRoom(sc: Object, fl: int, t: double) -> void:
     sc.segment("tx_{gx}", [gx * 1.15, -5.3], [gx * 1.15, 5.3], color: "#FFFFFF10")
   for gy in -4..4:
     sc.segment("ty_{gy}", [-4.7, gy * 1.25], [4.7, gy * 1.25], color: "#FFFFFF10")
-  # Central glowing rune circle
-  sc.circle("runeOuter", [0.0, 0.0], 2.1, stroke: "{acc}55", fill: "{acc}12")
+  # Central glowing rune circle + rotating arcane arc
+  sc.circle("runeOuter", [0.0, 0.0], 2.15, stroke: "{acc}55", fill: "{acc}12")
+  sc.arc("runeSpin", [0.0, 0.0], 1.72, t * 0.9, t * 0.9 + 3.4, color: "{acc}99")
   sc.circle("runeInner", [0.0, 0.0], 1.25, stroke: "{acc}77", fill: "#00000000")
   # 4 flickering corner wall torches with warm light halos
   flick = math.sin(t * 14.0) * 0.08
@@ -530,11 +532,20 @@ drawDungeonRoom(sc: Object, fl: int, t: double) -> void:
   for c in 0..3:
     cx = corners[c][0]
     cy = corners[c][1]
-    sc.circle("tglow_{c}", [cx, cy], 1.05 + flick, stroke: "#00000000", fill: "#F59E0B22")
+    sc.circle("tglow_{c}", [cx, cy], 1.15 + flick, stroke: "#00000000", fill: "#F59E0B22")
     sc.circle("tcore_{c}", [cx, cy], 0.28 + flick * 0.4, stroke: "#F97316", fill: "#FDE047")
-  # Decorative crystal clusters along side walls
-  sc.polygon("crysL", [[-4.65, 1.4], [-4.15, 1.85], [-4.45, 2.35], [-4.7, 1.95]], stroke: acc, fill: "{acc}88", closed: true)
-  sc.polygon("crysR", [[4.65, -1.2], [4.15, -0.75], [4.45, -0.25], [4.7, -0.65]], stroke: acc, fill: "{acc}88", closed: true)
+  # Drifting dungeon magic motes
+  for m in 0..7:
+    mx = -3.8 + m * 1.1 + math.sin(t * 1.4 + m * 1.3) * 0.35
+    my = -4.2 + ((t * 0.7 + m * 1.4) % 8.4)
+    sc.circle("mote_{m}", [mx, my], 0.06, stroke: "#FFFFFF55", fill: "{acc}AA")
+  # Decorative wall crystal clusters (real sprite when available)
+  if assets.exists("assets/sprites/crystal_gem.png"):
+    sc.sprite("crysL", [-4.35, 1.9], 0.85, 0.85, image: "assets/sprites/crystal_gem.png", rot: 0.22, opacity: 0.85)
+    sc.sprite("crysR", [4.35, -0.75], 0.85, 0.85, image: "assets/sprites/crystal_gem.png", rot: -0.22, opacity: 0.85)
+  else:
+    sc.polygon("crysL", [[-4.65, 1.4], [-4.15, 1.85], [-4.45, 2.35], [-4.7, 1.95]], stroke: acc, fill: "{acc}88", closed: true)
+    sc.polygon("crysR", [[4.65, -1.2], [4.15, -0.75], [4.45, -0.25], [4.7, -0.65]], stroke: acc, fill: "{acc}88", closed: true)
 
 drawKnightHero(sc: Object, x: double, y: double, slashT: double, fireT: double, t: double) -> void:
   if fireT > 0.0:
@@ -543,19 +554,22 @@ drawKnightHero(sc: Object, x: double, y: double, slashT: double, fireT: double, 
     sc.circle("fireCore", [x, y], r * 0.65, stroke: "#FDE047", fill: "#FDE04718")
   if slashT > 0.0:
     sc.circle("slashRing", [x, y], 1.85, stroke: "#38BDF8", fill: "#38BDF824")
+    sc.arc("slashArc", [x, y], 1.55, -0.7, 1.8, color: "#FEF08A")
   # Shadow
-  sc.circle("hShadow", [x, y - 0.46], 0.45, stroke: "#00000000", fill: "#00000055")
-  # Flowing crimson cloak
+  sc.circle("hShadow", [x, y - 0.62], 0.56, stroke: "#00000000", fill: "#00000060")
+  if assets.exists("assets/sprites/paladin.png"):
+    bob = math.sin(t * 6.0) * 0.06
+    tilt = if slashT > 0.0: -0.24 else: 0.0
+    sc.circle("hHalo", [x, y], 0.95, stroke: "#38BDF833", fill: "#38BDF812")
+    sc.sprite("hSprite", [x, y + 0.08 + bob], 1.95, 1.95, image: "assets/sprites/paladin.png", rot: tilt)
+    return
+  # Fallback vector knight
   sway = math.sin(t * 7.0) * 0.1
   sc.polygon("hCape", [[x - 0.36, y + 0.15], [x + 0.36, y + 0.15], [x + 0.48 + sway, y - 0.55], [x - 0.48 + sway, y - 0.55]], stroke: "#991B1B", fill: "#DC2626", closed: true)
-  # Armored torso & shoulder plates
   sc.polygon("hBody", [[x - 0.34, y + 0.28], [x + 0.34, y + 0.28], [x + 0.28, y - 0.35], [x - 0.28, y - 0.35]], stroke: "#93C5FD", fill: "#1D4ED8", closed: true)
-  # Golden helmet + glowing cyan visor
   sc.circle("hHelm", [x, y + 0.42], 0.28, stroke: "#FDE047", fill: "#D97706")
   sc.segment("hVisor", [x - 0.16, y + 0.42], [x + 0.16, y + 0.42], color: "#38BDF8", strokeWidth: 2.5)
-  # Radiant kite shield on left
   sc.polygon("hShield", [[x - 0.58, y + 0.22], [x - 0.32, y + 0.22], [x - 0.32, y - 0.15], [x - 0.45, y - 0.32], [x - 0.58, y - 0.15]], stroke: "#FDE047", fill: "#0284C7", closed: true)
-  # Flame energy sword on right
   ang = if slashT > 0.0: 0.8 + (0.35 - slashT) * 7.5 else: 0.45
   sx = x + 0.38
   sy = y + 0.05
@@ -565,42 +579,55 @@ drawKnightHero(sc: Object, x: double, y: double, slashT: double, fireT: double, 
   sc.segment("hBladeCore", [sx, sy], [ex, ey], color: "#FEF08A", strokeWidth: 2.2)
 
 drawMonster(sc: Object, idx: int, x: double, y: double, hp: double, maxHp: double, kind: int) -> void:
-  # Multi-part armored dungeon skeleton / fire mage
-  col = if kind == 0: "#7E22CE" else if kind == 1: "#BE123C" else: "#0F766E"
-  trim = if kind == 0: "#E879F9" else if kind == 1: "#FB7185" else: "#2DD4BF"
-  sc.circle("mSh_{idx}", [x, y - 0.4], 0.4, stroke: "#00000000", fill: "#00000050")
-  sc.polygon("mBody_{idx}", [[x - 0.36, y + 0.25], [x + 0.36, y + 0.25], [x + 0.26, y - 0.35], [x - 0.26, y - 0.35]], stroke: trim, fill: col, closed: true)
-  sc.circle("mHead_{idx}", [x, y + 0.42], 0.24, stroke: trim, fill: "#1E1B2E")
-  sc.circle("mEyeL_{idx}", [x - 0.08, y + 0.44], 0.05, stroke: "#F43F5E", fill: "#F43F5E")
-  sc.circle("mEyeR_{idx}", [x + 0.08, y + 0.44], 0.05, stroke: "#F43F5E", fill: "#F43F5E")
+  sc.circle("mSh_{idx}", [x, y - 0.55], 0.48, stroke: "#00000000", fill: "#00000058")
+  sprPath = if kind == 1: "assets/sprites/siege_raider.png" else: "assets/sprites/warlord_orc.png"
+  if assets.exists(sprPath):
+    ringCol = if kind == 0: "#A855F755" else if kind == 1: "#F43F5E55" else: "#14B8A655"
+    sc.circle("mAura_{idx}", [x, y - 0.35], 0.62, stroke: ringCol, fill: "#00000000")
+    sc.sprite("mSpr_{idx}", [x, y + 0.05], 1.65, 1.65, image: sprPath, flipX: kind == 2)
+  else:
+    col = if kind == 0: "#7E22CE" else if kind == 1: "#BE123C" else: "#0F766E"
+    trim = if kind == 0: "#E879F9" else if kind == 1: "#FB7185" else: "#2DD4BF"
+    sc.polygon("mBody_{idx}", [[x - 0.36, y + 0.25], [x + 0.36, y + 0.25], [x + 0.26, y - 0.35], [x - 0.26, y - 0.35]], stroke: trim, fill: col, closed: true)
+    sc.circle("mHead_{idx}", [x, y + 0.42], 0.24, stroke: trim, fill: "#1E1B2E")
+    sc.circle("mEyeL_{idx}", [x - 0.08, y + 0.44], 0.05, stroke: "#F43F5E", fill: "#F43F5E")
+    sc.circle("mEyeR_{idx}", [x + 0.08, y + 0.44], 0.05, stroke: "#F43F5E", fill: "#F43F5E")
   # Individual HP bar directly above monster!
   pct = math.max(0.0, math.min(1.0, hp / math.max(1.0, maxHp)))
-  sc.segment("mHpBg_{idx}", [x - 0.45, y + 0.82], [x + 0.45, y + 0.82], color: "#1E293B", strokeWidth: 3.5)
+  sc.segment("mHpBg_{idx}", [x - 0.52, y + 0.96], [x + 0.52, y + 0.96], color: "#0F172A", strokeWidth: 4.0)
   if pct > 0.0:
-    sc.segment("mHpFg_{idx}", [x - 0.45, y + 0.82], [x - 0.45 + 0.9 * pct, y + 0.82], color: "#F43F5E", strokeWidth: 3.5)
+    sc.segment("mHpFg_{idx}", [x - 0.52, y + 0.96], [x - 0.52 + 1.04 * pct, y + 0.96], color: "#F43F5E", strokeWidth: 3.5)
 
 drawCrystalLichBoss(sc: Object, bx: double, by: double, hp: double, maxHp: double, t: double) -> void:
-  sc.circle("bAura", [bx, by], 1.55 + math.sin(t * 5.0) * 0.12, stroke: "#EC489988", fill: "#9333EA28")
-  # Jagged crystal shoulder spikes & royal robes
-  sc.polygon("bRobe", [[bx - 0.88, by + 0.35], [bx + 0.88, by + 0.35], [bx + 0.62, by - 0.92], [bx - 0.62, by - 0.92]], stroke: "#E879F9", fill: "#3B0764", closed: true)
-  sc.polygon("bCrown", [[bx - 0.48, by + 0.82], [bx - 0.25, by + 1.25], [bx, by + 0.95], [bx + 0.25, by + 1.25], [bx + 0.48, by + 0.82]], stroke: "#FDE047", fill: "#EC4899", closed: true)
-  sc.circle("bSkull", [bx, by + 0.62], 0.42, stroke: "#E879F9", fill: "#1E0533")
-  sc.circle("bEyeL", [bx - 0.14, by + 0.66], 0.09, stroke: "#FDE047", fill: "#F43F5E")
-  sc.circle("bEyeR", [bx + 0.14, by + 0.66], 0.09, stroke: "#FDE047", fill: "#F43F5E")
-  # 3 orbiting purple crystal shards
+  sc.circle("bAura", [bx, by], 1.75 + math.sin(t * 5.0) * 0.14, stroke: "#EC489988", fill: "#9333EA28")
+  if assets.exists("assets/sprites/shadow_emperor.png"):
+    bob = math.sin(t * 3.8) * 0.12
+    sc.sprite("bSprite", [bx, by + 0.15 + bob], 3.05, 3.05, image: "assets/sprites/shadow_emperor.png")
+  else:
+    sc.polygon("bRobe", [[bx - 0.88, by + 0.35], [bx + 0.88, by + 0.35], [bx + 0.62, by - 0.92], [bx - 0.62, by - 0.92]], stroke: "#E879F9", fill: "#3B0764", closed: true)
+    sc.polygon("bCrown", [[bx - 0.48, by + 0.82], [bx - 0.25, by + 1.25], [bx, by + 0.95], [bx + 0.25, by + 1.25], [bx + 0.48, by + 0.82]], stroke: "#FDE047", fill: "#EC4899", closed: true)
+    sc.circle("bSkull", [bx, by + 0.62], 0.42, stroke: "#E879F9", fill: "#1E0533")
+    sc.circle("bEyeL", [bx - 0.14, by + 0.66], 0.09, stroke: "#FDE047", fill: "#F43F5E")
+    sc.circle("bEyeR", [bx + 0.14, by + 0.66], 0.09, stroke: "#FDE047", fill: "#F43F5E")
+  # 3 orbiting crystal shards
+  hasGem = assets.exists("assets/sprites/crystal_gem.png")
   for k in 0..2:
     a = t * 2.6 + k * 2.094
-    ox = bx + math.cos(a) * 1.4
-    oy = by + math.sin(a) * 1.15
-    sc.polygon("bShard_{k}", [[ox, oy + 0.22], [ox + 0.16, oy], [ox, oy - 0.22], [ox - 0.16, oy]], stroke: "#FDE047", fill: "#A855F7", closed: true)
+    ox = bx + math.cos(a) * 1.55
+    oy = by + math.sin(a) * 1.25
+    if hasGem:
+      sc.sprite("bShard_{k}", [ox, oy], 0.58, 0.58, image: "assets/sprites/crystal_gem.png", rot: a)
+    else:
+      sc.polygon("bShard_{k}", [[ox, oy + 0.22], [ox + 0.16, oy], [ox, oy - 0.22], [ox - 0.16, oy]], stroke: "#FDE047", fill: "#A855F7", closed: true)
   # Boss overhead HP bar
   pct = math.max(0.0, math.min(1.0, hp / math.max(1.0, maxHp)))
-  sc.segment("bHpBg", [bx - 1.2, by + 1.55], [bx + 1.2, by + 1.55], color: "#1E293B", strokeWidth: 5.0)
-  sc.segment("bHpFg", [bx - 1.2, by + 1.55], [bx - 1.2 + 2.4 * pct, by + 1.55], color: "#EC4899", strokeWidth: 5.0)
+  sc.segment("bHpBg", [bx - 1.35, by + 1.75], [bx + 1.35, by + 1.75], color: "#0F172A", strokeWidth: 5.5)
+  sc.segment("bHpFg", [bx - 1.35, by + 1.75], [bx - 1.35 + 2.7 * pct, by + 1.75], color: "#EC4899", strokeWidth: 5.0)
 """)
   ws.writeFile("main.quds", r"""
 # 🏰 سراديب الكريستال RPG — Multi-Biome Action Dungeon RPG
 use quds:viz as viz
+use quds:assets as assets
 use quds:audio as audio
 use dart:math as math
 use "rpg/art.quds" as art
@@ -805,14 +832,18 @@ if not st.over and not st.won:
         st.over = true
         audio.sfx("gameover")
 
-sc = viz.scene("🏰 سراديب الكريستال RPG", xMin: -5.3, xMax: 5.3, yMin: -6.2, yMax: 6.2, background: "#06040D")
+sc = viz.scene("🏰 سراديب الكريستال RPG", xMin: -5.3, xMax: 5.3, yMin: -6.2, yMax: 6.2, bgGradient: ["#05030C", art.biomeBg(st.floor), "#090612"])
 art.drawDungeonRoom(sc, st.floor, clk.time)
 
-# Illustrated golden treasure chest
+# Illustrated golden treasure chest (real PNG sprite when available)
 if not st.chestOpen:
-  sc.polygon("chestBase", [[st.chestX - 0.5, st.chestY - 0.36], [st.chestX + 0.5, st.chestY - 0.36], [st.chestX + 0.5, st.chestY + 0.15], [st.chestX - 0.5, st.chestY + 0.15]], stroke: "#FDE047", fill: "#92400E", closed: true)
-  sc.polygon("chestLid", [[st.chestX - 0.54, st.chestY + 0.15], [st.chestX + 0.54, st.chestY + 0.15], [st.chestX + 0.44, st.chestY + 0.42], [st.chestX - 0.44, st.chestY + 0.42]], stroke: "#FDE047", fill: "#D97706", closed: true)
-  sc.circle("chestGlow", [st.chestX, st.chestY + 0.12], 0.14, stroke: "#FEF08A", fill: "#FDE047")
+  sc.circle("chestHalo", [st.chestX, st.chestY], 0.85 + math.sin(clk.time * 5.0) * 0.08, stroke: "#FDE04755", fill: "#F59E0B22")
+  if assets.exists("assets/sprites/treasure_chest.png"):
+    sc.sprite("chestSpr", [st.chestX, st.chestY + 0.05], 1.55, 1.55, image: "assets/sprites/treasure_chest.png")
+  else:
+    sc.polygon("chestBase", [[st.chestX - 0.5, st.chestY - 0.36], [st.chestX + 0.5, st.chestY - 0.36], [st.chestX + 0.5, st.chestY + 0.15], [st.chestX - 0.5, st.chestY + 0.15]], stroke: "#FDE047", fill: "#92400E", closed: true)
+    sc.polygon("chestLid", [[st.chestX - 0.54, st.chestY + 0.15], [st.chestX + 0.54, st.chestY + 0.15], [st.chestX + 0.44, st.chestY + 0.42], [st.chestX - 0.44, st.chestY + 0.42]], stroke: "#FDE047", fill: "#D97706", closed: true)
+    sc.circle("chestGlow", [st.chestX, st.chestY + 0.12], 0.14, stroke: "#FEF08A", fill: "#FDE047")
 
 for i in 0..2:
   art.drawMonster(sc, i, st.ex[i], st.ey[i], st.ehp[i], st.emax[i], i)
@@ -851,8 +882,9 @@ _buildChroniclesTurnRpg() -> QudsWorkspace:
   "bosses": ["زعيم الغوبلن", "عملاق الرمال", "ساحر الصقيع", "التنين القرمزي المجنّح", "إمبراطور الظلام"]
 }""")
   ws.writeFile("rpg/art.quds", r"""
-# High-craft JRPG battle stage, animated Paladin & 5 illustrated Fantasy Bosses
+# High-craft JRPG battle stage, illustrated Paladin & 5 Hand-Painted Fantasy Bosses
 use dart:math as math
+use quds:assets as assets
 
 bossName(ch: int) -> String:
   if ch == 1:
@@ -876,67 +908,95 @@ bossTaunt(ch: int) -> String:
     return "التنين القرمزي: استعد للهب الجحيم من السماء!"
   return "إمبراطور الظلام: أنت آخر فارس يقف أمام عرش الظلام!"
 
+chapterSkyGrad(ch: int) -> List<String>:
+  if ch == 1:
+    return ["#06091B", "#161B3A", "#2A1F47"]
+  if ch == 2:
+    return ["#160B09", "#3B1B12", "#6B2F18"]
+  if ch == 3:
+    return ["#041224", "#0C2D4D", "#155E75"]
+  if ch == 4:
+    return ["#19050E", "#450A1E", "#7C2D12"]
+  return ["#0A0418", "#220A3D", "#4C1D95"]
+
 drawCastleBackdrop(sc: Object, ch: int, t: double) -> void:
-  skyCol = if ch == 4: "#1E0814" else if ch == 3: "#07182B" else: "#0C0922"
-  sc.polygon("sky", [[-6.0, -1.3], [6.0, -1.3], [6.0, 5.5], [-6.0, 5.5]], stroke: "#00000000", fill: skyCol, closed: true)
-  # Crescent moon & stars
-  sc.circle("moonGlow", [-3.8, 3.8], 1.1, stroke: "#00000000", fill: "#FDE04718")
-  sc.circle("moon", [-3.8, 3.8], 0.52, stroke: "#FDE04788", fill: "#FEF08A")
-  for s in 0..7:
-    sx = -5.2 + s * 1.48
-    sy = 2.6 + ((s * 3) % 4) * 0.62
-    sc.circle("star_{s}", [sx, sy], 0.06, stroke: "#FFFFFFAA", fill: "#FFFFFF")
-  # Distant castle towers silhouette
+  # Luminous moon & drifting stars
+  sc.circle("moonGlow", [-3.8, 3.8], 1.25, stroke: "#00000000", fill: "#FDE04718")
+  sc.circle("moon", [-3.8, 3.8], 0.54, stroke: "#FDE04788", fill: "#FEF08A")
+  for s in 0..9:
+    sx = -5.4 + s * 1.18
+    sy = 2.5 + ((s * 3) % 4) * 0.64
+    tw = 0.045 + 0.025 * math.sin(t * 3.5 + s * 1.4).abs()
+    sc.circle("star_{s}", [sx, sy], tw, stroke: "#FFFFFFAA", fill: "#FFFFFF")
+  # Distant fortress silhouette (real sprite keep + towers)
+  if assets.exists("assets/sprites/fortress_keep.png"):
+    sc.sprite("castleKeep", [0.0, 0.85], 4.2, 4.2, image: "assets/sprites/fortress_keep.png", opacity: 0.36)
   sc.polygon("towerL", [[-5.6, -1.3], [-4.2, -1.3], [-4.2, 1.9], [-4.9, 2.7], [-5.6, 1.9]], stroke: "#334155", fill: "#13182E", closed: true)
-  sc.polygon("towerC", [[-1.1, -1.3], [1.1, -1.3], [1.1, 2.3], [0.0, 3.3], [-1.1, 2.3]], stroke: "#475569", fill: "#161C36", closed: true)
   sc.polygon("towerR", [[4.2, -1.3], [5.6, -1.3], [5.6, 1.8], [4.9, 2.6], [4.2, 1.8]], stroke: "#334155", fill: "#13182E", closed: true)
   # Stone battlement bridge floor
   sc.polygon("bridge", [[-6.0, -5.5], [6.0, -5.5], [6.0, -1.3], [-6.0, -1.3]], stroke: "#6366F1", fill: "#1E1938", closed: true)
   for b in -5..5:
     sc.polygon("merlon_{b}", [[b * 1.05 - 0.35, -1.3], [b * 1.05 + 0.35, -1.3], [b * 1.05 + 0.35, -0.82], [b * 1.05 - 0.35, -0.82]], stroke: "#475569", fill: "#1E293B", closed: true)
-  # Flickering castle braziers
+  # Flickering castle braziers + rising battle embers
   fl = math.sin(t * 12.0) * 0.1
+  sc.circle("brazLg", [-5.1, -0.35], 0.92 + fl, stroke: "#00000000", fill: "#F9731624")
   sc.circle("brazL", [-5.1, -0.35], 0.32 + fl, stroke: "#F97316", fill: "#FDE047")
+  sc.circle("brazRg", [5.1, -0.35], 0.92 - fl, stroke: "#00000000", fill: "#F9731624")
   sc.circle("brazR", [5.1, -0.35], 0.32 - fl, stroke: "#F97316", fill: "#FDE047")
+  for em in 0..6:
+    ex = -4.6 + em * 1.55 + math.sin(t * 1.8 + em) * 0.35
+    ey = -1.2 + ((t * 0.85 + em * 1.2) % 5.8)
+    sc.circle("ember_{em}", [ex, ey], 0.055, stroke: "#FDE04788", fill: "#F97316")
 
 drawPaladin(sc: Object, hx: double, hy: double, guarding: bool, t: double) -> void:
-  # Ground shadow & optional Holy Guard aura
-  sc.circle("pSh", [hx, hy - 1.1], 0.85, stroke: "#00000000", fill: "#00000055")
+  sc.circle("pSh", [hx, hy - 1.32], 1.05, stroke: "#00000000", fill: "#00000060")
   if guarding:
-    sc.circle("guardDome", [hx, hy], 1.58, stroke: "#38BDF8", fill: "#38BDF824")
-  # Flowing royal blue-gold cape
+    sc.circle("guardDome", [hx, hy], 1.95, stroke: "#38BDF8", fill: "#38BDF826")
+    sc.arc("guardArc", [hx, hy], 1.75, t * 3.0, t * 3.0 + 3.6, color: "#FEF08A")
+  if assets.exists("assets/sprites/paladin.png"):
+    tilt = math.sin(t * 2.8) * 0.04
+    sc.sprite("pSprite", [hx, hy + 0.15], 3.35, 3.35, image: "assets/sprites/paladin.png", rot: tilt)
+    return
   sw = math.sin(t * 5.0) * 0.16
   sc.polygon("pCape", [[hx - 0.25, hy + 0.5], [hx - 1.25 + sw, hy - 0.95], [hx - 0.15, hy - 0.85]], stroke: "#1D4ED8", fill: "#1E40AF", closed: true)
-  # Golden armored torso & legs
   sc.polygon("pTorso", [[hx - 0.45, hy + 0.55], [hx + 0.45, hy + 0.55], [hx + 0.35, hy - 0.55], [hx - 0.35, hy - 0.55]], stroke: "#FDE047", fill: "#D97706", closed: true)
   sc.segment("pLegL", [hx - 0.2, hy - 0.55], [hx - 0.32, hy - 1.08], color: "#94A3B8", strokeWidth: 5.0)
   sc.segment("pLegR", [hx + 0.2, hy - 0.55], [hx + 0.34, hy - 1.08], color: "#94A3B8", strokeWidth: 5.0)
-  # Helmet & crimson crest plume
   sc.circle("pHelm", [hx, hy + 0.88], 0.38, stroke: "#FEF08A", fill: "#F59E0B")
   sc.segment("pVisor", [hx + 0.05, hy + 0.88], [hx + 0.34, hy + 0.88], color: "#38BDF8", strokeWidth: 3.0)
-  # Kite shield & radiant cyan broadsword
   sc.polygon("pShield", [[hx + 0.25, hy + 0.35], [hx + 0.78, hy + 0.2], [hx + 0.65, hy - 0.55], [hx + 0.25, hy - 0.35]], stroke: "#FEF08A", fill: "#0284C7", closed: true)
   sc.segment("pBladeGlow", [hx + 0.55, hy + 0.35], [hx + 1.65, hy + 1.25], color: "#38BDF8", strokeWidth: 5.5)
   sc.segment("pBladeCore", [hx + 0.55, hy + 0.35], [hx + 1.65, hy + 1.25], color: "#FFFFFF", strokeWidth: 2.2)
 
 drawBoss(sc: Object, ch: int, bx: double, by: double, t: double) -> void:
   flap = math.sin(t * 5.2) * 0.55
-  sc.circle("bSh", [bx, by - 1.25], 1.15, stroke: "#00000000", fill: "#00000055")
+  sc.circle("bSh", [bx, by - 1.38], 1.25, stroke: "#00000000", fill: "#00000060")
+  if ch == 4 and assets.exists("assets/sprites/dragon_boss.png"):
+    sc.circle("dAura", [bx, by + 0.25], 2.15 + math.sin(t * 4.0) * 0.14, stroke: "#F9731666", fill: "#DC26261E")
+    sc.sprite("dSprite", [bx, by + 0.38 + math.sin(t * 4.5) * 0.18], 4.15, 4.15, image: "assets/sprites/dragon_boss.png")
+    return
+  if ch == 5 and assets.exists("assets/sprites/shadow_emperor.png"):
+    sc.circle("eAura", [bx, by + 0.25], 2.15 + math.sin(t * 3.8) * 0.14, stroke: "#EC489977", fill: "#7E22CE24")
+    sc.sprite("eSprite", [bx, by + 0.28 + math.sin(t * 3.2) * 0.12], 3.95, 3.95, image: "assets/sprites/shadow_emperor.png")
+    return
+  if ch <= 3 and assets.exists("assets/sprites/warlord_orc.png"):
+    aCol = if ch == 1: "#4ADE8055" else if ch == 2: "#FBBF2455" else: "#38BDF866"
+    aFill = if ch == 1: "#16653422" else if ch == 2: "#92400E22" else: "#0E749026"
+    sc.circle("gAura", [bx, by + 0.1], 1.75 + math.sin(t * 3.5) * 0.1, stroke: aCol, fill: aFill)
+    sc.sprite("gSprite", [bx, by + 0.22], 3.55, 3.55, image: "assets/sprites/warlord_orc.png")
+    return
   if ch == 4:
-    # Crimson Winged Dragon!
     sc.polygon("dWingL", [[bx + 0.2, by + 0.45], [bx + 2.2, by + 1.8 + flap], [bx + 1.8, by + 0.25]], stroke: "#F97316", fill: "#991B1B", closed: true)
     sc.polygon("dWingR", [[bx - 0.2, by + 0.45], [bx + 1.1, by + 2.1 - flap], [bx + 0.9, by + 0.65]], stroke: "#F97316", fill: "#7F1D1D", closed: true)
     sc.polygon("dBody", [[bx - 0.75, by + 0.35], [bx + 0.95, by + 0.25], [bx + 0.75, by - 1.0], [bx - 0.65, by - 0.95]], stroke: "#FDE047", fill: "#DC2626", closed: true)
     sc.polygon("dHead", [[bx - 1.35, by + 0.95], [bx - 0.35, by + 1.25], [bx - 0.25, by + 0.55], [bx - 1.25, by + 0.45]], stroke: "#FDE047", fill: "#B91C1C", closed: true)
     sc.circle("dEye", [bx - 0.85, by + 0.9], 0.11, stroke: "#FEF08A", fill: "#FDE047")
   else if ch == 5:
-    # Shadow Emperor with twin dark wings & royal crown
     sc.polygon("eWingL", [[bx + 0.2, by + 0.5], [bx + 2.1, by + 1.7 + flap * 0.6], [bx + 1.4, by - 0.4]], stroke: "#EC4899", fill: "#3B0764", closed: true)
     sc.polygon("eBody", [[bx - 0.78, by + 0.75], [bx + 0.78, by + 0.75], [bx + 0.6, by - 1.1], [bx - 0.6, by - 1.1]], stroke: "#EC4899", fill: "#1E0533", closed: true)
     sc.circle("eHead", [bx, by + 1.1], 0.48, stroke: "#FDE047", fill: "#31104C")
     sc.segment("eBlade", [bx - 0.75, by + 0.35], [bx - 1.95, by + 1.35], color: "#EC4899", strokeWidth: 5.5)
   else:
-    # Armored Goblin Warlord / Sand Colossus / Frost Archmage
     col = if ch == 1: "#166534" else if ch == 2: "#92400E" else: "#0E7490"
     trim = if ch == 1: "#4ADE80" else if ch == 2: "#FBBF24" else: "#38BDF8"
     sc.polygon("gBody", [[bx - 0.72, by + 0.65], [bx + 0.72, by + 0.65], [bx + 0.55, by - 1.0], [bx - 0.55, by - 1.0]], stroke: trim, fill: col, closed: true)
@@ -1109,7 +1169,7 @@ if st.popT > 0.0:
   st.popT = math.max(0.0, st.popT - clk.dt)
   st.popY += 0.65 * clk.dt
 
-sc = viz.scene("📜 سجلات الفرسان JRPG", xMin: -6.0, xMax: 6.0, yMin: -5.5, yMax: 5.5, background: "#070514")
+sc = viz.scene("📜 سجلات الفرسان JRPG", xMin: -6.0, xMax: 6.0, yMin: -5.5, yMax: 5.5, bgGradient: art.chapterSkyGrad(st.chapter))
 art.drawCastleBackdrop(sc, st.chapter, clk.time)
 
 hx = -3.0 + (if st.heroAnim > 0.0: math.sin(st.heroAnim * 8.0) * 1.8 else: 0.0)

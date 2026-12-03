@@ -1,0 +1,43 @@
+# تحميل وربط الرسوم الحقيقية الشفافة (PNG Sprites) لكل ألعاب أركيد قدس ثنائية الأبعاد — 100% بلغة قدس (Quds 1.2)
+use package:flutter/services.dart
+use package:quds/interpreter.dart
+use dawn_wings_game
+
+_attachSpritePair(ws: QudsWorkspace, targetPath: String, assetPath: String) async -> Future<void>:
+  if ws.binaryAssets.containsKey(targetPath):
+    return
+  try:
+    data = await rootBundle.load(assetPath)
+    bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes)
+    ws.writeAssetBytes(targetPath, bytes)
+  catch e:
+    noop = 0
+
+_attachSpriteEntries(ws: QudsWorkspace, entries: List<List<String>>) async -> Future<void>:
+  for pair in entries:
+    await _attachSpritePair(ws, pair[0], pair[1])
+
+arcadeSpriteEntriesForGame(gameId: String) -> List<List<String>>:
+  if gameId == "rpg_chronicles_turn":
+    return [["assets/sprites/paladin.png", "assets/arcade_sprites/paladin.png"], ["assets/sprites/dragon_boss.png", "assets/arcade_sprites/dragon_boss.png"], ["assets/sprites/shadow_emperor.png", "assets/arcade_sprites/shadow_emperor.png"], ["assets/sprites/warlord_orc.png", "assets/arcade_sprites/warlord_orc.png"], ["assets/sprites/fortress_keep.png", "assets/arcade_sprites/fortress_keep.png"]]
+  if gameId == "rpg_crystal_dungeon":
+    return [["assets/sprites/paladin.png", "assets/arcade_sprites/paladin.png"], ["assets/sprites/warlord_orc.png", "assets/arcade_sprites/warlord_orc.png"], ["assets/sprites/siege_raider.png", "assets/arcade_sprites/siege_raider.png"], ["assets/sprites/shadow_emperor.png", "assets/arcade_sprites/shadow_emperor.png"], ["assets/sprites/treasure_chest.png", "assets/arcade_sprites/treasure_chest.png"], ["assets/sprites/crystal_gem.png", "assets/arcade_sprites/crystal_gem.png"]]
+  if gameId == "game_golden_archer_siege":
+    return [["assets/sprites/golden_archer.png", "assets/arcade_sprites/golden_archer.png"], ["assets/sprites/fortress_keep.png", "assets/arcade_sprites/fortress_keep.png"], ["assets/sprites/golden_citadel.png", "assets/arcade_sprites/golden_citadel.png"], ["assets/sprites/powder_barrel.png", "assets/arcade_sprites/powder_barrel.png"], ["assets/sprites/crystal_gem.png", "assets/arcade_sprites/crystal_gem.png"]]
+  if gameId == "game_crystal_cavern_climber":
+    return [["assets/sprites/crystal_knight.png", "assets/arcade_sprites/crystal_knight.png"], ["assets/sprites/blade_sentinel.png", "assets/arcade_sprites/blade_sentinel.png"], ["assets/sprites/crystal_gem.png", "assets/arcade_sprites/crystal_gem.png"], ["assets/sprites/arcane_portal.png", "assets/arcade_sprites/arcane_portal.png"]]
+  if gameId == "game_quds_citadel_defense":
+    return [["assets/sprites/golden_citadel.png", "assets/arcade_sprites/golden_citadel.png"], ["assets/sprites/tower_defense.png", "assets/arcade_sprites/tower_defense.png"], ["assets/sprites/siege_raider.png", "assets/arcade_sprites/siege_raider.png"], ["assets/sprites/warlord_orc.png", "assets/arcade_sprites/warlord_orc.png"], ["assets/sprites/shadow_emperor.png", "assets/arcade_sprites/shadow_emperor.png"], ["assets/sprites/arcane_portal.png", "assets/arcade_sprites/arcane_portal.png"]]
+  if gameId == "game_prism_laser_citadel":
+    return [["assets/sprites/laser_emitter.png", "assets/arcade_sprites/laser_emitter.png"], ["assets/sprites/crystal_gem.png", "assets/arcade_sprites/crystal_gem.png"], ["assets/sprites/arcane_portal.png", "assets/arcade_sprites/arcane_portal.png"]]
+  return []
+
+# يربط جميع الصور المرسومة يدوياً (PNG Sprites) الخاصة باللعبة في مساحة العمل قبل التشغيل أو التحرير أو التصدير
+attachArcadeSpritesForGame(gameId: String, ws: QudsWorkspace) async -> Future<void>:
+  if gameId == "dawn_wings_flappy":
+    await attachDawnWingsSprites(ws)
+    return
+  entries = arcadeSpriteEntriesForGame(gameId)
+  if entries.isEmpty:
+    return
+  await _attachSpriteEntries(ws, entries)

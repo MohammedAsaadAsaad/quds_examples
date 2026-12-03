@@ -441,6 +441,7 @@ class _ArcadeCodeEditorPageState extends State<ArcadeCodeEditorPage>:
         workspace: ws
         isArabic: widget.isArabic
         isDark: true
+        compactControls: widget.game.id == "dawn_wings_flappy"
     gameRoute = MaterialPageRoute<void>(builder: buildStandalone)
     Navigator.of(context).push(gameRoute)
 

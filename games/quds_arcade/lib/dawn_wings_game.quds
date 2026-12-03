@@ -364,24 +364,19 @@ ch = world.chapterMeta(chIdx)
 shX = if st.shakeT > 0.0: math.sin(clk.time * 65.0) * st.shakeT * 0.85 else: 0.0
 shY = if st.shakeT > 0.0: math.cos(clk.time * 58.0) * st.shakeT * 0.85 else: 0.0
 
-sc = viz.scene(title: "أجنحة الفجر: رحلة الحسّون", grid: false, axes: false, bounds: [-4.5, 4.5, -6.2, 6.2], touch: true)
+sc = viz.scene(title: "أجنحة الفجر: رحلة الحسّون", grid: false, axes: false, bounds: [-4.5, 4.5, -6.2, 6.2], bgGradient: [ch[1], ch[2], ch[3]], touch: true)
 
-# 1. Multi-layer atmospheric sky backdrop (Dawn -> Midday -> Sunset -> Night)
-sc.polygon("sky_top", [[-4.8, 1.2], [4.8, 1.2], [4.8, 6.5], [-4.8, 6.5]], stroke: "#00000000", fill: ch[1], closed: true)
-sc.polygon("sky_mid", [[-4.8, -2.0], [4.8, -2.0], [4.8, 1.4], [-4.8, 1.4]], stroke: "#00000000", fill: ch[2], closed: true)
-sc.polygon("sky_bot", [[-4.8, -6.5], [4.8, -6.5], [4.8, -1.8], [-4.8, -1.8]], stroke: "#00000000", fill: ch[3], closed: true)
-
-# 2. Volumetric Sun / Moon + Concentric Atmospheric Halo
-sunY = if chIdx == 0: 1.65 else if chIdx == 1: 4.15 else if chIdx == 2: 0.95 else: 3.85
+# 1. Volumetric Sun / Moon + Soft Concentric Atmospheric Halo
+sunY = if chIdx == 0: 2.35 else if chIdx == 1: 4.15 else if chIdx == 2: 1.85 else: 3.85
 sunX = if chIdx == 1: 2.35 else: 2.15
-sc.circle("sun_h1", [sunX + shX, sunY + shY], 2.15, stroke: "#00000000", fill: ch[5])
-sc.circle("sun_h2", [sunX + shX, sunY + shY], 1.28, stroke: "#00000000", fill: ch[5])
+sc.circle("sun_h1", [sunX + shX, sunY + shY], 2.25, stroke: "#00000000", fill: ch[5])
+sc.circle("sun_h2", [sunX + shX, sunY + shY], 1.32, stroke: "#00000000", fill: ch[5])
 sc.circle("sun_core", [sunX + shX, sunY + shY], 0.68, stroke: "#FFFFFF55", fill: ch[4])
 if chIdx == 3:
   # Crisp crescent moon shadow bite at night
   sc.circle("moon_bite", [sunX + 0.28 + shX, sunY + 0.14 + shY], 0.56, stroke: "#00000000", fill: ch[1])
 
-# 3. Twinkling Stars in Sunset & Starry Night chapters
+# 2. Twinkling Stars in Sunset & Starry Night chapters
 if ch[7] == 1:
   starCoords = [[-3.7, 4.9], [-2.4, 3.8], [-1.1, 5.2], [0.4, 4.3], [1.2, 5.4], [3.5, 4.7], [-3.2, 2.7], [3.8, 2.9]]
   for sti in 0..<starCoords.length:
@@ -389,31 +384,33 @@ if ch[7] == 1:
     tw = 0.045 + 0.03 * math.sin(clk.time * 4.5 + sti * 1.9)
     sc.circle("st_{sti}", [sp[0] + shX, sp[1] + shY], tw, stroke: "#FFFFFF66", fill: "#FEF9C3")
 
-# 4. Soft Drifting Clouds (0.11x slow parallax)
+# 3. Soft Drifting Clouds (0.11x slow parallax)
 for ci in 0..2:
   cx = 5.4 - ((st.cloudOff + ci * 3.6) % 10.8) + shX
-  cy = 2.6 + (ci % 2) * 1.35 + shY
+  cy = 2.8 + (ci % 2) * 1.45 + shY
   sc.circle("cl_a_{ci}", [cx - 0.55, cy], 0.42, stroke: "#00000000", fill: ch[6])
   sc.circle("cl_b_{ci}", [cx, cy + 0.18], 0.56, stroke: "#00000000", fill: ch[6])
   sc.circle("cl_c_{ci}", [cx + 0.58, cy - 0.02], 0.40, stroke: "#00000000", fill: ch[6])
 
-# 5. Real Hand-Painted Scrolling Al-Quds Skyline Panorama (0.24x parallax)
+# 4. Real Hand-Painted Scrolling Al-Quds Skyline Panorama (3 seamless tiles covering all aspect ratios!)
+skyX0 = -st.skyOff - 11.4 + shX
 skyX1 = -st.skyOff + shX
-skyX2 = skyX1 + 11.4
+skyX2 = -st.skyOff + 11.4 + shX
 skyOp = if chIdx == 3: 0.78 else: 0.96
-sc.sprite("sky_p1", pos: [skyX1, -1.85 + shY], size: [11.45, 4.85], image: "assets/sprites/skyline.png", opacity: skyOp)
-sc.sprite("sky_p2", pos: [skyX2, -1.85 + shY], size: [11.45, 4.85], image: "assets/sprites/skyline.png", opacity: skyOp)
+sc.sprite("sky_p0", pos: [skyX0, -1.85 + shY], size: [11.48, 4.85], image: "assets/sprites/skyline.png", opacity: skyOp)
+sc.sprite("sky_p1", pos: [skyX1, -1.85 + shY], size: [11.48, 4.85], image: "assets/sprites/skyline.png", opacity: skyOp)
+sc.sprite("sky_p2", pos: [skyX2, -1.85 + shY], size: [11.48, 4.85], image: "assets/sprites/skyline.png", opacity: skyOp)
 
-# 6. Carved Jerusalem Limestone & Turquoise-Gold Mosaic Pillars (1.0x speed)
+# 5. Carved Jerusalem Limestone & Turquoise-Gold Mosaic Pillars (1.0x speed)
 for i in 0..2:
   px = st.pX[i] + shX
   gy = st.pGap[i] + shY
   botY = gy - gapH * 0.5 - 3.22
   topY = gy + gapH * 0.5 + 3.22
-  sc.sprite("pil_bot_{i}", pos: [px, botY], size: [1.72, 6.45], image: "assets/sprites/pillar.png")
-  sc.sprite("pil_top_{i}", pos: [px, topY], size: [1.72, 6.45], image: "assets/sprites/pillar.png", flipY: true)
+  sc.sprite("pil_bot_{i}", pos: [px, botY], size: [1.76, 6.48], image: "assets/sprites/pillar.png")
+  sc.sprite("pil_top_{i}", pos: [px, topY], size: [1.76, 6.48], image: "assets/sprites/pillar.png", flipY: true)
 
-# 7. Collectible Floating Golden Dawn Stars
+# 6. Collectible Floating Golden Dawn Stars
 for si in 0..1:
   if st.starAlive[si]:
     sx = st.starX[si] + shX
@@ -423,13 +420,15 @@ for si in 0..1:
     sc.polygon("sd_{si}", [[sx, sy + 0.34], [sx + 0.28, sy], [sx, sy - 0.34], [sx - 0.28, sy]], stroke: "#FFFFFF", fill: "#FACC15", closed: true)
     sc.circle("sc_{si}", [sx, sy], 0.11, stroke: "#FFFFFF", fill: "#FEF9C3")
 
-# 8. Real Hand-Painted Scrolling Foreground Olive Grass & Carved Stone Parapet (1.0x speed)
+# 7. Real Hand-Painted Scrolling Foreground Olive Grass & Carved Stone Parapet (3 seamless tiles!)
+gX0 = -st.groundOff - 9.0 + shX
 gX1 = -st.groundOff + shX
-gX2 = gX1 + 9.0
-sc.sprite("gnd_1", pos: [gX1, -5.12 + shY], size: [9.06, 2.72], image: "assets/sprites/ground.png")
-sc.sprite("gnd_2", pos: [gX2, -5.12 + shY], size: [9.06, 2.72], image: "assets/sprites/ground.png")
+gX2 = -st.groundOff + 9.0 + shX
+sc.sprite("gnd_0", pos: [gX0, -5.12 + shY], size: [9.08, 2.74], image: "assets/sprites/ground.png")
+sc.sprite("gnd_1", pos: [gX1, -5.12 + shY], size: [9.08, 2.74], image: "assets/sprites/ground.png")
+sc.sprite("gnd_2", pos: [gX2, -5.12 + shY], size: [9.08, 2.74], image: "assets/sprites/ground.png")
 
-# 9. Golden Wing-Feather Burst Particles behind the Goldfinch
+# 8. Golden Wing-Feather Burst Particles behind the Goldfinch
 var fi = 0
 while fi < st.feathers.length:
   f = st.feathers[fi]
@@ -437,7 +436,7 @@ while fi < st.feathers.length:
   sc.circle("fth_{fi}", [f[0] + shX, f[1] + shY], fRad, stroke: "#FEF08A", fill: "#F59E0B")
   fi = fi + 1
 
-# 10. Real 3-Frame Animated Palestinian Goldfinch Sprite (Wings Up / Level / Down + Aerodynamic Pitch!)
+# 9. Real 3-Frame Animated Palestinian Goldfinch Sprite (Wings Up / Level / Down + Aerodynamic Pitch!)
 var birdSprite = "assets/sprites/bird_mid.png"
 if st.phase == 0:
   cyc = (clk.time * 7.5).floor() % 4
@@ -452,8 +451,8 @@ else:
   birdSprite = "assets/sprites/bird_down.png"
 
 # Subtle warm golden sunlight rim aura around our hero bird
-sc.circle("bird_aura", [birdX + shX, st.by + shY], 0.68, stroke: "#00000000", fill: "#FDE04718")
-sc.sprite("goldfinch", pos: [birdX + shX, st.by + shY], size: [1.44, 1.44], image: birdSprite, rot: st.rot)
+sc.circle("bird_aura", [birdX + shX, st.by + shY], 0.72, stroke: "#00000000", fill: "#FDE04716")
+sc.sprite("goldfinch", pos: [birdX + shX, st.by + shY], size: [1.56, 1.56], image: birdSprite, rot: st.rot)
 
 # Floating +1 / +3 score shimmer
 if st.popT > 0.0:
@@ -461,30 +460,23 @@ if st.popT > 0.0:
 
 # Impact white-gold flash frame on crash
 if st.flashT > 0.0:
-  sc.polygon("hit_flash", [[-4.8, -6.5], [4.8, -6.5], [4.8, 6.5], [-4.8, 6.5]], stroke: "#00000000", fill: "#FFFFFF66", closed: true)
+  sc.polygon("hit_flash", [[-7.5, -6.5], [7.5, -6.5], [7.5, 6.5], [-7.5, 6.5]], stroke: "#00000000", fill: "#FFFFFF66", closed: true)
 
-# 11. Crisp Clamped Screen-Space HUD, Medal Banner & Live Score
-nextTarget = world.nextMedalTarget(st.score)
+# 10. Clean Unobstructed Screen-Space HUD (no duplicate top readout bar!)
 medalTxt = world.medalForScore(st.score)
-hudTitle = if st.phase == 0: "🕊️ أجنحة الفجر: رحلة الحسّون" else: "{ch[0]}  ·  النتيجة: {st.score}"
-hudSub = if st.phase == 0: ch[8] else if st.phase == 2: "{medalTxt}  |  أفضل نتيجة: {st.best}" else: "أفضل نتيجة: {st.best}  ·  نجوم: {st.stars} ⭐"
-hudHint = if st.phase == 0: "المس الشاشة في أي مكان للطيران · الصعوبة: {diff[0]}" else if st.phase == 2: "المس الشاشة في أي مكان للتحليق مجدداً!" else: "المس أي مكان للرفرفة · اجمع النجوم الذهبية (+3)"
+hudTitle = if st.phase == 0: "🕊️ أجنحة الفجر: رحلة الحسّون" else: "🏆 {st.score}  ·  {ch[0]}"
+hudSub = if st.phase == 0: ch[8] else if st.phase == 2: "{medalTxt}  ·  الأفضل: {st.best}" else: "الأفضل: {st.best}  ·  نجوم: {st.stars} ⭐  ·  {diff[0]}"
+hudHint = if st.phase == 0: "المس الشاشة في أي مكان للطيران · الصعوبة: {diff[0]}" else if st.phase == 2: "المس الشاشة في أي مكان للتحليق مجدداً!" else: null
 hudBanner = if st.phase == 0: "🪽 المس الشاشة للانطلاق!" else if st.phase == 2: "💥 النتيجة: {st.score}  ·  الأفضل: {st.best}" else: null
 hudBannerBg = if st.phase == 0: "#0F766EE0" else: "#881337EE"
 
 sc.overlay(
   title: hudTitle,
   subtitle: hudSub,
-  bar: ["الهدف التالي ({nextTarget})", math.min(st.score, nextTarget) * 1.0, nextTarget * 1.0, "#F59E0B"],
   hint: hudHint,
   banner: hudBanner,
   bannerBg: hudBannerBg
 )
-
-sc.readout("النتيجة", st.score, color: "#FDE047")
-sc.readout("الأفضل", st.best, color: "#34D399")
-sc.readout("النجوم", "{st.stars} ⭐", color: "#38BDF8")
-sc.readout("الصعوبة", diff[0], color: "#F97316")
 sc.render()
 """)
 

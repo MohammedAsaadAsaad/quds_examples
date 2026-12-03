@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quds/editor_engine.dart';
 import 'package:quds/interpreter.dart';
+import 'package:quds_studio/standalone_app_page.dart';
 import '../.dart_tool/quds/out/lib/arcade_catalog.dart';
 import '../.dart_tool/quds/out/lib/game_project_packager.dart';
 import '../.dart_tool/quds/out/lib/main.dart';
@@ -383,5 +384,40 @@ void main() {
     await tester.tap(find.byKey(const Key('arcade_lang_toggle')));
     await tester.pumpAndSettle();
     expect(find.text('Quds Arcade'), findsOneWidget);
+    // Verify Dawn Wings launch from Gallery attaches all 6 real PNG sprites and uses compact controls
+    await tester.tap(find.byKey(const Key('nav_gallery')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('filter_cat_worlds2d')));
+    await tester.pumpAndSettle();
+    final playDawn = find.descendant(
+      of: find.byKey(const Key('game_card_dawn_wings_flappy')),
+      matching: find.byType(FilledButton),
+    );
+    expect(playDawn, findsOneWidget);
+    await tester.ensureVisible(playDawn);
+    await tester.tap(playDawn);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final standalone = tester.widget<QudsStandaloneAppPage>(
+      find.byType(QudsStandaloneAppPage),
+    );
+    expect(standalone.compactControls, isTrue);
+    expect(standalone.workspace, isNotNull);
+    for (final spritePath in const [
+      'assets/sprites/bird_up.png',
+      'assets/sprites/bird_mid.png',
+      'assets/sprites/bird_down.png',
+      'assets/sprites/pillar.png',
+      'assets/sprites/skyline.png',
+      'assets/sprites/ground.png',
+    ]) {
+      expect(
+        standalone.workspace!.binaryAssets.containsKey(spritePath),
+        isTrue,
+        reason: 'Gallery launch of Dawn Wings missing sprite $spritePath',
+      );
+    }
   });
 }

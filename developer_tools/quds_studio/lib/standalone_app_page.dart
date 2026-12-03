@@ -33,6 +33,7 @@ class QudsStandaloneAppPage extends StatefulWidget {
     this.accentColor = const Color(0xFF38BDF8),
     this.usesSystemBridge = false,
     this.usesBenchmarkPolicy = false,
+    this.compactControls = false,
     this.lineStyle = const QudsLineStyleSettings(),
     this.onOpenSourceCode,
   });
@@ -47,6 +48,7 @@ class QudsStandaloneAppPage extends StatefulWidget {
   final Color accentColor;
   final bool usesSystemBridge;
   final bool usesBenchmarkPolicy;
+  final bool compactControls;
   final QudsLineStyleSettings lineStyle;
   final VoidCallback? onOpenSourceCode;
 
@@ -805,7 +807,7 @@ class _QudsStandaloneAppPageState extends State<QudsStandaloneAppPage>
                       final isGameScene = game3d != null ||
                           slots.hasDiscreteDpad ||
                           (scene != null && scene.interactiveTouch);
-                      if (isGameScene) {
+                      if (isGameScene && !widget.compactControls) {
                         final hasTouchSteer = game3d != null ||
                             (scene != null && scene.interactiveTouch);
                         return QudsGamepadController(

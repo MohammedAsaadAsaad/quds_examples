@@ -124,10 +124,11 @@ class _QudsArcadeHomePageState extends State<QudsArcadeHomePage>:
         workspace: ws
         isArabic: widget.isArabic
         isDark: true
+        compactControls: game.id == "dawn_wings_flappy"
     route = MaterialPageRoute<void>(builder: buildPage)
     Navigator.of(context).push(route)
 
-  _launchGame(game: ArcadeGameEntry) -> void:
+  _launchGame(game: ArcadeGameEntry) async -> Future<void>:
     _recordPlayed(game.id)
     if game.isHorizonFlagship:
       horizonRoute = MaterialPageRoute<void>:
@@ -140,7 +141,12 @@ class _QudsArcadeHomePageState extends State<QudsArcadeHomePage>:
       _pushStandaloneGame(game, customWs)
       return
     if tpl != null:
-      _pushStandaloneGame(game, tpl.builder())
+      ws = tpl.builder()
+      if game.id == "dawn_wings_flappy":
+        await attachDawnWingsSprites(ws)
+      if not mounted:
+        return
+      _pushStandaloneGame(game, ws)
 
   _openProjectIde(game: ArcadeGameEntry) -> void:
     buildIde = (_: BuildContext) -> :

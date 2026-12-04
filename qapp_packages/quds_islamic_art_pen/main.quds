@@ -7,7 +7,7 @@ pattern = viz.select("pattern", ["النجمة الأندلسية", "المان�
 folds = viz.slider("folds", min: 6.0, max: 16.0, value: 12.0, step: 2.0, label: "طيات التماثل").round()
 layers = viz.slider("layers", min: 2.0, max: 6.0, value: 4.0, step: 1.0, label: "طبقات الزخرفة").round()
 palette = viz.select("palette", ["ملكي (ذهبي وأزرق)", "فيروزي وزمردي", "أندلسي (قرمزي وذهبي)", "طيف قوس قزح"], value: "ملكي (ذهبي وأزرق)", label: "لوحة الألوان")
-animateDraw = viz.toggle("animate", value: true, label: "رسم متحرك حي")
+animateDraw = viz.toggle("animate", value: false, label: "رسم متحرك خطوة بخطوة")
 
 _paletteColor(pal: String, idx: int, total: int) -> String:
   if pal == "فيروزي وزمردي":
@@ -56,15 +56,25 @@ if pattern == "النجمة الأندلسية":
       pen.dot(4.2)
       j += 1
     lyr += 1
-  # Center medallion star
-  pen.up()
-  pen.goto(0.0, 0.0)
-  pen.down()
+  # Center medallion star (perfectly centered at 0, 0)
   pen.color("#F59E0B")
   pen.fillColor("#FEF3C7")
   pen.width(2.2)
   pen.beginFill()
-  pen.star(folds, 34.0, 16.0)
+  var mIdx = 0
+  totalPts = folds * 2
+  while mIdx <= totalPts:
+    mAng = (mIdx * 360.0 / totalPts) * math.pi / 180.0
+    mRad = if (mIdx % 2) == 0: 32.0 else: 15.0
+    mx = mRad * math.cos(mAng)
+    my = mRad * math.sin(mAng)
+    if mIdx == 0:
+      pen.up()
+      pen.goto(mx, my)
+      pen.down()
+    else:
+      pen.goto(mx, my)
+    mIdx += 1
   pen.endFill()
 
 else if pattern == "الماندالا الفيروزية":

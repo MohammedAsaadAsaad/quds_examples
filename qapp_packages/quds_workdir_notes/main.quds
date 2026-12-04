@@ -1,184 +1,383 @@
-# مفكرة ومدير ملفات مجلد العمل (.qapp) — يستعرض ويقرأ ويعدّل ملفات workDir عبر quds:workdir + quds:storage + دورة الحياة — 100% Quds 1.2
+# مفكرة قدس ومدير ملفات العمل الكامل — تطبيق متجاوب للجوال والديسكتوب عبر quds:workdir + quds:storage + دورة الحياة
 use quds:ui as ui
 use quds:storage as storage
 use quds:workdir as wd
 
-_tr(data: Map, ar: String, en: String) -> String:
-  if data["ar"] == true:
+_tr(st: Map, ar: String, en: String) -> String:
+  if st["ar"] == true:
     return ar
   return en
 
 _seedStarterFiles() -> void:
-  if not wd.exists("welcome.txt"):
-    wd.writeText("welcome.txt", "مرحباً بك في مجلد عمل التطبيق (quds:workdir)!\nيمكنك استعراض الملفات، تعديلها، إنشاء ملفات جديدة، أو حذفها بأمان كامل داخل مجلد التطبيق فقط.\n")
-  if not wd.exists("notes/ideas.txt"):
-    wd.mkdir("notes")
-    wd.writeText("notes/ideas.txt", "1. تجربة quds:workdir\n2. حفظ الإعدادات عبر quds:storage\n3. متابعة أحداث دورة الحياة في lifecycle.log\n")
+  if not wd.exists("ترحيب.md"):
+    wd.writeText("ترحيب.md", "# مرحباً بك في مفكرة قدس ومدير مجلد العمل\n\nهذا التطبيق يعمل داخل مجلد عمل معزول وآمن (quds:workdir).\nيمكنك إنشاء مجلدات، كتابة ملاحظات، استخدام القوالب الجاهزة، وحفظ نسخ احتياطية بضغطة زر.\n")
+  if not wd.exists("ملاحظات/أفكار_المشروع.md"):
+    wd.mkdir("ملاحظات")
+    wd.writeText("ملاحظات/أفكار_المشروع.md", "# خارطة طريق المنتج\n\n- [x] تصميم واجهة فاتحة متجاوبة للجوال والديسكتوب\n- [x] حفظ تلقائي عند إيقاف التطبيق عبر onPause\n- [ ] إضافة قوالب الاجتماعات والتقارير\n- [ ] تصدير النسخ الاحتياطية\n")
+  if not wd.exists("تقارير/ملخص_الأسبوع.md"):
+    wd.mkdir("تقارير")
+    wd.writeText("تقارير/ملخص_الأسبوع.md", "# الملخص الأسبوعي للإنجازات\n\n1. إنجاز 92% من المهام المجدولة.\n2. تحسين سرعة التحميل بنسبة 35%.\n3. إغلاق كافة الملاحظات الحرجة قبل الإطلاق.\n")
+  if not wd.exists("قوائم/مهام_اليوم.txt"):
+    wd.mkdir("قوائم")
+    wd.writeText("قوائم/مهام_اليوم.txt", "- مراجعة رسائل الفريق الصباحية\n- تحديث ملف الميزانية الشهرية\n- تجهيز عرض النسخة الجديدة للعملاء\n")
 
-_ensure(data: Map) -> Map:
-  if data["init"] == true:
-    return data
-  data["init"] = true
+_countWords(txt: String) -> int:
+  trimmed = txt.trim()
+  if trimmed.isEmpty:
+    return 0
+  parts = trimmed.split(" ")
+  var n = 0
+  for p in parts:
+    if p.trim().isNotEmpty:
+      n += 1
+  return n
+
+_ensure(st: Map) -> Map:
+  if st["init"] == true:
+    return st
+  st["init"] = true
   _seedStarterFiles()
   savedAr = storage.get("ar", null)
-  data["ar"] = if savedAr != null: (savedAr == true) else: (data["ar"] ?? true)
-  data["screen"] = "files"
-  data["curDir"] = ""
-  data["activeFile"] = "{storage.get("lastFile", "welcome.txt")}"
-  data["draftContent"] = wd.readText("{data["activeFile"]}") ?? ""
-  data["newFileName"] = ""
-  data["statusMsg"] = ""
-  return data
+  if savedAr != null:
+    st["ar"] = savedAr == true
+  else:
+    st["ar"] = true
+  st["screen"] = "files"
+  st["curDir"] = ""
+  st["search"] = ""
+  savedLast = storage.get("lastFile", "ترحيب.md")
+  var lastPath = "{savedLast}"
+  if not wd.exists(lastPath):
+    lastPath = "ترحيب.md"
+  st["activeFile"] = lastPath
+  st["draftContent"] = wd.readText(lastPath) ?? ""
+  st["dirty"] = false
+  st["newDialogOpen"] = false
+  st["newItemKind"] = "file"
+  st["newItemName"] = ""
+  st["statusMsg"] = ""
+  return st
 
-onCreate(data: Map) -> Map:
+onCreate(st: Map) -> Map:
   _seedStarterFiles()
-  wd.appendText("lifecycle.log", "[create] app initialized\n")
-  return data
+  wd.appendText("lifecycle.log", "[create] workspace ready\n")
+  return st
 
-onPause(data: Map) -> Map:
-  act = "{data["activeFile"] ?? ""}"
-  if act.isNotEmpty and data["dirty"] == true:
-    wd.writeText(act, "{data["draftContent"] ?? ""}")
-    data["dirty"] = false
+onPause(st: Map) -> Map:
+  rawAct = st["activeFile"] ?? ""
+  act = "{rawAct}"
+  if act.isNotEmpty and st["dirty"] == true:
+    rawDraft = st["draftContent"] ?? ""
+    wd.writeText(act, "{rawDraft}")
+    st["dirty"] = false
   wd.appendText("lifecycle.log", "[pause] auto-saved\n")
-  return data
+  return st
 
-onDestroy(data: Map, reason: String) -> Map:
-  act = "{data["activeFile"] ?? ""}"
-  if act.isNotEmpty and data["dirty"] == true:
-    wd.writeText(act, "{data["draftContent"] ?? ""}")
+onDestroy(st: Map, reason: String) -> Map:
+  rawAct = st["activeFile"] ?? ""
+  act = "{rawAct}"
+  if act.isNotEmpty and st["dirty"] == true:
+    rawDraft = st["draftContent"] ?? ""
+    wd.writeText(act, "{rawDraft}")
   wd.appendText("lifecycle.log", "[destroy:{reason}] closed cleanly\n")
-  return data
+  return st
 
-onAction(action: String, data: Map, payload: Map) -> Map:
-  _ensure(data)
-  data["statusMsg"] = ""
+_applyTemplate(st: Map, kind: String) -> void:
+  var fname = "ملاحظات/قالب_سريع.md"
+  var content = ""
+  if kind == "meeting":
+    fname = "تقارير/محضر_اجتماع.md"
+    content = "# محضر اجتماع الفريق\n\n**التاريخ:** اليوم\n**الحضور:** مدير المشروع، فريق التطوير، فريق التصميم\n\n## جدول الأعمال\n1. استعراض التقدّم الأسبوعي\n2. مناقشة الأولويات القادمة\n\n## القرارات والمهام\n- [ ] اعتماد خطة الإطلاق النهائية\n- [ ] مراجعة الجودة على الجوال وسطح المكتب\n"
+  else if kind == "project":
+    fname = "ملاحظات/خطة_مشروع.md"
+    content = "# خطة مشروع جديدة\n\n## الهدف الرئيسي\nبناء تجربة رقمية متكاملة وسريعة وسهلة الاستخدام.\n\n## المراحل\n1. التحليل وتصميم الواجهات\n2. التنفيذ والاختبار الفعلي\n3. الإطلاق والمتابعة\n"
+  else if kind == "checklist":
+    fname = "قوائم/قائمة_تحقق.txt"
+    content = "قائمة التحقق اليومية:\n[ ] مراجعة الأهداف الثلاثة الأهم\n[ ] إنهاء العمل العميق الصباحي\n[ ] مراجعة الرسائل والمتابعات\n[ ] توثيق إنجازات اليوم\n"
+  else:
+    fname = "تقارير/تقرير_أداء.md"
+    content = "# تقرير الأداء الشهري\n\n- الإيرادات المستهدفة: 100%\n- رضا العملاء: 4.9 / 5.0\n- أبرز التوصيات: التوسع في القنوات الرقمية.\n"
+  wd.mkdir("ملاحظات")
+  wd.mkdir("تقارير")
+  wd.mkdir("قوائم")
+  wd.writeText(fname, content)
+  st["activeFile"] = fname
+  st["draftContent"] = content
+  st["dirty"] = false
+  st["screen"] = "editor"
+  storage.set("lastFile", fname)
+  st["statusMsg"] = _tr(st, "تم إنشاء القالب وفتحه: {fname}", "Created template: {fname}")
+
+onAction(action: String, st: Map, payload: Map) -> Map:
+  _ensure(st)
+  st["statusMsg"] = ""
 
   if action.startsWith("nav:"):
-    data["screen"] = action.substring(4)
+    st["screen"] = action.substring(4)
   else if action == "toggle_lang":
-    data["ar"] = not (data["ar"] == true)
-    storage.set("ar", data["ar"] == true)
+    st["ar"] = not (st["ar"] == true)
+    storage.set("ar", st["ar"] == true)
+  else if action == "search_changed":
+    rv = payload["value"] ?? ""
+    st["search"] = "{rv}"
   else if action == "go_root":
-    data["curDir"] = ""
+    st["curDir"] = ""
   else if action.startsWith("open_dir:"):
-    data["curDir"] = action.substring(9)
+    st["curDir"] = action.substring(9)
   else if action.startsWith("open_file:"):
     fp = action.substring(10)
-    data["activeFile"] = fp
-    data["draftContent"] = wd.readText(fp) ?? ""
-    data["dirty"] = false
-    data["screen"] = "editor"
+    st["activeFile"] = fp
+    st["draftContent"] = wd.readText(fp) ?? ""
+    st["dirty"] = false
+    vpW = (st["_width"] ?? 390.0) * 1.0
+    if vpW < 740.0:
+      st["screen"] = "editor"
     storage.set("lastFile", fp)
   else if action == "draft_changed":
-    data["draftContent"] = "{payload["value"] ?? ""}"
-    data["dirty"] = true
+    rv = payload["value"] ?? ""
+    st["draftContent"] = "{rv}"
+    st["dirty"] = true
   else if action == "save_file":
-    fp = "{data["activeFile"] ?? "welcome.txt"}"
-    wd.writeText(fp, "{data["draftContent"] ?? ""}")
-    data["dirty"] = false
-    data["statusMsg"] = _tr(data, "تم حفظ {fp} بنجاح", "Saved {fp} successfully")
-  else if action == "append_line":
-    fp = "{data["activeFile"] ?? "welcome.txt"}"
-    wd.appendText(fp, "\n--- تحديث إضافي محفوظ في workDir ---")
-    data["draftContent"] = wd.readText(fp) ?? ""
-    data["dirty"] = false
-    data["statusMsg"] = _tr(data, "تمت الإضافة إلى {fp}", "Appended line to {fp}")
+    rawFp = st["activeFile"] ?? "ترحيب.md"
+    fp = "{rawFp}"
+    rawDraft = st["draftContent"] ?? ""
+    wd.writeText(fp, "{rawDraft}")
+    st["dirty"] = false
+    st["statusMsg"] = _tr(st, "تم حفظ {fp} بنجاح", "Saved {fp} successfully")
+  else if action == "append_check":
+    rawDraft = st["draftContent"] ?? ""
+    nextTxt = "{rawDraft}\n- [ ] بند جديد للمتابعة"
+    st["draftContent"] = nextTxt
+    st["dirty"] = true
   else if action == "copy_file":
-    fp = "{data["activeFile"] ?? ""}"
+    rawFp = st["activeFile"] ?? ""
+    fp = "{rawFp}"
     if fp.isNotEmpty:
       copyPath = "{fp}.bak"
       wd.copy(fp, copyPath)
-      data["statusMsg"] = _tr(data, "تم إنشاء نسخة احتياطية: {copyPath}", "Created backup copy: {copyPath}")
+      st["statusMsg"] = _tr(st, "تم إنشاء نسخة احتياطية: {copyPath}", "Backup created: {copyPath}")
   else if action == "delete_file":
-    fp = "{data["activeFile"] ?? ""}"
+    rawFp = st["activeFile"] ?? ""
+    fp = "{rawFp}"
     if fp.isNotEmpty and fp != "storage.json":
       wd.delete(fp)
-      data["activeFile"] = ""
-      data["draftContent"] = ""
-      data["screen"] = "files"
-      data["statusMsg"] = _tr(data, "تم حذف الملف: {fp}", "Deleted file: {fp}")
+      st["activeFile"] = ""
+      st["draftContent"] = ""
+      st["dirty"] = false
+      st["screen"] = "files"
+      st["statusMsg"] = _tr(st, "تم حذف الملف: {fp}", "Deleted: {fp}")
+  else if action == "open_new_file":
+    st["newItemKind"] = "file"
+    st["newItemName"] = ""
+    st["newDialogOpen"] = true
+  else if action == "open_new_dir":
+    st["newItemKind"] = "dir"
+    st["newItemName"] = ""
+    st["newDialogOpen"] = true
+  else if action == "close_new_dialog":
+    st["newDialogOpen"] = false
   else if action == "new_name_changed":
-    data["newFileName"] = "{payload["value"] ?? ""}"
-  else if action == "create_note":
-    rawName = "{data["newFileName"] ?? ""}".trim()
-    clean = if rawName.isEmpty: "note_new.txt" else if rawName.contains("."): rawName else: "{rawName}.txt"
-    curDir = "{data["curDir"] ?? ""}"
-    target = if curDir.isEmpty: clean else: "{curDir}/{clean}"
-    wd.writeText(target, _tr(data, "# ملاحظة جديدة في {target}\n", "# New note in {target}\n"))
-    data["newFileName"] = ""
-    data["activeFile"] = target
-    data["draftContent"] = wd.readText(target) ?? ""
-    data["screen"] = "editor"
-    storage.set("lastFile", target)
-  else if action == "create_folder":
-    curDir = "{data["curDir"] ?? ""}"
-    target = if curDir.isEmpty: "docs" else: "{curDir}/sub"
-    wd.mkdir(target)
-    data["statusMsg"] = _tr(data, "تم إنشاء المجلد: {target}", "Created folder: {target}")
-  return data
+    rv = payload["value"] ?? ""
+    st["newItemName"] = "{rv}"
+  else if action == "confirm_create":
+    rawName = st["newItemName"] ?? ""
+    cleanName = "{rawName}".trim()
+    rawDir = st["curDir"] ?? ""
+    curDir = "{rawDir}"
+    if cleanName.isNotEmpty:
+      if st["newItemKind"] == "dir":
+        targetDir = if curDir.isEmpty: cleanName else: "{curDir}/{cleanName}"
+        wd.mkdir(targetDir)
+        st["statusMsg"] = _tr(st, "تم إنشاء المجلد: {targetDir}", "Created folder: {targetDir}")
+      else:
+        finalName = if cleanName.contains("."): cleanName else: "{cleanName}.md"
+        targetFile = if curDir.isEmpty: finalName else: "{curDir}/{finalName}"
+        wd.writeText(targetFile, "# {cleanName}\n\nابدأ الكتابة هنا...\n")
+        st["activeFile"] = targetFile
+        st["draftContent"] = wd.readText(targetFile) ?? ""
+        st["dirty"] = false
+        storage.set("lastFile", targetFile)
+        st["statusMsg"] = _tr(st, "تم إنشاء الملف: {targetFile}", "Created file: {targetFile}")
+    st["newDialogOpen"] = false
+  else if action.startsWith("tpl:"):
+    _applyTemplate(st, action.substring(4))
+  return st
 
-_navBtn(data: Map, id: String, arLbl: String, enLbl: String, iconName: String) -> Map:
-  active = data["screen"] == id
+_navItem(st: Map, id: String, arLbl: String, enLbl: String, iconName: String, isDesktop: bool) -> Map:
+  active = st["screen"] == id
   fg = if active: "#047857" else: "#64748B"
-  bg = if active: "#ECFDF5" else: "#00000000"
-  col = ui.column(gap: 3.0, crossAlign: "center", children: [ui.icon(iconName, size: 20.0, color: fg), ui.text(_tr(data, arLbl, enLbl), size: 11.0, bold: active, color: fg)])
-  return ui.expanded(child: ui.box(key: "wd_nav_{id}", bg: bg, radius: 12.0, py: 7.0, onTap: "nav:{id}", child: col))
+  bg = if active: "#D1FAE5" else: "#00000000"
+  borderCol = if active: "#10B981" else: "#00000000"
+  lbl = _tr(st, arLbl, enLbl)
+  if isDesktop:
+    return ui.box(key: "wd_d_{id}", bg: bg, borderColor: borderCol, borderWidth: 1.0, radius: 12.0, px: 12.0, py: 10.0, onTap: "nav:{id}", child: ui.row(gap: 10.0, children: [ui.icon(iconName, size: 19.0, color: fg), ui.expanded(child: ui.text(lbl, size: 13.5, bold: active, color: fg))]))
+  col = ui.column(gap: 3.0, crossAlign: "center", children: [ui.icon(iconName, size: 20.0, color: fg), ui.text(lbl, size: 10.5, bold: active, color: fg)])
+  return ui.expanded(child: ui.box(key: "wd_m_{id}", bg: bg, radius: 11.0, py: 7.0, onTap: "nav:{id}", child: col))
 
-_buildFilesScreen(data: Map) -> Map:
-  curDir = "{data["curDir"] ?? ""}"
+_buildEditorPanel(st: Map) -> Map:
+  rawFp = st["activeFile"] ?? ""
+  fp = "{rawFp}"
+  if fp.isEmpty:
+    return ui.card(title: _tr(st, "لم يتم اختيار ملف", "No file selected"), subtitle: _tr(st, "اختر ملفاً من القائمة أو أنشئ ملاحظة جديدة من القوالب", "Pick a file or create one from templates"))
+  rawDraft = st["draftContent"] ?? ""
+  draft = "{rawDraft}"
+  words = _countWords(draft)
+  lines = draft.split("\n").length
+  chars = draft.length
+  isDirty = st["dirty"] == true
+  statusBadge = ui.badge(label: if isDirty: _tr(st, "غير محفوظ", "Unsaved") else: _tr(st, "محفوظ", "Saved"), tone: if isDirty: "warning" else: "success")
+
+  statsRow = ui.row(gap: 6.0, wrap: true, children: [
+    statusBadge,
+    ui.badge(label: _tr(st, "{words} كلمة", "{words} words"), tone: "info"),
+    ui.badge(label: _tr(st, "{lines} سطر", "{lines} lines"), tone: "neutral"),
+    ui.badge(label: _tr(st, "{chars} حرف", "{chars} chars"), tone: "neutral")
+  ])
+  editor = ui.textField(key: "wd_editor_field", label: _tr(st, "محتوى الملف", "File Content"), value: draft, maxLines: 11, onChanged: "draft_changed")
+  btns = ui.row(gap: 8.0, wrap: true, children: [
+    ui.button(label: _tr(st, "حفظ التغييرات", "Save"), icon: "check", primary: true, onTap: "save_file"),
+    ui.button(label: _tr(st, "+ بند قائمة", "+ Checklist"), icon: "add", outlined: true, onTap: "append_check"),
+    ui.button(label: _tr(st, "نسخة احتياطية", "Backup"), icon: "copy", outlined: true, onTap: "copy_file"),
+    ui.button(label: _tr(st, "حذف", "Delete"), icon: "delete", outlined: true, onTap: "delete_file")
+  ])
+  return ui.card(title: fp, subtitle: _tr(st, "تحرير حي مع حفظ تلقائي عند الخروج", "Live editor with lifecycle auto-save"), body: ui.column(gap: 10.0, children: [statsRow, editor, btns]))
+
+_buildFilesList(st: Map) -> Map:
+  rawDir = st["curDir"] ?? ""
+  curDir = "{rawDir}"
+  rawQ = st["search"] ?? ""
+  q = "{rawQ}".trim().toLowerCase()
   entries = wd.list(curDir)
-  var rows: List<Map> = []
+
+  var rows: List = []
   if curDir.isNotEmpty:
-    rows.add(ui.card(padding: 4.0, body: ui.listTile(title: _tr(data, "العودة للمجلد الرئيسي (.)", "Back to Root (.)"), icon: "back", onTap: "go_root")))
-  var i = 0
-  while i < entries.length:
-    e = entries[i]
-    name = "{e["name"] ?? ""}"
-    path = "{e["path"] ?? ""}"
+    rows.add(ui.card(padding: 4.0, body: ui.listTile(title: _tr(st, "العودة للمجلد الرئيسي", "Back to Root"), icon: "back", onTap: "go_root")))
+
+  for e in entries:
+    eName = e["name"] ?? ""
+    eNameStr = "{eName}"
+    ePath = e["path"] ?? ""
     isDir = e["isDir"] == true
     sz = e["size"] ?? 0
-    sub = if isDir: _tr(data, "مجلد فرعي", "Directory") else: "{sz} bytes"
-    act = if isDir: "open_dir:{path}" else: "open_file:{path}"
-    rows.add(ui.card(padding: 4.0, body: ui.listTile(title: name, subtitle: sub, icon: if isDir: "menu" else: "book", trailing: ui.badge(label: if isDir: "DIR" else: "FILE", tone: if isDir: "info" else: "success"), onTap: act)))
-    i += 1
+    isInternal = eNameStr.startsWith(".") or eNameStr == "lifecycle.log" or eNameStr == "storage.json"
+    if (not isInternal) and (q.isEmpty or eNameStr.toLowerCase().contains(q)):
+      sub = if isDir: _tr(st, "مجلد فرعي", "Folder") else: "{sz} bytes"
+      act = if isDir: "open_dir:{ePath}" else: "open_file:{ePath}"
+      rows.add(ui.card(padding: 4.0, body: ui.listTile(title: eNameStr, subtitle: sub, icon: if isDir: "menu" else: "book", trailing: ui.badge(label: if isDir: _tr(st, "مجلد", "DIR") else: _tr(st, "ملف", "FILE"), tone: if isDir: "info" else: "success"), onTap: act)))
 
-  createBar = ui.card(title: _tr(data, "إنشاء ملف أو مجلد داخل workDir", "Create File or Folder in workDir"), body: ui.column(gap: 8.0, children: [ui.textField(key: "wd_new_name", label: _tr(data, "اسم الملف الجديد", "New File Name"), hint: "report.txt", value: "{data["newFileName"] ?? ""}", onChanged: "new_name_changed", onSubmit: "create_note"), ui.row(gap: 8.0, wrap: true, children: [ui.button(label: _tr(data, "إنشاء ملف", "Create File"), icon: "add", primary: true, onTap: "create_note"), ui.button(label: _tr(data, "إنشاء مجلد docs", "Create Folder"), icon: "menu", outlined: true, onTap: "create_folder")])]))
+  if rows.length == 0:
+    rows.add(ui.card(title: _tr(st, "لا توجد ملفات مطابقة", "No matching files"), subtitle: _tr(st, "أنشئ ملفاً جديداً أو مجلداً للبدء", "Create a new note or folder")))
 
   pathLbl = if curDir.isEmpty: "/ (workDir)" else: "/{curDir}"
-  var items: List<Map> = [ui.banner(title: _tr(data, "مستعرض مجلد العمل المعزول", "Sandboxed WorkDir Explorer"), subtitle: "{pathLbl} · {entries.length} عنصر", tone: "success", icon: "shield"), createBar]
-  msg = "{data["statusMsg"] ?? ""}"
+  toolbar = ui.row(gap: 8.0, wrap: true, children: [
+    ui.button(label: _tr(st, "+ ملف جديد", "+ New Note"), icon: "add", primary: true, onTap: "open_new_file"),
+    ui.button(label: _tr(st, "+ مجلد", "+ Folder"), icon: "menu", outlined: true, onTap: "open_new_dir")
+  ])
+  searchField = ui.textField(key: "wd_search", label: _tr(st, "بحث في ملفات {pathLbl}...", "Search in {pathLbl}..."), value: "{rawQ}", onChanged: "search_changed")
+  return ui.column(gap: 10.0, children: [searchField, toolbar, ui.column(gap: 6.0, children: rows)])
+
+_buildFilesScreen(st: Map, isDesktop: bool) -> Map:
+  rawDir = st["curDir"] ?? ""
+  curDir = "{rawDir}"
+  entries = wd.list(curDir)
+  pathLbl = if curDir.isEmpty: "/ (workDir)" else: "/{curDir}"
+  hero = ui.banner(title: _tr(st, "مفكرة قدس ومستعرض العمل", "Quds Notes & WorkDir"), subtitle: "{pathLbl} · {entries.length} عنصر · حفظ معزول وآمن", tone: "success", icon: "shield")
+
+  var topItems: List = [hero]
+  rawMsg = st["statusMsg"] ?? ""
+  msg = "{rawMsg}"
   if msg.isNotEmpty:
-    items.add(ui.banner(title: msg, tone: "info", icon: "check"))
-  items.add(ui.column(gap: 8.0, children: rows))
-  return ui.column(gap: 12.0, padding: 14.0, scroll: true, children: items)
+    topItems.add(ui.banner(title: msg, tone: "info", icon: "check"))
 
-_buildEditorScreen(data: Map) -> Map:
-  fp = "{data["activeFile"] ?? ""}"
-  if fp.isEmpty:
-    return ui.column(gap: 12.0, padding: 20.0, children: [ui.text(_tr(data, "اختر ملفاً من المستعرض لتعديله.", "Select a file from the explorer to edit it."), size: 14.0, color: "#64748B")])
-  editor = ui.textField(key: "wd_editor_field", label: fp, value: "{data["draftContent"] ?? ""}", maxLines: 10, onChanged: "draft_changed")
-  btns = ui.row(gap: 8.0, wrap: true, children: [ui.button(key: "wd_btn_save", label: _tr(data, "حفظ", "Save"), icon: "check", primary: true, onTap: "save_file"), ui.button(label: _tr(data, "إلحاق سطر", "Append Line"), icon: "add", outlined: true, onTap: "append_line"), ui.button(label: _tr(data, "نسخة احتياطية", "Backup Copy"), icon: "copy", outlined: true, onTap: "copy_file"), ui.button(label: _tr(data, "حذف", "Delete"), icon: "delete", outlined: true, onTap: "delete_file")])
-  var items: List<Map> = [ui.heading("{fp}", level: 2)]
-  msg = "{data["statusMsg"] ?? ""}"
-  if msg.isNotEmpty:
-    items.add(ui.banner(title: msg, tone: "success", icon: "check"))
-  items.add(ui.card(body: ui.column(gap: 12.0, children: [editor, btns])))
-  return ui.column(gap: 12.0, padding: 14.0, scroll: true, children: items)
+  if isDesktop:
+    split = ui.row(gap: 16.0, crossAlign: "start", children: [
+      ui.expanded(flex: 2, child: _buildFilesList(st)),
+      ui.expanded(flex: 3, child: _buildEditorPanel(st))
+    ])
+    topItems.add(split)
+    return ui.column(gap: 12.0, padding: 20.0, scroll: true, children: topItems)
 
-_buildSettingsScreen(data: Map) -> Map:
-  lcLog = wd.readText("lifecycle.log") ?? _tr(data, "لا توجد أحداث مسجّلة بعد", "No lifecycle events yet")
-  tAr = ui.toggle(key: "wd_toggle_ar", label: _tr(data, "اللغة العربية (RTL)", "Arabic Language (RTL)"), subtitle: _tr(data, "محفوظ عبر quds:storage", "Persisted via quds:storage"), value: data["ar"] == true, onChanged: "toggle_lang")
-  c1 = ui.card(title: _tr(data, "إعدادات الحزمة", "Package Settings"), body: ui.column(gap: 8.0, children: [tAr, ui.listTile(title: _tr(data, "مسار مجلد العمل المعزول", "Sandboxed WorkDir"), subtitle: "{wd.rootPath()}", icon: "shield")]))
-  c2 = ui.card(title: _tr(data, "سجل دورة حياة الحزمة (lifecycle.log)", "Package Lifecycle Log (lifecycle.log)"), body: ui.text(lcLog, size: 12.0, color: "#334155"))
-  return ui.column(gap: 12.0, padding: 14.0, scroll: true, children: [ui.heading(_tr(data, "الإعدادات ودورة الحياة", "Settings & Lifecycle"), level: 2), c1, c2])
+  topItems.add(_buildFilesList(st))
+  return ui.column(gap: 12.0, padding: 14.0, scroll: true, children: topItems)
 
-render(state: Map) -> Map:
-  _ensure(state)
-  scr = "{state["screen"] ?? "files"}"
-  bodyScreen = if scr == "editor": _buildEditorScreen(state) else if scr == "settings": _buildSettingsScreen(state) else: _buildFilesScreen(state)
-  animated = ui.transition(routeKey: scr, preset: "fadeThrough", durationMs: 240, child: bodyScreen)
-  bottomBar = ui.box(bg: "#FFFFFF", borderColor: "#E2E8F0", borderWidth: 1.0, px: 8.0, py: 6.0, child: ui.row(gap: 6.0, children: [_navBtn(state, "files", "الملفات", "Files", "menu"), _navBtn(state, "editor", "المحرر", "Editor", "book"), _navBtn(state, "settings", "الإعدادات", "Settings", "settings")]))
-  return ui.page(theme: "light", rtl: state["ar"] == true, bg: "#F4F8F6", bottomBar: bottomBar, body: animated)
+_buildTemplatesScreen(st: Map, isDesktop: bool) -> Map:
+  c1 = ui.card(title: _tr(st, "محضر اجتماع احترافي", "Meeting Minutes"), subtitle: _tr(st, "جدول الأعمال، الحضور، والقرارات القابلة للمتابعة", "Agenda, attendees, and action checklist"), body: ui.button(label: _tr(st, "استخدام القالب", "Use Template"), icon: "add", primary: true, onTap: "tpl:meeting"))
+  c2 = ui.card(title: _tr(st, "خطة مشروع متكاملة", "Project Roadmap"), subtitle: _tr(st, "الأهداف والمراحل ومعالم التسليم", "Goals, phases, and milestones"), body: ui.button(label: _tr(st, "استخدام القالب", "Use Template"), icon: "add", primary: true, onTap: "tpl:project"))
+  c3 = ui.card(title: _tr(st, "قائمة تحقق يومية", "Daily Checklist"), subtitle: _tr(st, "تنظيم المهام اليومية بنمط [ ]", "Structured daily tasks checklist"), body: ui.button(label: _tr(st, "استخدام القالب", "Use Template"), icon: "add", outlined: true, onTap: "tpl:checklist"))
+  c4 = ui.card(title: _tr(st, "تقرير أداء شهري", "Monthly Report"), subtitle: _tr(st, "مؤشرات الأداء والتوصيات التنفيذية", "KPI summary & recommendations"), body: ui.button(label: _tr(st, "استخدام القالب", "Use Template"), icon: "add", outlined: true, onTap: "tpl:report"))
 
-print("Quds WorkDir Notes (.qapp) ready — quds:workdir + quds:storage + lifecycle")
+  var gridNode: Map = Map()
+  if isDesktop:
+    gridNode = ui.grid(columns: 2, gap: 12.0, children: [c1, c2, c3, c4])
+  else:
+    gridNode = ui.column(gap: 10.0, children: [c1, c2, c3, c4])
+
+  pad = if isDesktop: 20.0 else: 14.0
+  return ui.column(gap: 12.0, padding: pad, scroll: true, children: [ui.heading(_tr(st, "القوالب الجاهزة", "Ready Templates"), level: 2), ui.text(_tr(st, "اختر قالباً لإنشاء ملف جديد فوري داخل مجلد عمل التطبيق.", "Tap any template to create an instant file inside workDir."), size: 13.0, color: "#64748B"), gridNode])
+
+_buildSettingsScreen(st: Map, isDesktop: bool) -> Map:
+  lcLog = wd.readText("lifecycle.log") ?? _tr(st, "لا توجد أحداث بعد", "No events yet")
+  rootEntries = wd.list("")
+  tAr = ui.toggle(key: "wd_ar", label: _tr(st, "اللغة العربية (RTL)", "Arabic Language (RTL)"), subtitle: _tr(st, "محفوظ عبر quds:storage", "Persisted via quds:storage"), value: st["ar"] == true, onChanged: "toggle_lang")
+  c1 = ui.card(title: _tr(st, "معلومات مجلد العمل (quds:workdir)", "WorkDir Info"), body: ui.column(gap: 8.0, children: [
+    tAr,
+    ui.listTile(title: _tr(st, "العناصر في الجذر", "Root Entries"), subtitle: "{rootEntries.length} عناصر", icon: "menu"),
+    ui.listTile(title: _tr(st, "مسار الحماية المعزول", "Sandboxed Path"), subtitle: "{wd.rootPath()}", icon: "shield")
+  ]))
+  c2 = ui.card(title: _tr(st, "سجل دورة حياة التطبيق (lifecycle.log)", "Lifecycle Log"), body: ui.text(lcLog, size: 12.0, color: "#334155"))
+  pad = if isDesktop: 20.0 else: 14.0
+  return ui.column(gap: 12.0, padding: pad, scroll: true, children: [ui.heading(_tr(st, "الإعدادات ودورة الحياة", "Settings & Lifecycle"), level: 2), c1, c2])
+
+render(st: Map) -> Map:
+  _ensure(st)
+  vpW = (st["_width"] ?? 390.0) * 1.0
+  isDesktop = vpW >= 740.0
+  scrRaw = st["screen"] ?? "files"
+  scr = "{scrRaw}"
+
+  var bodyNode: Map = Map()
+  if scr == "editor" and not isDesktop:
+    rawMsg = st["statusMsg"] ?? ""
+    var edItems: List = [ui.heading(_tr(st, "محرر الملاحظات", "Note Editor"), level: 2)]
+    if "{rawMsg}".isNotEmpty:
+      edItems.add(ui.banner(title: "{rawMsg}", tone: "success", icon: "check"))
+    edItems.add(_buildEditorPanel(st))
+    bodyNode = ui.column(gap: 12.0, padding: 14.0, scroll: true, children: edItems)
+  else if scr == "templates":
+    bodyNode = _buildTemplatesScreen(st, isDesktop)
+  else if scr == "settings":
+    bodyNode = _buildSettingsScreen(st, isDesktop)
+  else:
+    bodyNode = _buildFilesScreen(st, isDesktop)
+
+  animated = ui.transition(routeKey: scr, preset: "fadeThrough", durationMs: 220, child: bodyNode)
+
+  isDirCreate = st["newItemKind"] == "dir"
+  rawNewName = st["newItemName"] ?? ""
+  dlgTitle = if isDirCreate: _tr(st, "إنشاء مجلد جديد", "Create New Folder") else: _tr(st, "إنشاء ملف ملاحظة جديد", "Create New Note")
+  dlgHint = if isDirCreate: _tr(st, "مثلاً: مشاريع", "e.g. projects") else: _tr(st, "مثلاً: خطة_العمل.md", "e.g. notes.md")
+  newDlg = ui.dialog(key: "wd_new_dlg", open: st["newDialogOpen"] == true, title: dlgTitle, onDismiss: "close_new_dialog", content: ui.textField(key: "wd_in_name", label: _tr(st, "الاسم", "Name"), hint: dlgHint, value: "{rawNewName}", onChanged: "new_name_changed", onSubmit: "confirm_create"), actions: [
+    ui.button(label: _tr(st, "إلغاء", "Cancel"), outlined: true, onTap: "close_new_dialog"),
+    ui.button(label: _tr(st, "إنشاء", "Create"), primary: true, onTap: "confirm_create")
+  ])
+
+  if isDesktop:
+    n0 = _navItem(st, "files", "الملاحظات والمحرر", "Notes & Editor", "book", true)
+    n1 = _navItem(st, "templates", "القوالب الجاهزة", "Templates", "sparkle", true)
+    n2 = _navItem(st, "settings", "النظام ودورة الحياة", "System & Lifecycle", "settings", true)
+    sideCol = ui.column(gap: 8.0, mainSize: "max", children: [
+      ui.text(_tr(st, "مفكرة قدس", "Quds Notes"), size: 18.0, bold: true, color: "#0F172A"),
+      ui.badge(label: "quds:workdir", tone: "success"),
+      ui.divider(height: 14.0),
+      n0, n1, n2
+    ])
+    sidebar = ui.box(width: 244.0, bg: "#FFFFFF", borderColor: "#E2E8F0", borderWidth: 1.0, padding: 14.0, child: sideCol)
+    return ui.page(theme: "light", rtl: st["ar"] == true, bg: "#F4F8F6", dialog: newDlg, body: ui.row(mainSize: "max", crossAlign: "stretch", children: [sidebar, ui.expanded(child: animated)]))
+
+  bottomBar = ui.box(bg: "#FFFFFF", borderColor: "#E2E8F0", borderWidth: 1.0, px: 8.0, py: 6.0, child: ui.row(gap: 4.0, children: [
+    _navItem(st, "files", "الملفات", "Files", "menu", false),
+    _navItem(st, "editor", "المحرر", "Editor", "book", false),
+    _navItem(st, "templates", "القوالب", "Templates", "sparkle", false),
+    _navItem(st, "settings", "النظام", "System", "settings", false)
+  ]))
+  return ui.page(theme: "light", rtl: st["ar"] == true, bg: "#F4F8F6", dialog: newDlg, bottomBar: bottomBar, body: animated)

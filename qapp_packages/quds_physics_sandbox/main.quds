@@ -121,8 +121,8 @@ scn = viz.scene("مختبر الفيزياء والمقذوفات", preset: "dar
 if preview2d.length >= 2:
   scn.curve("arc", preview2d, color: "#38BDF8", strokeWidth: 2.4, glow: true, showHead: true)
 
-# Cannon pedestal & barrel
-scn.rect("base", -9.9, 0.7, 1.8, 0.95, radius: 0.2, fill: "#334155", stroke: "#64748B", strokeWidth: 2.0)
+# Cannon pedestal & barrel (centered cleanly at cannonX = -9.0)
+scn.rect("base", -9.0, 1.15, 1.85, 0.92, radius: 0.22, fill: "#334155", stroke: "#64748B", strokeWidth: 2.0)
 scn.segment("barrel", [cannonX, cannonY], [muzzleX, muzzleY], color: "#F97316", strokeWidth: 9.0)
 scn.circle("pivot", [cannonX, cannonY], 0.45, fill: "#F59E0B", stroke: "#FEF3C7", strokeWidth: 2.0, glow: true)
 

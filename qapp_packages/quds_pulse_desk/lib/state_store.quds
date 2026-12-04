@@ -1,154 +1,280 @@
-# حالة التطبيق ومنطق الإجراءات مع التخزين الدائم (quds:storage) لحزمة نبض الأعمال (.qapp) — Quds 1.2
+# حالة التطبيق الكاملة ومنطق الإجراءات مع التخزين الدائم (quds:storage) لحزمة نبض الأعمال (.qapp) — Quds 1.2
 use quds:storage as storage
 
-_savePersisted(data: Map) -> void:
-  storage.set("ar", data["ar"] == true)
-  storage.set("compactMode", data["compactMode"] == true)
-  storage.set("transition", "{data["transition"] ?? "fadeThrough"}")
-  storage.set("budgetGoal", data["budgetGoal"] ?? 12000.0)
-  storage.set("balance", data["balance"] ?? 8450.0)
-  storage.set("expenses", data["expenses"] ?? 2150.0)
-  storage.set("t0Done", data["t0Done"] == true)
-  storage.set("t1Done", data["t1Done"] == true)
-  storage.set("t2Done", data["t2Done"] == true)
-  storage.set("t3Done", data["t3Done"] == true)
-  storage.set("extraCount", data["extraCount"] ?? 0)
-  storage.set("extraTitle", "{data["extraTitle"] ?? ""}")
-  storage.set("extraDone", data["extraDone"] == true)
+_makeTask(id: int, title: String, owner: String, prio: String, cat: String, done: bool, notes: String) -> Map:
+  m = Map()
+  m["id"] = id
+  m["title"] = title
+  m["owner"] = owner
+  m["priority"] = prio
+  m["category"] = cat
+  m["done"] = done
+  m["notes"] = notes
+  return m
 
-ensureState(data: Map) -> Map:
-  if data["initialized"] == true:
-    return data
-  data["initialized"] = true
-  data["screen"] = "dashboard"
-  data["filter"] = "all"
-  data["selectedTask"] = 0
-  data["showDetailMobile"] = false
-  data["dialogOpen"] = false
-  data["draftTitle"] = ""
+_makeTx(id: int, title: String, cat: String, amount: double, isIncome: bool, date: String) -> Map:
+  m = Map()
+  m["id"] = id
+  m["title"] = title
+  m["category"] = cat
+  m["amount"] = amount
+  m["isIncome"] = isIncome
+  m["date"] = date
+  return m
+
+_defaultTasks() -> List:
+  return [
+    _makeTask(1, "تصميم واجهة المتجر الإلكتروني وإطلاق النسخة التجريبية", "سارة المنصور", "عاجل", "التصميم", true, "إتمام شاشات الصفحة الرئيسية وسلة المشتريات والدفع الإلكتروني مع مراجعة تجربة الجوال والديسكتوب."),
+    _makeTask(2, "مراجعة خطة المبيعات للربع الثاني وتحديث الأهداف", "خالد العتيبي", "مرتفع", "المبيعات", false, "تحليل أداء القنوات التسويقية ورفع نسبة التحويل بنسبة 15% مع توزيع الحصص الشهرية."),
+    _makeTask(3, "إعداد الفواتير الشهرية ومطابقة حسابات المورّدين", "ليلى الحربي", "عاجل", "المالية", false, "إصدار كشوفات المستحقات وجدولة الدفعات البنكية قبل نهاية الأسبوع."),
+    _makeTask(4, "تحسين سرعة استجابة الخادم وتفعيل النسخ الاحتياطي التلقائي", "عمر الشريف", "مرتفع", "الهندسة", true, "خفض زمن الاستجابة تحت 120ms مع جدولة نسخ احتياطي مشفّر كل 6 ساعات."),
+    _makeTask(5, "إعداد دليل التدريب السريع لفريق خدمة العملاء", "نورة القحطاني", "عادي", "العمليات", false, "توثيق الأسئلة الشائعة ومسارات تصعيد التذاكر التقنية للعملاء الجدد.")
+  ]
+
+_defaultLedger() -> List:
+  return [
+    _makeTx(1, "دفعة عقد تطوير منصة التجارة", "عقود", 4800.0, true, "اليوم · 10:30 ص"),
+    _makeTx(2, "اشتراكات عملاء الباقة الاحترافية", "اشتراكات", 3250.0, true, "أمس · 04:15 م"),
+    _makeTx(3, "استضافة الخوادم السحابية والنسخ الاحتياطي", "تقنية", 640.0, false, "أمس · 09:00 ص"),
+    _makeTx(4, "حملة التسويق الرقمي وإعلانات الإطلاق", "تسويق", 920.0, false, "قبل يومين"),
+    _makeTx(5, "استشارة تقنية وتصميم هوية بصرية", "خدمات", 1950.0, true, "قبل 3 أيام"),
+    _makeTx(6, "مستلزمات المكتب واشتراكات أدوات الفريق", "تشغيل", 390.0, false, "قبل 4 أيام")
+  ]
+
+_persist(st: Map) -> void:
+  storage.set("ar", st["ar"] == true)
+  storage.set("dark", st["dark"] == true)
+  trVal = st["transition"] ?? "fadeThrough"
+  storage.set("transition", "{trVal}")
+  storage.set("budgetGoal", st["budgetGoal"] ?? 12000.0)
+  storage.set("tasks", st["tasks"])
+  storage.set("ledger", st["ledger"])
+  storage.set("nextTaskId", st["nextTaskId"] ?? 10)
+  storage.set("nextTxId", st["nextTxId"] ?? 10)
+
+ensureState(st: Map) -> Map:
+  if st["initialized"] == true:
+    return st
+  st["initialized"] = true
+  st["screen"] = "dashboard"
+  st["filter"] = "all"
+  st["search"] = ""
+  st["selectedTaskId"] = 1
+  st["showDetailMobile"] = false
+  st["taskDialogOpen"] = false
+  st["txDialogOpen"] = false
+  st["draftTitle"] = ""
+  st["draftOwner"] = "فريق العمل"
+  st["draftPrio"] = "مرتفع"
+  st["draftNotes"] = ""
+  st["txTitle"] = ""
+  st["txAmount"] = "450"
+  st["txCat"] = "عقود"
+  st["txIsIncome"] = true
   savedAr = storage.get("ar", null)
-  data["ar"] = if savedAr != null: (savedAr == true) else: (data["ar"] ?? true)
-  data["compactMode"] = storage.get("compactMode", false) == true
-  data["transition"] = "{storage.get("transition", "fadeThrough")}"
-  data["budgetGoal"] = storage.get("budgetGoal", 12000.0)
-  data["balance"] = storage.get("balance", 8450.0)
-  data["expenses"] = storage.get("expenses", 2150.0)
-  data["t0Title"] = "تصميم حزمة .qapp موقّعة بأيقونة مدمجة"
-  data["t0TitleEn"] = "Design signed .qapp package with embedded icon"
-  data["t0Owner"] = "فريق النواة"
-  data["t0Priority"] = "عاجل"
-  data["t0Done"] = storage.get("t0Done", true) == true
-  data["t0Notes"] = "التحقق من توقيع Ed25519 وتوليد أيقونات Windows .ico وmacOS .icns وAndroid."
-  data["t1Title"] = "مراجعة تجربة الشاشات المتجاوبة للجوال والديسكتوب"
-  data["t1TitleEn"] = "Review responsive Mobile & Desktop multi-screen UX"
-  data["t1Owner"] = "فريق الواجهات"
-  data["t1Priority"] = "مرتفع"
-  data["t1Done"] = storage.get("t1Done", false) == true
-  data["t1Notes"] = "التأكد من تحوّل شريط التنقل السفلي في الجوال إلى قائمة جانبية وعرض منقسم في الديسكتوب."
-  data["t2Title"] = "إطلاق لوحة تحليلات الميزانية والتقارير الشهرية"
-  data["t2TitleEn"] = "Launch monthly budget & KPI analytics screen"
-  data["t2Owner"] = "فريق المالية"
-  data["t2Priority"] = "متوسط"
-  data["t2Done"] = storage.get("t2Done", false) == true
-  data["t2Notes"] = "ربط مؤشر الهدف المالي التفاعلي مع أزرار الإيرادات والمصروفات السريعة."
-  data["t3Title"] = "توثيق أوامر quds app pack و quds run"
-  data["t3TitleEn"] = "Document quds app pack and quds run workflow"
-  data["t3Owner"] = "فريق التوثيق"
-  data["t3Priority"] = "عادي"
-  data["t3Done"] = storage.get("t3Done", true) == true
-  data["t3Notes"] = "تضمين أمثلة تشغيل الحزمة على أندرويد وويندوز ولينكس وماك."
-  data["extraCount"] = storage.get("extraCount", 0)
-  data["extraTitle"] = "{storage.get("extraTitle", "")}"
-  data["extraDone"] = storage.get("extraDone", false) == true
-  return data
+  if savedAr != null:
+    st["ar"] = savedAr == true
+  else:
+    st["ar"] = true
+  st["dark"] = storage.get("dark", false) == true
+  savedTr = storage.get("transition", "fadeThrough")
+  st["transition"] = "{savedTr}"
+  st["budgetGoal"] = (storage.get("budgetGoal", 12000.0) ?? 12000.0) * 1.0
+  savedTasks = storage.get("tasks", null)
+  if (savedTasks is List) and (savedTasks.length > 0):
+    st["tasks"] = savedTasks
+  else:
+    st["tasks"] = _defaultTasks()
+  savedLedger = storage.get("ledger", null)
+  if (savedLedger is List) and (savedLedger.length > 0):
+    st["ledger"] = savedLedger
+  else:
+    st["ledger"] = _defaultLedger()
+  st["nextTaskId"] = storage.get("nextTaskId", 10)
+  st["nextTxId"] = storage.get("nextTxId", 10)
+  return st
 
-countDone(data: Map) -> int:
+countDone(st: Map) -> int:
+  tasks = st["tasks"]
   var n = 0
-  if data["t0Done"] == true:
-    n += 1
-  if data["t1Done"] == true:
-    n += 1
-  if data["t2Done"] == true:
-    n += 1
-  if data["t3Done"] == true:
-    n += 1
-  if (data["extraCount"] ?? 0) > 0 and data["extraDone"] == true:
-    n += 1
+  if tasks is List:
+    for t in tasks:
+      if t["done"] == true:
+        n += 1
   return n
 
-countTotal(data: Map) -> int:
-  return 4 + (if (data["extraCount"] ?? 0) > 0: 1 else: 0)
+countTotal(st: Map) -> int:
+  tasks = st["tasks"]
+  if tasks is List:
+    return tasks.length
+  return 0
 
-reduceAction(action: String, data: Map, payload: Map) -> Map:
-  ensureState(data)
-  var shouldPersist = false
+totalIncome(st: Map) -> double:
+  ledger = st["ledger"]
+  var s = 0.0
+  if ledger is List:
+    for tx in ledger:
+      if tx["isIncome"] == true:
+        s += ((tx["amount"] ?? 0.0) * 1.0)
+  return s
+
+totalExpenses(st: Map) -> double:
+  ledger = st["ledger"]
+  var s = 0.0
+  if ledger is List:
+    for tx in ledger:
+      if tx["isIncome"] != true:
+        s += ((tx["amount"] ?? 0.0) * 1.0)
+  return s
+
+netBalance(st: Map) -> double:
+  return totalIncome(st) - totalExpenses(st)
+
+reduceAction(action: String, st: Map, payload: Map) -> Map:
+  ensureState(st)
+  var dirty = false
+
   if action.startsWith("nav:"):
-    data["screen"] = action.substring(4)
-    data["showDetailMobile"] = false
-  else if action == "nav":
-    data["screen"] = payload["screen"] ?? "dashboard"
-    data["showDetailMobile"] = false
+    st["screen"] = action.substring(4)
+    st["showDetailMobile"] = false
   else if action.startsWith("filter:"):
-    data["filter"] = action.substring(7)
-  else if action == "filter":
-    data["filter"] = payload["value"] ?? "all"
+    st["filter"] = action.substring(7)
+  else if action == "search_changed":
+    rv = payload["value"] ?? ""
+    st["search"] = "{rv}"
   else if action.startsWith("select_task:"):
-    idx = int.tryParse(action.substring(12)) ?? 0
-    data["selectedTask"] = idx
-    data["showDetailMobile"] = true
-  else if action == "select_task":
-    data["selectedTask"] = payload["index"] ?? 0
-    data["showDetailMobile"] = true
+    tid = int.tryParse(action.substring(12)) ?? 1
+    st["selectedTaskId"] = tid
+    st["showDetailMobile"] = true
   else if action == "close_detail":
-    data["showDetailMobile"] = false
-  else if action.startsWith("toggle_task:") or action == "toggle_task":
-    idx = if action.startsWith("toggle_task:"): (int.tryParse(action.substring(12)) ?? 0) else: (payload["index"] ?? 0)
-    if idx == 0:
-      data["t0Done"] = not (data["t0Done"] == true)
-    else if idx == 1:
-      data["t1Done"] = not (data["t1Done"] == true)
-    else if idx == 2:
-      data["t2Done"] = not (data["t2Done"] == true)
-    else if idx == 3:
-      data["t3Done"] = not (data["t3Done"] == true)
-    else if idx == 4:
-      data["extraDone"] = not (data["extraDone"] == true)
-    shouldPersist = true
-  else if action == "open_add_dialog":
-    data["dialogOpen"] = true
-  else if action == "close_add_dialog":
-    data["dialogOpen"] = false
-  else if action == "draft_changed":
-    data["draftTitle"] = "{payload["value"] ?? ""}"
+    st["showDetailMobile"] = false
+  else if action.startsWith("toggle_task:"):
+    tid = int.tryParse(action.substring(12)) ?? 0
+    tasks = st["tasks"]
+    var next: List = []
+    for t in tasks:
+      if t["id"] == tid:
+        curDone = t["done"] == true
+        tt = t["title"] ?? ""
+        to = t["owner"] ?? ""
+        tp = t["priority"] ?? "عادي"
+        tc = t["category"] ?? ""
+        tn = t["notes"] ?? ""
+        next.add(_makeTask(t["id"], "{tt}", "{to}", "{tp}", "{tc}", not curDone, "{tn}"))
+      else:
+        next.add(t)
+    st["tasks"] = next
+    dirty = true
+  else if action.startsWith("delete_task:"):
+    tid = int.tryParse(action.substring(12)) ?? 0
+    tasks = st["tasks"]
+    var next: List = []
+    for t in tasks:
+      if t["id"] != tid:
+        next.add(t)
+    st["tasks"] = next
+    st["showDetailMobile"] = false
+    if next.length > 0:
+      firstT = next[0]
+      st["selectedTaskId"] = firstT["id"]
+    dirty = true
+  else if action == "open_add_task":
+    st["taskDialogOpen"] = true
+    st["draftTitle"] = ""
+    st["draftNotes"] = ""
+  else if action == "close_add_task":
+    st["taskDialogOpen"] = false
+  else if action == "draft_title":
+    rv = payload["value"] ?? ""
+    st["draftTitle"] = "{rv}"
+  else if action == "draft_owner":
+    rv = payload["value"] ?? ""
+    st["draftOwner"] = "{rv}"
+  else if action == "draft_notes":
+    rv = payload["value"] ?? ""
+    st["draftNotes"] = "{rv}"
+  else if action.startsWith("draft_prio:"):
+    st["draftPrio"] = action.substring(11)
   else if action == "save_new_task":
-    txt = "{data["draftTitle"] ?? ""}".trim()
-    if txt.isNotEmpty:
-      data["extraTitle"] = txt
-      data["extraCount"] = 1
-      data["extraDone"] = false
-      data["selectedTask"] = 4
-      shouldPersist = true
-    data["draftTitle"] = ""
-    data["dialogOpen"] = false
-  else if action == "add_income":
-    data["balance"] = (data["balance"] ?? 8450.0) + 500.0
-    shouldPersist = true
-  else if action == "add_expense":
-    data["expenses"] = (data["expenses"] ?? 2150.0) + 150.0
-    data["balance"] = (data["balance"] ?? 8450.0) - 150.0
-    shouldPersist = true
+    rawT = st["draftTitle"] ?? ""
+    titleTxt = "{rawT}".trim()
+    if titleTxt.isNotEmpty:
+      nid = (st["nextTaskId"] ?? 10) + 1
+      st["nextTaskId"] = nid
+      rawO = st["draftOwner"] ?? "فريق العمل"
+      ownerTxt = "{rawO}".trim()
+      if ownerTxt.isEmpty:
+        ownerTxt = "فريق العمل"
+      rawP = st["draftPrio"] ?? "مرتفع"
+      rawN = st["draftNotes"] ?? ""
+      notesTxt = "{rawN}".trim()
+      if notesTxt.isEmpty:
+        notesTxt = "مهمة مضافة مباشرة من لوحة نبض الأعمال ومزامنة عبر quds:storage."
+      var next: List = [_makeTask(nid, titleTxt, ownerTxt, "{rawP}", "مشاريع", false, notesTxt)]
+      for t in st["tasks"]:
+        next.add(t)
+      st["tasks"] = next
+      st["selectedTaskId"] = nid
+      dirty = true
+    st["taskDialogOpen"] = false
+  else if action == "open_add_tx":
+    st["txDialogOpen"] = true
+    st["txTitle"] = ""
+    st["txAmount"] = "500"
+  else if action == "close_add_tx":
+    st["txDialogOpen"] = false
+  else if action == "tx_title":
+    rv = payload["value"] ?? ""
+    st["txTitle"] = "{rv}"
+  else if action == "tx_amount":
+    rv = payload["value"] ?? ""
+    st["txAmount"] = "{rv}"
+  else if action.startsWith("tx_type:"):
+    st["txIsIncome"] = action.substring(8) == "in"
+  else if action.startsWith("tx_cat:"):
+    st["txCat"] = action.substring(7)
+  else if action == "save_new_tx":
+    rawTt = st["txTitle"] ?? ""
+    tt = "{rawTt}".trim()
+    rawAm = st["txAmount"] ?? ""
+    amt = double.tryParse("{rawAm}".trim()) ?? 0.0
+    if tt.isNotEmpty and amt > 0.0:
+      nid = (st["nextTxId"] ?? 10) + 1
+      st["nextTxId"] = nid
+      rawC = st["txCat"] ?? "عام"
+      var next: List = [_makeTx(nid, tt, "{rawC}", amt, st["txIsIncome"] == true, "الآن")]
+      for tx in st["ledger"]:
+        next.add(tx)
+      st["ledger"] = next
+      dirty = true
+    st["txDialogOpen"] = false
+  else if action.startsWith("del_tx:"):
+    tid = int.tryParse(action.substring(7)) ?? 0
+    var next: List = []
+    for tx in st["ledger"]:
+      if tx["id"] != tid:
+        next.add(tx)
+    st["ledger"] = next
+    dirty = true
   else if action == "set_goal":
-    data["budgetGoal"] = payload["value"] ?? 12000.0
-    shouldPersist = true
+    st["budgetGoal"] = (payload["value"] ?? 12000.0) * 1.0
+    dirty = true
   else if action == "toggle_lang":
-    data["ar"] = not (data["ar"] == true)
-    shouldPersist = true
-  else if action == "toggle_compact":
-    data["compactMode"] = payload["value"] ?? (not (data["compactMode"] == true))
-    shouldPersist = true
+    st["ar"] = not (st["ar"] == true)
+    dirty = true
+  else if action == "toggle_dark":
+    st["dark"] = not (st["dark"] == true)
+    dirty = true
   else if action.startsWith("trans:"):
-    data["transition"] = action.substring(6)
-    shouldPersist = true
-  if shouldPersist:
-    _savePersisted(data)
-  return data
+    st["transition"] = action.substring(6)
+    dirty = true
+  else if action == "reset_demo":
+    st["tasks"] = _defaultTasks()
+    st["ledger"] = _defaultLedger()
+    st["budgetGoal"] = 12000.0
+    st["selectedTaskId"] = 1
+    dirty = true
+
+  if dirty:
+    _persist(st)
+  return st

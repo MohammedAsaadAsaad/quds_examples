@@ -1,8 +1,8 @@
 {
-  "catalogVersion": "2.0.0",
+  "catalogVersion": "2.1.0",
   "languageSpec": "1.2",
   "totalPackages": 12,
-  "curatedSuite": "Flagship 12 — Quality over Quantity",
+  "curatedSuite": "Flagship 12 v2.1 — Bright Vector Icons, Full Multi-Screen Products & Embedded Sprites",
   "packages": [
     {
       "id": "quds_data_analytics",
@@ -26,8 +26,8 @@
         "quds:data@1",
         "quds:math@1"
       ],
-      "sizeBytes": 191607,
-      "sha256": "e8f01f0cbcf1f5c6a3124f892d50bbb79262304fec4f2f6a592c2d4eb3dcca25",
+      "sizeBytes": 109715,
+      "sha256": "ecbe5348d3d7aaeb1639a99372a06753b6e193eca96c6910b59680a98051c706",
       "hasIcon": true,
       "signed": true
     },
@@ -53,8 +53,8 @@
         "quds:viz@2",
         "quds:math@1"
       ],
-      "sizeBytes": 287374,
-      "sha256": "099b334ca54de649f1449578ad420c1d8d1f0b63eb4cb755e8ecc211812cdd93",
+      "sizeBytes": 97004,
+      "sha256": "49a7902402f27c0e19cafdd3c0af3371f4faffafba057115ef1e2eb3a61b7eaa",
       "hasIcon": true,
       "signed": true
     },
@@ -78,8 +78,8 @@
       "capabilities": [
         "quds:math@1"
       ],
-      "sizeBytes": 271854,
-      "sha256": "f72bbafc7e20193fa5f92ad3f3266871872122048ecbb0ed3958ea945368344c",
+      "sizeBytes": 192306,
+      "sha256": "d58a7cb59481fc90658d2142aade1e59e794d702966c9747043fd931ba30aea2",
       "hasIcon": true,
       "signed": true
     },
@@ -106,8 +106,8 @@
         "quds:audio@1",
         "quds:math@1"
       ],
-      "sizeBytes": 198781,
-      "sha256": "48ea1556c263778ca895bea10673c3ef0aac44c32debcd020de11dc2dac1963d",
+      "sizeBytes": 97503,
+      "sha256": "345d5fcdd7624ba6d1fcb91546f271db64d303985625b0539ff74950b00e8036",
       "hasIcon": true,
       "signed": true
     },
@@ -133,8 +133,8 @@
         "quds:math@1",
         "quds:storage@1"
       ],
-      "sizeBytes": 254384,
-      "sha256": "72ef8c96111d3c6e914e19f2adc1b6e47fd343fee9df6039a74a9ea5e4e01723",
+      "sizeBytes": 331934,
+      "sha256": "cb86b587d062cdcaa345ec706d1502db0504d0c753853a4cb4b6a342ce609a82",
       "hasIcon": true,
       "signed": true
     },
@@ -159,8 +159,8 @@
         "quds:math@1",
         "quds:storage@1"
       ],
-      "sizeBytes": 67212,
-      "sha256": "1cab4d1aa5fda9ed02280a411ef083e2739e07bdee1dd4b3f2b579032831a50c",
+      "sizeBytes": 105770,
+      "sha256": "765c97506042268d139bc305dffbfe3bd960516a8e394f2d79ef97357295a97b",
       "hasIcon": true,
       "signed": true
     },
@@ -185,8 +185,8 @@
         "quds:viz@2",
         "quds:math@1"
       ],
-      "sizeBytes": 192484,
-      "sha256": "ddc50611ad42512fb2ad37fb346b415a853673dac1f7809ab0f1390977418d47",
+      "sizeBytes": 99198,
+      "sha256": "cdfe58732a9d13329b372a9f51ef3f320494af1c03ff47434b0bdd2cdd0363bb",
       "hasIcon": true,
       "signed": true
     },
@@ -211,8 +211,8 @@
         "quds:storage@1",
         "quds:workdir@1"
       ],
-      "sizeBytes": 212320,
-      "sha256": "c796e1cc2a1813137d39cc21fb80c30fe183ffd8b303450748c9b1ce8ace81eb",
+      "sizeBytes": 92278,
+      "sha256": "73f1d802a73866fa50cc64993844c8aa78570b78bc4c5a001876bb8fa9bc0e81",
       "hasIcon": true,
       "signed": true
     },
@@ -236,8 +236,8 @@
       "capabilities": [
         "quds:math@1"
       ],
-      "sizeBytes": 342281,
-      "sha256": "a6e162512c03dc15247e9ff2adc1fd7d709ae6414a1088337af36a045faedc68",
+      "sizeBytes": 971629,
+      "sha256": "eb95fb56b3d02faad16f6f00b5c52222de6c3f77e92f203813b03e46c61f0160",
       "hasIcon": true,
       "signed": true
     },
@@ -261,8 +261,8 @@
       "capabilities": [
         "quds:math@1"
       ],
-      "sizeBytes": 237080,
-      "sha256": "801efc906b6a5ec976019323f9f3bdb6fe6c6fe7b7ea53384f360aeb9291a6e0",
+      "sizeBytes": 127382,
+      "sha256": "7a59e84b5c536726b7e66119f049a44ae5f55b6a81ec7e0f4fc8343b98d3f713",
       "hasIcon": true,
       "signed": true
     },
@@ -286,8 +286,8 @@
       "capabilities": [
         "quds:math@1"
       ],
-      "sizeBytes": 251555,
-      "sha256": "5b79002195ef8c86a5d6c0111fd57c2500d50c55c75f98c9a7dab5a6adcde84c",
+      "sizeBytes": 106043,
+      "sha256": "782af8152c8b3c80f0c77c4799a2e75520b639b424339e6af0858d1e8a151bbb",
       "hasIcon": true,
       "signed": true
     },
@@ -311,8 +311,8 @@
       "capabilities": [
         "quds:math@1"
       ],
-      "sizeBytes": 294534,
-      "sha256": "6daff39569c92ea55cf247c799cbfa1c13934e2dfca914fedfdc187d225c4a37",
+      "sizeBytes": 147268,
+      "sha256": "04f9aa74dc638ed1aa5307256c74f65c21b23cd4fbd37aa6ae350b7d697b3d68",
       "hasIcon": true,
       "signed": true
     }

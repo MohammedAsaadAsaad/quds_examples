@@ -1,0 +1,41 @@
+{
+  "id": "quds_cap_interpkg_lab",
+  "name": "Inter-Package IPC & Host Lab",
+  "nameAr": "مختبر التواصل وأدوات النظام",
+  "version": "1.0.0",
+  "author": "Quds Language Team",
+  "description": "Interactive capability lab testing all 3 Inter-Package & Desktop Power permissions: ipc.connect (cross-package service discovery & RPC), intent.open (validated external URLs), and process.exec (Desktop-only CLI execution).",
+  "descriptionAr": "مختبر تفاعلي لاختبار صلاحيات التواصل والنظام المتقدّمة الثلاث: اكتشاف والتواصل مع خدمات حزم أخرى (ipc.connect)، فتح الروابط الخارجية بأمان (intent.open)، وتشغيل أوامر النظام على سطح المكتب فقط (process.exec).",
+  "category": "app",
+  "accentColor": "#4F46E5",
+  "entryPoint": "main.quds",
+  "mode": "app",
+  "autoStart": false,
+  "showInLauncher": true,
+  "multiInstance": false,
+  "defaultEnv": {
+    "DEMO_URL": "https://github.com/MohammedAsaadAsaad/quds_lang",
+    "DEMO_CMD": "echo"
+  },
+  "runtimeType": "ui",
+  "profile": "standard",
+  "supportedPlatforms": ["all"],
+  "compactControls": false,
+  "iconPath": "assets/icon.png",
+  "tags": ["صلاحيات", "مختبر", "تواصل", "خدمات", "ديسكتوب"],
+  "compatibility": {
+    "minRuntime": "1.2.0",
+    "maxRuntime": "<2.0.0",
+    "languageSpec": "1.2",
+    "bytecodeAbi": 1
+  },
+  "requiredCapabilities": [
+    "quds:ui@1",
+    "quds:runtime@1",
+    "ipc.connect",
+    "intent.open"
+  ],
+  "optionalCapabilities": [
+    "process.exec"
+  ]
+}

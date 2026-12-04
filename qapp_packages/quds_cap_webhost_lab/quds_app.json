@@ -1,0 +1,45 @@
+{
+  "id": "quds_cap_webhost_lab",
+  "name": "Local WebHost & Network Lab",
+  "nameAr": "مختبر الخادم المحلي والشبكة",
+  "version": "1.0.0",
+  "author": "Quds Language Team",
+  "description": "Interactive capability lab testing all 4 Network & Hosting permissions: server.local (real localhost HTTP server), server.lan (opt-in LAN binding), network, and network.lan.",
+  "descriptionAr": "مختبر تفاعلي لاختبار صلاحيات الشبكة والخوادم الأربع: تشغيل خادم HTTP محلي حقيقي (server.local)، البث على الشبكة المحلية (server.lan)، الشبكة العامة، واكتشاف الشبكة المحلية.",
+  "category": "app",
+  "accentColor": "#0D9488",
+  "entryPoint": "main.quds",
+  "mode": "hybrid",
+  "serviceEntry": "service.quds",
+  "autoStart": false,
+  "showInLauncher": true,
+  "multiInstance": true,
+  "restartPolicy": "onFailure",
+  "defaultEnv": {
+    "SITE_TITLE": "بوابة قدس المحلية",
+    "DEFAULT_PORT": "18880"
+  },
+  "runtimeType": "ui",
+  "profile": "standard",
+  "supportedPlatforms": ["all"],
+  "compactControls": false,
+  "iconPath": "assets/icon.png",
+  "tags": ["صلاحيات", "مختبر", "خادم", "ويب", "شبكة"],
+  "compatibility": {
+    "minRuntime": "1.2.0",
+    "maxRuntime": "<2.0.0",
+    "languageSpec": "1.2",
+    "bytecodeAbi": 1
+  },
+  "requiredCapabilities": [
+    "quds:ui@1",
+    "quds:runtime@1",
+    "server.local",
+    "network"
+  ],
+  "optionalCapabilities": [
+    "server.lan",
+    "network.lan",
+    "background"
+  ]
+}

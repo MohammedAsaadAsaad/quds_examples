@@ -1,0 +1,46 @@
+{
+  "id": "quds_cap_vault_volumes_lab",
+  "name": "Vault & Shared Volumes Lab",
+  "nameAr": "مختبر الخزنة والملفات المشتركة",
+  "version": "1.0.0",
+  "author": "Quds Language Team",
+  "description": "Interactive capability lab testing all 6 Storage & Security permissions: encrypted keystore, biometrics, Docker-style shared volumes, external file picker (fs.shared), private storage, and workdir.",
+  "descriptionAr": "مختبر تفاعلي لاختبار صلاحيات البيانات والأمان الست: الخزنة المشفّرة (keystore)، المصادقة الحيوية (biometrics)، مجلدات مشتركة بنمط Docker (volumes.shared)، اختيار ملف خارجي (fs.shared)، والتخزين الخاص.",
+  "category": "app",
+  "accentColor": "#D97706",
+  "entryPoint": "main.quds",
+  "mode": "app",
+  "autoStart": false,
+  "showInLauncher": true,
+  "multiInstance": true,
+  "defaultEnv": {
+    "DEFAULT_VOLUME": "shared_lab_vol",
+    "DEFAULT_SECRET_KEY": "api_token"
+  },
+  "runtimeType": "ui",
+  "profile": "standard",
+  "supportedPlatforms": ["all"],
+  "compactControls": false,
+  "iconPath": "assets/icon.png",
+  "tags": ["صلاحيات", "مختبر", "تشفير", "خزنة", "مجلدات"],
+  "compatibility": {
+    "minRuntime": "1.2.0",
+    "maxRuntime": "<2.0.0",
+    "languageSpec": "1.2",
+    "bytecodeAbi": 1
+  },
+  "requiredCapabilities": [
+    "quds:ui@1",
+    "quds:storage@1",
+    "quds:workdir@1",
+    "quds:runtime@1",
+    "keystore",
+    "volumes.shared",
+    "storage",
+    "workdir"
+  ],
+  "optionalCapabilities": [
+    "biometrics",
+    "fs.shared"
+  ]
+}

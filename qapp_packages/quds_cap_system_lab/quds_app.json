@@ -1,0 +1,47 @@
+{
+  "id": "quds_cap_system_lab",
+  "name": "System & Lifecycle Lab",
+  "nameAr": "مختبر النظام والخلفية",
+  "version": "1.0.0",
+  "author": "Quds Language Team",
+  "description": "Interactive capability lab testing all 7 System & Lifecycle permissions: background service, autostart, notifications, scheduled alarms, wake lock, and clipboard read/write.",
+  "descriptionAr": "مختبر تفاعلي لاختبار صلاحيات النظام السبع: الخدمة الخلفية، بدء التشغيل، الإشعارات، المنبّهات المجدولة، منع السكون، وقراءة/كتابة الحافظة عبر quds:runtime.",
+  "category": "app",
+  "accentColor": "#0284C7",
+  "entryPoint": "main.quds",
+  "mode": "hybrid",
+  "serviceEntry": "service.quds",
+  "autoStart": true,
+  "showInLauncher": true,
+  "multiInstance": true,
+  "restartPolicy": "onFailure",
+  "defaultEnv": {
+    "LAB_NODE": "System-Node-A",
+    "ALARM_DELAY_SEC": "3"
+  },
+  "runtimeType": "ui",
+  "profile": "standard",
+  "supportedPlatforms": ["all"],
+  "compactControls": false,
+  "iconPath": "assets/icon.png",
+  "tags": ["صلاحيات", "مختبر", "خلفية", "إشعارات", "نظام"],
+  "compatibility": {
+    "minRuntime": "1.2.0",
+    "maxRuntime": "<2.0.0",
+    "languageSpec": "1.2",
+    "bytecodeAbi": 1
+  },
+  "requiredCapabilities": [
+    "quds:ui@1",
+    "quds:storage@1",
+    "quds:runtime@1",
+    "background",
+    "autostart",
+    "notifications",
+    "alarms",
+    "wakelock",
+    "clipboard.read",
+    "clipboard.write"
+  ],
+  "optionalCapabilities": []
+}

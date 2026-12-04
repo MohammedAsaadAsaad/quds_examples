@@ -1,0 +1,202 @@
+# مختبر التواصل بين الحزم وأدوات النظام المتقدّمة (ipc.connect, intent.open, process.exec)
+use quds:ui as ui
+use quds:runtime as runtime
+
+render(data: Map) -> Map:
+  isAr = data["ar"] != false
+  isDesktop = data["_isDesktop"] == true
+  curOs = runtime.platform()
+  hasIpc = runtime.hasPermission("ipc.connect")
+  hasIntent = runtime.hasPermission("intent.open")
+  hasProc = runtime.hasPermission("process.exec")
+  procInfo = runtime.capabilityInfo("process.exec")
+  procSup = procInfo["supported"] == true
+
+  urlInput = "{data["urlInput"] ?? runtime.env("DEMO_URL", "https://github.com/MohammedAsaadAsaad/quds_lang")}"
+  targetSvc = "{data["targetSvc"] ?? ""}"
+  ipcReply = "{data["ipcReply"] ?? ""}"
+  procOut = "{data["procOut"] ?? ""}"
+  notice = "{data["notice"] ?? ""}"
+  noticeTone = "{data["noticeTone"] ?? "info"}"
+  var discovered: List = []
+  rawDisc = data["services"]
+  if rawDisc != null:
+    discovered = rawDisc
+
+  var nodes: List = []
+
+  nodes.add(
+    ui.banner(
+      title: if isAr: "مختبر التواصل وأدوات النظام · 3 صلاحيات" else: "Inter-Package IPC & Host Lab · 3 Capabilities",
+      subtitle: if isAr: "النظام: {curOs} · تواصل بين حزم .qapp المعزولة، روابط خارجية، وأدوات ديسكتوب" else: "Platform: {curOs} · Cross-package IPC, external intents & Desktop-only process.exec",
+      tone: if hasIpc or hasIntent: "success" else: "info",
+      icon: "link"
+    )
+  )
+
+  if notice.isNotEmpty:
+    nodes.add(ui.banner(title: notice, subtitle: "quds:runtime Inter-Package Bridge", tone: noticeTone, icon: "check"))
+
+  k0 = ui.metric(label: "ipc.connect", value: if hasIpc: (if isAr: "ممنوحة" else: "GRANTED") else: (if isAr: "موقوفة" else: "OPT-IN"), delta: "{discovered.length} svc", tone: if hasIpc: "success" else: "danger")
+  k1 = ui.metric(label: "intent.open", value: if hasIntent: (if isAr: "ممنوحة" else: "GRANTED") else: (if isAr: "موقوفة" else: "OPT-IN"), delta: "URL", tone: if hasIntent: "success" else: "warning")
+  k2 = ui.metric(label: "process.exec", value: if not procSup: (if isAr: "ديسكتوب فقط" else: "DESKTOP") else: (if hasProc: (if isAr: "ممنوحة" else: "GRANTED") else: (if isAr: "موقوفة" else: "OPT-IN")), delta: curOs, tone: if not procSup: "warning" else: (if hasProc: "success" else: "danger"))
+
+  if isDesktop:
+    nodes.add(ui.row(gap: 10.0, children: [ui.expanded(child: k0), ui.expanded(child: k1), ui.expanded(child: k2)]))
+  else:
+    nodes.add(ui.grid(columns: 2, gap: 10.0, children: [k0, k1, k2]))
+
+  var ipcBtns: List = [
+    ui.button(label: if isAr: "اكتشاف الخدمات النشطة" else: "Discover Active Services", icon: "search", primary: true, onTap: "discover_ipc")
+  ]
+  if not hasIpc:
+    ipcBtns.add(ui.button(label: if isAr: "طلب ipc.connect" else: "Ask ipc.connect", icon: "shield", outlined: true, onTap: "req_ipc"))
+
+  var svcNodes: List = [ui.row(gap: 8.0, wrap: true, children: ipcBtns)]
+  for s in discovered:
+    sid = "{s["instanceId"] ?? ""}"
+    spkg = "{s["packageId"] ?? ""}"
+    sname = "{s["instanceName"] ?? sid}"
+    svcNodes.add(
+      ui.row(gap: 8.0, wrap: true, children: [
+        ui.chip(label: "{sname} ({spkg})", selected: sid == targetSvc),
+        ui.button(label: if isAr: "إرسال ping" else: "Call ping", icon: "send", outlined: true, onTap: "call_svc:{sid}")
+      ])
+    )
+  if discovered.isEmpty:
+    svcNodes.add(ui.text(if isAr: "اضغط «اكتشاف الخدمات النشطة» بعد تشغيل حزمة خدمة مثل مجدول المهام أو مختبر النظام." else: "Tap Discover after starting a background service like Quds Task Daemon.", size: 12.0, color: "#64748B"))
+  if ipcReply.isNotEmpty:
+    svcNodes.add(ui.listTile(title: ipcReply, subtitle: if isAr: "رد الخدمة الشقيقة عبر IPC" else: "Cross-package IPC response", icon: "check"))
+
+  nodes.add(
+    ui.card(
+      title: if isAr: "1) التواصل مع خدمات حزم أخرى (ipc.connect)" else: "1) Cross-Package Service IPC (ipc.connect)",
+      subtitle: if isAr: "اكتشف الخدمات الخلفية الشقيقة وأرسل لها أوامر مباشرة عبر مشغّل قدس" else: "Discover and invoke running background services of sibling .qapp packages",
+      body: ui.column(gap: 9.0, children: svcNodes)
+    )
+  )
+
+  var intentBtns: List = [
+    ui.button(label: if isAr: "فتح الرابط خارجياً" else: "Open External URL", icon: "globe", primary: true, onTap: "open_url")
+  ]
+  if not hasIntent:
+    intentBtns.add(ui.button(label: if isAr: "طلب intent.open" else: "Ask intent.open", icon: "shield", outlined: true, onTap: "req_intent"))
+
+  nodes.add(
+    ui.card(
+      title: if isAr: "2) فتح الروابط الخارجية بأمان (intent.open)" else: "2) Open Validated External Links (intent.open)",
+      subtitle: if isAr: "يسمح بفتح روابط http/https فقط عبر نظام التشغيل بعد موافقتك" else: "Allows opening validated http/https URLs via the host OS",
+      body: ui.column(gap: 9.0, children: [
+        ui.textField(label: if isAr: "الرابط المستهدف" else: "Target URL", hint: "https://github.com/...", value: urlInput, onChanged: "url_changed"),
+        ui.row(gap: 8.0, wrap: true, children: intentBtns)
+      ])
+    )
+  )
+
+  var procBtns: List = [
+    ui.button(label: if isAr: "تشغيل أمر تجريبي (echo)" else: "Run Test Command (echo)", icon: "terminal", primary: procSup and hasProc, outlined: not (procSup and hasProc), onTap: "run_proc")
+  ]
+  if procSup and not hasProc:
+    procBtns.add(ui.button(label: if isAr: "طلب process.exec" else: "Ask process.exec", icon: "shield", outlined: true, onTap: "req_proc"))
+
+  var procChildren: List = [ui.row(gap: 8.0, wrap: true, children: procBtns)]
+  if procOut.isNotEmpty:
+    procChildren.add(ui.listTile(title: procOut, subtitle: if isAr: "مخرج تنفيذ الأمر على سطح المكتب" else: "Desktop command stdout", icon: "terminal"))
+
+  nodes.add(
+    ui.card(
+      title: if isAr: "3) تشغيل أوامر النظام — ديسكتوب فقط (process.exec)" else: "3) System Process Execution — Desktop Only (process.exec)",
+      subtitle: if procSup: (if isAr: "متاحة على {curOs} (تتطلب موافقة صريحة من المشغّل)" else: "Supported on {curOs} (strictly opt-in)") else: (if isAr: "محظورة تلقائياً على {curOs} لأن أنظمة الجوال لا تسمح بها" else: "Automatically unavailable on {curOs} (Desktop Only)"),
+      body: ui.column(gap: 9.0, children: procChildren)
+    )
+  )
+
+  pad = if isDesktop: 20.0 else: 14.0
+  return ui.page(
+    title: if isAr: "مختبر التواصل وأدوات النظام" else: "Inter-Package IPC & Host Lab",
+    theme: "light",
+    accent: "#4F46E5",
+    rtl: isAr,
+    body: ui.column(gap: 12.0, padding: pad, scroll: true, children: nodes)
+  )
+
+onAction(action: String, data: Map, payload: Map) async -> Map:
+  next = Map()
+  for k in data.keys:
+    next[k] = data[k]
+
+  if action == "url_changed":
+    next["urlInput"] = "{payload["value"] ?? ""}"
+    return next
+
+  if action == "req_ipc":
+    runtime.requestPermission("ipc.connect", "اكتشاف وإرسال أوامر إلى خدمات حزم قدس الأخرى")
+    next["notice"] = "تم إرسال طلب صلاحية ipc.connect إلى مشغّل قدس."
+    next["noticeTone"] = "info"
+    return next
+  if action == "req_intent":
+    runtime.requestPermission("intent.open", "فتح رابط ويب خارجي عبر متصفح النظام")
+    next["notice"] = "تم إرسال طلب صلاحية intent.open إلى مشغّل قدس."
+    next["noticeTone"] = "info"
+    return next
+  if action == "req_proc":
+    runtime.requestPermission("process.exec", "تشغيل أمر echo تجريبي على نظام سطح المكتب")
+    next["notice"] = "تم إرسال طلب صلاحية process.exec إلى مشغّل قدس."
+    next["noticeTone"] = "info"
+    return next
+
+  if action == "discover_ipc":
+    res = await runtime.listServices()
+    if res["ok"] == true:
+      rawList = res["services"]
+      next["services"] = if rawList != null: rawList else: []
+      cnt = if rawList != null: rawList.length else: 0
+      next["notice"] = "تم اكتشاف {cnt} خدمة خلفية نشطة"
+      next["noticeTone"] = "success"
+    else:
+      next["notice"] = "مرفوض: {res["error"] ?? "صلاحية ipc.connect غير ممنوحة"}"
+      next["noticeTone"] = "danger"
+    return next
+
+  if action.startsWith("call_svc:"):
+    sid = action.substring(9)
+    next["targetSvc"] = sid
+    p = Map()
+    p["from"] = runtime.packageId()
+    res = await runtime.serviceCallTarget(sid, "status", p)
+    if res["ok"] == true:
+      rdata = res["data"]
+      t = if rdata != null: (rdata["ticks"] ?? 0) else: 0
+      next["ipcReply"] = "رد ناجح من {sid}: ticks={t}"
+      next["notice"] = "نجح التواصل عبر IPC مع الخدمة {sid}"
+      next["noticeTone"] = "success"
+    else:
+      next["ipcReply"] = "خطأ: {res["error"] ?? "فشل الاستدعاء"}"
+      next["notice"] = "فشل استدعاء {sid}: {res["error"] ?? ""}"
+      next["noticeTone"] = "danger"
+    return next
+
+  if action == "open_url":
+    u = "{next["urlInput"] ?? "https://github.com/MohammedAsaadAsaad/quds_lang"}"
+    res = await runtime.openExternalUrl(u)
+    if res["ok"] == true:
+      next["notice"] = "تم طلب فتح الرابط عبر نظام التشغيل بنجاح"
+      next["noticeTone"] = "success"
+    else:
+      next["notice"] = "مرفوض: {res["error"] ?? "صلاحية intent.open غير ممنوحة"}"
+      next["noticeTone"] = "danger"
+    return next
+
+  if action == "run_proc":
+    res = await runtime.execProcess("echo", ["Hello from Quds Desktop process.exec!"])
+    if res["ok"] == true:
+      next["procOut"] = "{res["stdout"] ?? ""}".trim()
+      next["notice"] = "تم تنفيذ الأمر على سطح المكتب بنجاح (exitCode={res["exitCode"] ?? 0})"
+      next["noticeTone"] = "success"
+    else:
+      next["procOut"] = "{res["error"] ?? "غير متاحة"}"
+      next["notice"] = "حماية النظام: {res["error"] ?? "غير متاحة أو مرفوضة"}"
+      next["noticeTone"] = "warning"
+    return next
+
+  return next

@@ -1,0 +1,37 @@
+# خدمة الخلفية لمختبر النظام والخلفية (quds_cap_system_lab)
+use quds:runtime as runtime
+use quds:storage as storage
+
+onServiceStart(ctx: Map) async -> Map:
+  st = Map()
+  st["ticks"] = 0
+  st["alarmHits"] = 0
+  st["node"] = runtime.env("LAB_NODE", "System-Node-A")
+  st["logs"] = ["بدأت خدمة النظام على {st["node"]}"]
+  return st
+
+onServiceTick(ctx: Map) async -> Map:
+  st = Map()
+  for k in ctx.keys:
+    st[k] = ctx[k]
+  t = (st["ticks"] ?? 0) + 1
+  st["ticks"] = t
+  storage.set("syslab_ticks", t)
+  return st
+
+onServiceCommand(command: String, payload: Map, ctx: Map) async -> Map:
+  out = Map()
+  if command == "status" or command == "ping":
+    out["ticks"] = ctx["ticks"] ?? 0
+    out["alarmHits"] = ctx["alarmHits"] ?? 0
+    out["node"] = ctx["node"] ?? runtime.env("LAB_NODE", "System-Node-A")
+    out["logs"] = ctx["logs"] ?? []
+    return out
+  if command == "alarm_fired":
+    hits = (ctx["alarmHits"] ?? 0) + 1
+    ctx["alarmHits"] = hits
+    out["alarmHits"] = hits
+    out["fired"] = true
+    return out
+  out["error"] = "Unknown command: {command}"
+  return out

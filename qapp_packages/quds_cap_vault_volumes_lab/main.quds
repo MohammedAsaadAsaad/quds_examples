@@ -1,0 +1,290 @@
+# مختبر الخزنة المشفّرة والمجلدات المشتركة (6 صلاحيات للبيانات والأمان عبر quds:runtime)
+use quds:ui as ui
+use quds:runtime as runtime
+use quds:storage as storage
+
+render(data: Map) -> Map:
+  isAr = data["ar"] != false
+  isDesktop = data["_isDesktop"] == true
+  curOs = runtime.platform()
+  hasKeystore = runtime.hasPermission("keystore")
+  hasBio = runtime.hasPermission("biometrics")
+  hasVol = runtime.hasPermission("volumes.shared")
+  hasFs = runtime.hasPermission("fs.shared")
+  hasStore = runtime.hasPermission("storage")
+  hasWork = runtime.hasPermission("workdir")
+
+  secKey = "{data["secKey"] ?? runtime.env("DEFAULT_SECRET_KEY", "api_token")}"
+  secVal = "{data["secVal"] ?? "quds-secret-2026"}"
+  secRead = "{data["secRead"] ?? ""}"
+  secKeyCount = data["secKeyCount"] ?? 0
+  bioStatus = "{data["bioStatus"] ?? (if isAr: "لم تُختبَر بعد" else: "Not tested yet")}"
+
+  volName = "{data["volName"] ?? runtime.env("DEFAULT_VOLUME", "shared_lab_vol")}"
+  volFile = "{data["volFile"] ?? "note.txt"}"
+  volBody = "{data["volBody"] ?? "بيانات مشتركة بين حزم قدس عبر Docker-style Volume"}"
+  volRead = "{data["volRead"] ?? ""}"
+  volCount = data["volCount"] ?? 0
+  storeHits = storage.get("vault_lab_hits", 0)
+  notice = "{data["notice"] ?? ""}"
+  noticeTone = "{data["noticeTone"] ?? "info"}"
+
+  var nodes: List = []
+
+  nodes.add(
+    ui.banner(
+      title: if isAr: "مختبر الخزنة والملفات المشتركة · 6 صلاحيات" else: "Vault & Shared Volumes Lab · 6 Capabilities",
+      subtitle: if isAr: "خزنة مشفّرة (SHA-256 CTR + HMAC) ومجلدات مشتركة معزولة بين الحزم · {curOs}" else: "Authenticated encrypted Keystore + Docker-style shared volumes · {curOs}",
+      tone: if hasKeystore and hasVol: "success" else: "info",
+      icon: "lock"
+    )
+  )
+
+  if notice.isNotEmpty:
+    nodes.add(ui.banner(title: notice, subtitle: "quds:runtime Storage & Security Bridge", tone: noticeTone, icon: "check"))
+
+  k0 = ui.metric(label: if isAr: "الخزنة المشفّرة" else: "Keystore", value: if hasKeystore: "{secKeyCount} keys" else: (if isAr: "موقوفة" else: "LOCKED"), delta: "HMAC", tone: if hasKeystore: "success" else: "danger")
+  k1 = ui.metric(label: if isAr: "المجلد المشترك" else: "Shared Vol", value: if hasVol: "{volCount} files" else: (if isAr: "موقوف" else: "DENIED"), delta: volName, tone: if hasVol: "success" else: "warning")
+  k2 = ui.metric(label: if isAr: "البصمة / الحيوية" else: "Biometrics", value: if hasBio: (if isAr: "متاحة" else: "READY") else: (if isAr: "موقوفة" else: "OPT-IN"), delta: curOs, tone: if hasBio: "info" else: "warning")
+  k3 = ui.metric(label: if isAr: "التخزين الخاص" else: "Private KV", value: "{storeHits}", delta: if hasStore and hasWork: "OK" else: "OFF", tone: "info")
+
+  if isDesktop:
+    nodes.add(ui.row(gap: 10.0, children: [ui.expanded(child: k0), ui.expanded(child: k1), ui.expanded(child: k2), ui.expanded(child: k3)]))
+  else:
+    nodes.add(ui.grid(columns: 2, gap: 10.0, children: [k0, k1, k2, k3]))
+
+  var askBtns: List = []
+  if not hasKeystore:
+    askBtns.add(ui.button(label: if isAr: "طلب keystore" else: "Ask keystore", icon: "key", primary: true, onTap: "req_keystore"))
+  if not hasVol:
+    askBtns.add(ui.button(label: if isAr: "طلب volumes.shared" else: "Ask volumes.shared", icon: "folder", primary: true, onTap: "req_vol"))
+  if not hasBio:
+    askBtns.add(ui.button(label: if isAr: "طلب biometrics" else: "Ask biometrics", icon: "fingerprint", outlined: true, onTap: "req_bio"))
+  if not hasFs:
+    askBtns.add(ui.button(label: if isAr: "طلب fs.shared" else: "Ask fs.shared", icon: "file", outlined: true, onTap: "req_fs"))
+
+  var permChildren: List = [
+    ui.row(gap: 6.0, wrap: true, children: [
+      ui.badge(label: if hasKeystore: "keystore" else: "keystore (موقوفة)", tone: if hasKeystore: "success" else: "danger"),
+      ui.badge(label: if hasBio: "biometrics" else: "biometrics (موقوفة)", tone: if hasBio: "success" else: "warning"),
+      ui.badge(label: if hasVol: "volumes.shared" else: "volumes.shared (موقوفة)", tone: if hasVol: "success" else: "danger"),
+      ui.badge(label: if hasFs: "fs.shared" else: "fs.shared (موقوفة)", tone: if hasFs: "success" else: "warning"),
+      ui.badge(label: if hasStore: "storage" else: "storage (موقوفة)", tone: if hasStore: "success" else: "danger"),
+      ui.badge(label: if hasWork: "workdir" else: "workdir (موقوفة)", tone: if hasWork: "success" else: "danger")
+    ])
+  ]
+  if askBtns.isNotEmpty:
+    permChildren.add(ui.row(gap: 8.0, wrap: true, children: askBtns))
+
+  nodes.add(
+    ui.card(
+      title: if isAr: "حالة الصلاحيات الست للأمان والبيانات" else: "Storage & Security Permissions (6)",
+      body: ui.column(gap: 8.0, children: permChildren)
+    )
+  )
+
+  var secChildren: List = [
+    ui.textField(label: if isAr: "مفتاح السر" else: "Secret Key", hint: "api_token", value: secKey, onChanged: "sec_key_changed"),
+    ui.textField(label: if isAr: "القيمة السرية" else: "Secret Value", hint: "secret-value", value: secVal, onChanged: "sec_val_changed"),
+    ui.row(gap: 8.0, wrap: true, children: [
+      ui.button(label: if isAr: "حفظ مشفّر" else: "Save Encrypted", icon: "lock", primary: true, onTap: "sec_save"),
+      ui.button(label: if isAr: "قراءة وفك التشفير" else: "Read & Decrypt", icon: "key", outlined: true, onTap: "sec_read"),
+      ui.button(label: if isAr: "حذف السر" else: "Delete", icon: "delete", outlined: true, onTap: "sec_del"),
+      ui.button(label: if isAr: "اختبار البصمة" else: "Test Biometrics", icon: "shield", outlined: true, onTap: "test_bio")
+    ])
+  ]
+  if secRead.isNotEmpty:
+    secChildren.add(ui.listTile(title: secRead, subtitle: if isAr: "القيمة المفكوكة تشفيرها للمفتاح {secKey}" else: "Decrypted secret for {secKey}", icon: "check"))
+  secChildren.add(ui.text(if isAr: "حالة المصادقة الحيوية: {bioStatus}" else: "Biometrics check: {bioStatus}", size: 12.0, color: "#64748B"))
+
+  nodes.add(
+    ui.card(
+      title: if isAr: "1) الخزنة المشفّرة (keystore) والمصادقة الحيوية" else: "1) Encrypted Keystore & Biometrics",
+      subtitle: if isAr: "تُحفظ الأسرار مشفّرة بالكامل خارج متناول الحزم الأخرى" else: "Secrets are encrypted on disk with SHA-256 CTR + HMAC integrity",
+      body: ui.column(gap: 9.0, children: secChildren)
+    )
+  )
+
+  var volChildren: List = [
+    ui.textField(label: if isAr: "اسم المجلد المشترك (Volume)" else: "Volume Name", hint: "shared_lab_vol", value: volName, onChanged: "vol_name_changed"),
+    ui.textField(label: if isAr: "اسم الملف داخل المجلد" else: "File Path", hint: "note.txt", value: volFile, onChanged: "vol_file_changed"),
+    ui.textField(label: if isAr: "المحتوى للكتابة" else: "File Content", hint: "Shared data...", value: volBody, onChanged: "vol_body_changed"),
+    ui.row(gap: 8.0, wrap: true, children: [
+      ui.button(label: if isAr: "كتابة للمجلد المشترك" else: "Write Volume", icon: "save", primary: true, onTap: "vol_write"),
+      ui.button(label: if isAr: "قراءة من المجلد" else: "Read Volume", icon: "folder", outlined: true, onTap: "vol_read"),
+      ui.button(label: if isAr: "اختيار ملف خارجي" else: "Pick Shared File", icon: "upload", outlined: true, onTap: "pick_fs"),
+      ui.button(label: if isAr: "اختبار التخزين الخاص (+1)" else: "Test Private Storage (+1)", icon: "add", outlined: true, onTap: "bump_store")
+    ])
+  ]
+  if volRead.isNotEmpty:
+    volChildren.add(ui.listTile(title: volRead, subtitle: "volume://{volName}/{volFile}", icon: "folder"))
+
+  nodes.add(
+    ui.card(
+      title: if isAr: "2) المجلدات المشتركة (volumes.shared) والملفات الخارجية" else: "2) Shared Volumes & External Files",
+      subtitle: if isAr: "مجلد مسمّى آمن ومؤمّن ضد اختراق المسار يمكن مشاركته بين نسخ وحزم قدس" else: "Named traversal-safe shared volume + user-picked external file + private KV",
+      body: ui.column(gap: 9.0, children: volChildren)
+    )
+  )
+
+  pad = if isDesktop: 20.0 else: 14.0
+  return ui.page(
+    title: if isAr: "مختبر الخزنة والملفات المشتركة" else: "Vault & Shared Volumes Lab",
+    theme: "light",
+    accent: "#D97706",
+    rtl: isAr,
+    body: ui.column(gap: 12.0, padding: pad, scroll: true, children: nodes)
+  )
+
+onAction(action: String, data: Map, payload: Map) async -> Map:
+  next = Map()
+  for k in data.keys:
+    next[k] = data[k]
+
+  if action == "sec_key_changed":
+    next["secKey"] = "{payload["value"] ?? ""}"
+    return next
+  if action == "sec_val_changed":
+    next["secVal"] = "{payload["value"] ?? ""}"
+    return next
+  if action == "vol_name_changed":
+    next["volName"] = "{payload["value"] ?? ""}"
+    return next
+  if action == "vol_file_changed":
+    next["volFile"] = "{payload["value"] ?? ""}"
+    return next
+  if action == "vol_body_changed":
+    next["volBody"] = "{payload["value"] ?? ""}"
+    return next
+
+  if action == "req_keystore":
+    runtime.requestPermission("keystore", "حفظ وقراءة مفاتيح سرية في الخزنة المشفّرة")
+    next["notice"] = "تم إرسال طلب صلاحية keystore إلى مشغّل قدس."
+    next["noticeTone"] = "info"
+    return next
+  if action == "req_vol":
+    runtime.requestPermission("volumes.shared", "مشاركة ملفات منظمة داخل مجلد مشترك بين حزم قدس")
+    next["notice"] = "تم إرسال طلب صلاحية volumes.shared إلى مشغّل قدس."
+    next["noticeTone"] = "info"
+    return next
+  if action == "req_bio":
+    runtime.requestPermission("biometrics", "التحقق الحيوي قبل كشف الأسرار المحفوظة")
+    next["notice"] = "تم إرسال طلب صلاحية biometrics إلى مشغّل قدس."
+    next["noticeTone"] = "info"
+    return next
+  if action == "req_fs":
+    runtime.requestPermission("fs.shared", "اختيار ملف خارجي بموافقة المستخدم")
+    next["notice"] = "تم إرسال طلب صلاحية fs.shared إلى مشغّل قدس."
+    next["noticeTone"] = "info"
+    return next
+
+  if action == "sec_save":
+    k = "{next["secKey"] ?? "api_token"}"
+    v = "{next["secVal"] ?? "quds-secret-2026"}"
+    res = await runtime.secretSet(k, v)
+    if res["ok"] == true:
+      keysRes = await runtime.secretKeys()
+      rawK = keysRes["keys"]
+      next["secKeyCount"] = if rawK != null: rawK.length else: 1
+      next["notice"] = "تم تشفير وحفظ المفتاح '{k}' في الخزنة بنجاح"
+      next["noticeTone"] = "success"
+    else:
+      next["notice"] = "مرفوض: {res["error"] ?? "صلاحية keystore غير ممنوحة"}"
+      next["noticeTone"] = "danger"
+    return next
+
+  if action == "sec_read":
+    k = "{next["secKey"] ?? "api_token"}"
+    res = await runtime.secretGet(k)
+    if res["ok"] == true:
+      if res["exists"] == true:
+        next["secRead"] = "{res["value"] ?? ""}"
+        next["notice"] = "تم فك تشفير المفتاح '{k}' بنجاح"
+        next["noticeTone"] = "success"
+      else:
+        next["secRead"] = ""
+        next["notice"] = "المفتاح '{k}' غير موجود في الخزنة بعد."
+        next["noticeTone"] = "warning"
+    else:
+      next["notice"] = "مرفوض: {res["error"] ?? "صلاحية keystore غير ممنوحة"}"
+      next["noticeTone"] = "danger"
+    return next
+
+  if action == "sec_del":
+    k = "{next["secKey"] ?? "api_token"}"
+    res = await runtime.secretDelete(k)
+    if res["ok"] == true:
+      next["secRead"] = ""
+      keysRes = await runtime.secretKeys()
+      rawK = keysRes["keys"]
+      next["secKeyCount"] = if rawK != null: rawK.length else: 0
+      next["notice"] = "تم حذف المفتاح '{k}' من الخزنة"
+      next["noticeTone"] = "info"
+    else:
+      next["notice"] = "مرفوض: {res["error"] ?? "صلاحية keystore غير ممنوحة"}"
+      next["noticeTone"] = "danger"
+    return next
+
+  if action == "test_bio":
+    res = await runtime.authenticateBiometric("التحقق الحيوي لمختبر الخزنة")
+    if res["ok"] == true:
+      next["bioStatus"] = "تمت المصادقة"
+      next["notice"] = "نجح فحص المصادقة الحيوية عبر المشغّل"
+      next["noticeTone"] = "success"
+    else:
+      next["bioStatus"] = "{res["error"] ?? "مرفوض"}"
+      next["notice"] = "المصادقة الحيوية: {res["error"] ?? "صلاحية biometrics غير ممنوحة"}"
+      next["noticeTone"] = "warning"
+    return next
+
+  if action == "vol_write":
+    vn = "{next["volName"] ?? "shared_lab_vol"}"
+    vf = "{next["volFile"] ?? "note.txt"}"
+    vb = "{next["volBody"] ?? "بيانات مشتركة بين حزم قدس عبر Docker-style Volume"}"
+    res = await runtime.volumeWrite(vn, vf, vb)
+    if res["ok"] == true:
+      ls = await runtime.volumeList(vn)
+      rawFiles = ls["files"]
+      next["volCount"] = if rawFiles != null: rawFiles.length else: 1
+      next["notice"] = "تمت كتابة {vf} داخل المجلد المشترك {vn} بنجاح"
+      next["noticeTone"] = "success"
+    else:
+      next["notice"] = "مرفوض: {res["error"] ?? "صلاحية volumes.shared غير ممنوحة"}"
+      next["noticeTone"] = "danger"
+    return next
+
+  if action == "vol_read":
+    vn = "{next["volName"] ?? "shared_lab_vol"}"
+    vf = "{next["volFile"] ?? "note.txt"}"
+    res = await runtime.volumeRead(vn, vf)
+    if res["ok"] == true:
+      if res["exists"] == true:
+        next["volRead"] = "{res["content"] ?? ""}"
+        next["notice"] = "تمت قراءة volume://{vn}/{vf} بنجاح"
+        next["noticeTone"] = "success"
+      else:
+        next["notice"] = "الملف {vf} غير موجود في المجلد {vn}."
+        next["noticeTone"] = "warning"
+    else:
+      next["notice"] = "مرفوض: {res["error"] ?? "صلاحية volumes.shared غير ممنوحة"}"
+      next["noticeTone"] = "danger"
+    return next
+
+  if action == "pick_fs":
+    res = await runtime.pickSharedFile()
+    if res["ok"] == true:
+      next["notice"] = "تم اختيار الملف الخارجي بنجاح"
+      next["noticeTone"] = "success"
+    else:
+      next["notice"] = "ملفات خارجية: {res["error"] ?? "صلاحية fs.shared غير ممنوحة"}"
+      next["noticeTone"] = "warning"
+    return next
+
+  if action == "bump_store":
+    cur = storage.get("vault_lab_hits", 0)
+    storage.set("vault_lab_hits", cur + 1)
+    next["notice"] = "تم تحديث التخزين الخاص المعزول (storage) إلى {cur + 1}"
+    next["noticeTone"] = "success"
+    return next
+
+  return next

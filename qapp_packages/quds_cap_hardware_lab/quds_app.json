@@ -1,0 +1,45 @@
+{
+  "id": "quds_cap_hardware_lab",
+  "name": "Hardware & Sensors Lab",
+  "nameAr": "مختبر العتاد والحساسات",
+  "version": "1.0.0",
+  "author": "Quds Language Team",
+  "description": "Interactive capability lab testing all 8 Hardware & Media permissions: camera, microphone, location (foreground & background), motion sensors, bluetooth, usb, and background audio.",
+  "descriptionAr": "مختبر تفاعلي لفحص واختبار صلاحيات العتاد والوسائط الثمان: الكاميرا، الميكروفون، الموقع الجغرافي (أثناء الاستخدام وفي الخلفية)، الحساسات، البلوتوث، USB، والصوت في الخلفية مع فحص توفرها الفعلي على نظام التشغيل.",
+  "category": "app",
+  "accentColor": "#E11D48",
+  "entryPoint": "main.quds",
+  "mode": "app",
+  "autoStart": false,
+  "showInLauncher": true,
+  "multiInstance": false,
+  "defaultEnv": {
+    "PROBE_MODE": "strict"
+  },
+  "runtimeType": "ui",
+  "profile": "standard",
+  "supportedPlatforms": ["all"],
+  "compactControls": false,
+  "iconPath": "assets/icon.png",
+  "tags": ["صلاحيات", "مختبر", "عتاد", "حساسات", "كاميرا"],
+  "compatibility": {
+    "minRuntime": "1.2.0",
+    "maxRuntime": "<2.0.0",
+    "languageSpec": "1.2",
+    "bytecodeAbi": 1
+  },
+  "requiredCapabilities": [
+    "quds:ui@1",
+    "quds:runtime@1",
+    "camera",
+    "microphone",
+    "location.foreground",
+    "sensors",
+    "bluetooth"
+  ],
+  "optionalCapabilities": [
+    "location.background",
+    "usb",
+    "audio.background"
+  ]
+}

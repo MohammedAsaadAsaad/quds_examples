@@ -1,8 +1,8 @@
 {
-  "catalogVersion": "2.2.0",
+  "catalogVersion": "2.3.0",
   "languageSpec": "1.2",
-  "totalPackages": 13,
-  "curatedSuite": "Flagship 13 v2.2 — Includes Hybrid Background Service & Multi-Instance Daemon (quds_task_daemon)",
+  "totalPackages": 18,
+  "curatedSuite": "Flagship 13 + 5 Capabilities Lab v2.3 — Full 28-Capability Platform Suite",
   "packages": [
     {
       "id": "quds_data_analytics",
@@ -343,6 +343,177 @@
       ],
       "sizeBytes": 64839,
       "sha256": "4d098d87e855e1600a1c7c8825832b8d2cdaeeab5f2bb199983c6515d9c3a501",
+      "hasIcon": true,
+      "signed": true
+    },
+    {
+      "id": "quds_cap_system_lab",
+      "name": "System & Lifecycle Lab",
+      "nameAr": "مختبر النظام والخلفية",
+      "description": "Interactive capability lab testing all 7 System & Lifecycle permissions: background service, autostart, notifications, scheduled alarms, wake lock, and clipboard read/write.",
+      "descriptionAr": "مختبر تفاعلي لاختبار صلاحيات النظام السبع: الخدمة الخلفية، بدء التشغيل، الإشعارات، المنبّهات المجدولة، منع السكون، وقراءة/كتابة الحافظة عبر quds:runtime.",
+      "category": "capabilities_lab",
+      "file": "capabilities_lab/quds_cap_system_lab.qapp",
+      "version": "1.0.0",
+      "accentColor": "#0284C7",
+      "tags": [
+        "صلاحيات",
+        "مختبر",
+        "خلفية",
+        "إشعارات",
+        "نظام"
+      ],
+      "capabilities": [
+        "quds:ui@1",
+        "quds:storage@1",
+        "quds:runtime@1",
+        "background",
+        "autostart",
+        "notifications",
+        "alarms",
+        "wakelock",
+        "clipboard.read",
+        "clipboard.write"
+      ],
+      "optionalCapabilities": [],
+      "sizeBytes": 85445,
+      "sha256": "25bda7d1481cbc24d9c1767c8c38466f786e4362497fd0d3a9b285f778fdbcc9",
+      "hasIcon": true,
+      "signed": true
+    },
+    {
+      "id": "quds_cap_webhost_lab",
+      "name": "Local WebHost & Network Lab",
+      "nameAr": "مختبر الخادم المحلي والشبكة",
+      "description": "Interactive capability lab testing all 4 Network & Hosting permissions: server.local (real localhost HTTP server), server.lan (opt-in LAN binding), network, and network.lan.",
+      "descriptionAr": "مختبر تفاعلي لاختبار صلاحيات الشبكة والخوادم الأربع: تشغيل خادم HTTP محلي حقيقي (server.local)، البث على الشبكة المحلية (server.lan)، الشبكة العامة، واكتشاف الشبكة المحلية.",
+      "category": "capabilities_lab",
+      "file": "capabilities_lab/quds_cap_webhost_lab.qapp",
+      "version": "1.0.0",
+      "accentColor": "#0D9488",
+      "tags": [
+        "صلاحيات",
+        "مختبر",
+        "خادم",
+        "ويب",
+        "شبكة"
+      ],
+      "capabilities": [
+        "quds:ui@1",
+        "quds:runtime@1",
+        "server.local",
+        "network"
+      ],
+      "optionalCapabilities": [
+        "server.lan",
+        "network.lan",
+        "background"
+      ],
+      "sizeBytes": 99838,
+      "sha256": "11fa7c4cdd8c64e4112cc76724e6beee7737004e97fd076c6a069e52d308a19a",
+      "hasIcon": true,
+      "signed": true
+    },
+    {
+      "id": "quds_cap_vault_volumes_lab",
+      "name": "Vault & Shared Volumes Lab",
+      "nameAr": "مختبر الخزنة والملفات المشتركة",
+      "description": "Interactive capability lab testing all 6 Storage & Security permissions: encrypted keystore, biometrics, Docker-style shared volumes, external file picker (fs.shared), private storage, and workdir.",
+      "descriptionAr": "مختبر تفاعلي لاختبار صلاحيات البيانات والأمان الست: الخزنة المشفّرة (keystore)، المصادقة الحيوية (biometrics)، مجلدات مشتركة بنمط Docker (volumes.shared)، اختيار ملف خارجي (fs.shared)، والتخزين الخاص.",
+      "category": "capabilities_lab",
+      "file": "capabilities_lab/quds_cap_vault_volumes_lab.qapp",
+      "version": "1.0.0",
+      "accentColor": "#D97706",
+      "tags": [
+        "صلاحيات",
+        "مختبر",
+        "تشفير",
+        "خزنة",
+        "مجلدات"
+      ],
+      "capabilities": [
+        "quds:ui@1",
+        "quds:storage@1",
+        "quds:workdir@1",
+        "quds:runtime@1",
+        "keystore",
+        "volumes.shared",
+        "storage",
+        "workdir"
+      ],
+      "optionalCapabilities": [
+        "biometrics",
+        "fs.shared"
+      ],
+      "sizeBytes": 82914,
+      "sha256": "660aef4d2f378d8a9e8d88470fb6601dc3fff86c32dfffb531b5f4890ee87314",
+      "hasIcon": true,
+      "signed": true
+    },
+    {
+      "id": "quds_cap_hardware_lab",
+      "name": "Hardware & Sensors Lab",
+      "nameAr": "مختبر العتاد والحساسات",
+      "description": "Interactive capability lab testing all 8 Hardware & Media permissions: camera, microphone, location (foreground & background), motion sensors, bluetooth, usb, and background audio.",
+      "descriptionAr": "مختبر تفاعلي لفحص واختبار صلاحيات العتاد والوسائط الثمان: الكاميرا، الميكروفون، الموقع الجغرافي (أثناء الاستخدام وفي الخلفية)، الحساسات، البلوتوث، USB، والصوت في الخلفية مع فحص توفرها الفعلي على نظام التشغيل.",
+      "category": "capabilities_lab",
+      "file": "capabilities_lab/quds_cap_hardware_lab.qapp",
+      "version": "1.0.0",
+      "accentColor": "#E11D48",
+      "tags": [
+        "صلاحيات",
+        "مختبر",
+        "عتاد",
+        "حساسات",
+        "كاميرا"
+      ],
+      "capabilities": [
+        "quds:ui@1",
+        "quds:runtime@1",
+        "camera",
+        "microphone",
+        "location.foreground",
+        "sensors",
+        "bluetooth"
+      ],
+      "optionalCapabilities": [
+        "location.background",
+        "usb",
+        "audio.background"
+      ],
+      "sizeBytes": 87076,
+      "sha256": "ce257f5fedbb63fe2064f1686fb197d18fd46a48bab84b603b4499f2ea94e5b8",
+      "hasIcon": true,
+      "signed": true
+    },
+    {
+      "id": "quds_cap_interpkg_lab",
+      "name": "Inter-Package IPC & Host Lab",
+      "nameAr": "مختبر التواصل وأدوات النظام",
+      "description": "Interactive capability lab testing all 3 Inter-Package & Desktop Power permissions: ipc.connect (cross-package service discovery & RPC), intent.open (validated external URLs), and process.exec (Desktop-only CLI execution).",
+      "descriptionAr": "مختبر تفاعلي لاختبار صلاحيات التواصل والنظام المتقدّمة الثلاث: اكتشاف والتواصل مع خدمات حزم أخرى (ipc.connect)، فتح الروابط الخارجية بأمان (intent.open)، وتشغيل أوامر النظام على سطح المكتب فقط (process.exec).",
+      "category": "capabilities_lab",
+      "file": "capabilities_lab/quds_cap_interpkg_lab.qapp",
+      "version": "1.0.0",
+      "accentColor": "#4F46E5",
+      "tags": [
+        "صلاحيات",
+        "مختبر",
+        "تواصل",
+        "خدمات",
+        "ديسكتوب"
+      ],
+      "capabilities": [
+        "quds:ui@1",
+        "quds:runtime@1",
+        "ipc.connect",
+        "intent.open"
+      ],
+      "optionalCapabilities": [
+        "process.exec"
+      ],
+      "sizeBytes": 98898,
+      "sha256": "aa5f1a8bd8676a07f60275c9f0efb84a377297d5ee5520956429abc414b5a60a",
       "hasIcon": true,
       "signed": true
     }

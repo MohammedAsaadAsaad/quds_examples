@@ -1,0 +1,147 @@
+# مختبر العتاد والحساسات (8 صلاحيات عتاد ووسائط مع فحص OS الحقيقي عبر quds:runtime)
+use quds:ui as ui
+use quds:runtime as runtime
+
+render(data: Map) -> Map:
+  isAr = data["ar"] != false
+  isDesktop = data["_isDesktop"] == true
+  curOs = runtime.platform()
+  notice = "{data["notice"] ?? ""}"
+  noticeTone = "{data["noticeTone"] ?? "info"}"
+  var probes = Map()
+  rawProbes = data["probes"]
+  if rawProbes != null:
+    probes = rawProbes
+
+  hwCaps = [
+    "camera",
+    "microphone",
+    "location.foreground",
+    "location.background",
+    "sensors",
+    "bluetooth",
+    "usb",
+    "audio.background"
+  ]
+
+  var supportedCnt = 0
+  var grantedCnt = 0
+  for cid in hwCaps:
+    info = runtime.capabilityInfo(cid)
+    if info["supported"] == true:
+      supportedCnt = supportedCnt + 1
+    if info["granted"] == true:
+      grantedCnt = grantedCnt + 1
+
+  var nodes: List = []
+
+  nodes.add(
+    ui.banner(
+      title: if isAr: "مختبر العتاد والحساسات · 8 صلاحيات" else: "Hardware & Sensors Lab · 8 Capabilities",
+      subtitle: if isAr: "النظام الحالي: {curOs} · فحص توافر العتاد الفعلي وأذونات نظام التشغيل عبر مشغّل قدس" else: "Current OS: {curOs} · Live OS hardware availability & Host/OS permission probing",
+      tone: if grantedCnt > 0: "success" else: "info",
+      icon: "cpu"
+    )
+  )
+
+  if notice.isNotEmpty:
+    nodes.add(ui.banner(title: notice, subtitle: "quds:runtime Hardware & OS Probe", tone: noticeTone, icon: "check"))
+
+  k0 = ui.metric(label: if isAr: "نظام التشغيل" else: "Host OS", value: curOs, delta: "LIVE", tone: "info")
+  k1 = ui.metric(label: if isAr: "متاحة على النظام" else: "OS Supported", value: "{supportedCnt}/8", delta: "MATRIX", tone: "success")
+  k2 = ui.metric(label: if isAr: "ممنوحة للحزمة" else: "Host Granted", value: "{grantedCnt}/8", delta: "OPT-IN", tone: if grantedCnt > 0: "success" else: "warning")
+  k3 = ui.metric(label: if isAr: "أذونات OS" else: "OS Gated", value: "5", delta: "ANDROID", tone: "danger")
+
+  if isDesktop:
+    nodes.add(ui.row(gap: 10.0, children: [ui.expanded(child: k0), ui.expanded(child: k1), ui.expanded(child: k2), ui.expanded(child: k3)]))
+  else:
+    nodes.add(ui.grid(columns: 2, gap: 10.0, children: [k0, k1, k2, k3]))
+
+  for cid in hwCaps:
+    info = runtime.capabilityInfo(cid)
+    isSup = info["supported"] == true
+    isGranted = info["granted"] == true
+    needsOs = info["requiresOsPermission"] == true
+    titleText = if isAr: "{info["titleAr"] ?? cid}" else: "{info["titleEn"] ?? cid}"
+    descText = if isAr: "{info["descriptionAr"] ?? ""}" else: "{info["descriptionEn"] ?? ""}"
+    probeText = "{probes[cid] ?? ""}"
+
+    var badgeRow: List = [
+      ui.chip(label: cid, selected: isGranted),
+      ui.badge(label: if isSup: (if isAr: "مدعومة على {curOs}" else: "Supported on {curOs}") else: (if isAr: "غير متاحة على {curOs}" else: "Unavailable on {curOs}"), tone: if isSup: "info" else: "warning"),
+      ui.badge(label: if isGranted: (if isAr: "ممنوحة" else: "Granted") else: (if isAr: "موقوفة" else: "Opt-In"), tone: if isGranted: "success" else: "danger")
+    ]
+    if needsOs:
+      badgeRow.add(ui.badge(label: if isAr: "إذن OS" else: "OS Prompt", tone: "warning"))
+
+    var btnRow: List = [
+      ui.button(label: if isAr: "فحص العتاد وإذن OS" else: "Probe Hardware & OS", icon: "search", primary: isGranted, outlined: not isGranted, onTap: "probe:{cid}")
+    ]
+    if not isGranted and isSup:
+      btnRow.add(ui.button(label: if isAr: "طلب الصلاحية من المشغّل" else: "Request Permission", icon: "shield", primary: true, onTap: "req:{cid}"))
+
+    var cardChildren: List = [
+      ui.row(gap: 6.0, wrap: true, children: badgeRow),
+      ui.row(gap: 8.0, wrap: true, children: btnRow)
+    ]
+    if probeText.isNotEmpty:
+      cardChildren.add(ui.listTile(title: probeText, subtitle: if isAr: "نتيجة الفحص الحي من مشغّل قدس" else: "Live Host probe result", icon: "check"))
+
+    nodes.add(
+      ui.card(
+        title: titleText,
+        subtitle: descText,
+        body: ui.column(gap: 8.0, children: cardChildren)
+      )
+    )
+
+  pad = if isDesktop: 20.0 else: 14.0
+  return ui.page(
+    title: if isAr: "مختبر العتاد والحساسات" else: "Hardware & Sensors Lab",
+    theme: "light",
+    accent: "#E11D48",
+    rtl: isAr,
+    body: ui.column(gap: 12.0, padding: pad, scroll: true, children: nodes)
+  )
+
+onAction(action: String, data: Map, payload: Map) async -> Map:
+  next = Map()
+  for k in data.keys:
+    next[k] = data[k]
+
+  probes = Map()
+  rawProbes = data["probes"]
+  if rawProbes != null:
+    for pk in rawProbes.keys:
+      probes[pk] = rawProbes[pk]
+
+  if action.startsWith("req:"):
+    cap = action.substring(4)
+    runtime.requestPermission(cap, "اختبار صلاحية العتاد {cap} وفحص توافرها في مختبر العتاد")
+    next["notice"] = "تم إرسال طلب صلاحية {cap} إلى نافذة مشغّل قدس الموثوقة."
+    next["noticeTone"] = "info"
+    return next
+
+  if action.startsWith("probe:"):
+    cap = action.substring(6)
+    osCheck = await runtime.checkOsPermission(cap)
+    hwRes = await runtime.hardwareStatus(cap)
+    osG = osCheck["osGranted"] == true
+    osWord = if osG: "ممنوح" else: "غير ممنوح"
+    if hwRes["ok"] == true:
+      avail = hwRes["available"] == true
+      det = "{hwRes["detail"] ?? "OK"}"
+      summary = if avail: "العتاد متوفر · إذن OS: {osWord} · {det}" else: "العتاد غير متوفر على هذا الجهاز · {det}"
+      probes[cap] = summary
+      next["probes"] = probes
+      next["notice"] = "فحص {cap}: {summary}"
+      next["noticeTone"] = if avail: "success" else: "warning"
+    else:
+      err = "{hwRes["error"] ?? "صلاحية {cap} غير ممنوحة"}"
+      probes[cap] = "محظور بواسطة المشغّل: {err} (إذن OS: {osWord})"
+      next["probes"] = probes
+      next["notice"] = "تم حظر فحص {cap} لعدم منح الصلاحية — اضغط «طلب الصلاحية» لتفعيلها."
+      next["noticeTone"] = "danger"
+    return next
+
+  return next

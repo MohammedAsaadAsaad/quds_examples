@@ -1,0 +1,196 @@
+# مختبر الخادم المحلي والشبكة — تشغيل خادم HTTP حقيقي معزول عبر quds:runtime
+use quds:ui as ui
+use quds:runtime as runtime
+
+render(data: Map) -> Map:
+  isAr = data["ar"] != false
+  isDesktop = data["_isDesktop"] == true
+  curOs = runtime.platform()
+  siteTitle = runtime.env("SITE_TITLE", "بوابة قدس المحلية")
+  portText = "{data["portText"] ?? runtime.env("DEFAULT_PORT", "18880")}"
+  customMsg = "{data["customMsg"] ?? "أهلاً بك من خادم HTTP محلي يعمل داخل حزمة قدس المفسّرة!"}"
+  hasLocal = runtime.hasPermission("server.local")
+  hasLan = runtime.hasPermission("server.lan")
+  hasNet = runtime.hasPermission("network")
+  hasNetLan = runtime.hasPermission("network.lan")
+  liveUrl = "{data["liveUrl"] ?? ""}"
+  livePort = data["livePort"] ?? 0
+  liveReqs = data["liveReqs"] ?? 0
+  running = data["running"] == true
+  notice = "{data["notice"] ?? ""}"
+  noticeTone = "{data["noticeTone"] ?? "info"}"
+
+  var nodes: List = []
+
+  nodes.add(
+    ui.banner(
+      title: if isAr: "مختبر الخادم المحلي والشبكة · 4 صلاحيات" else: "Local WebHost & Network Lab · 4 Capabilities",
+      subtitle: if isAr: "شغّل خادم HTTP حقيقي على جهازك مع إغلاق تلقائي للمنفذ فور إنهاء النسخة · {curOs}" else: "Bind a real local/LAN HTTP server with automatic cleanup on exit · {curOs}",
+      tone: if running: "success" else: "info",
+      icon: "globe"
+    )
+  )
+
+  if notice.isNotEmpty:
+    nodes.add(ui.banner(title: notice, subtitle: "quds:runtime HTTP Host Bridge", tone: noticeTone, icon: "check"))
+
+  k0 = ui.metric(label: if isAr: "حالة الخادم" else: "Server State", value: if running: (if isAr: "يعمل" else: "ONLINE") else: (if isAr: "متوقف" else: "STOPPED"), delta: if livePort > 0: ":{livePort}" else: "IDLE", tone: if running: "success" else: "warning")
+  k1 = ui.metric(label: if isAr: "الطلبات المستقبَلة" else: "HTTP Requests", value: "{liveReqs}", delta: "LIVE", tone: "info")
+  k2 = ui.metric(label: "server.local", value: if hasLocal: (if isAr: "ممنوحة" else: "GRANTED") else: (if isAr: "موقوفة" else: "DENIED"), delta: "127.0.0.1", tone: if hasLocal: "success" else: "danger")
+  k3 = ui.metric(label: "server.lan", value: if hasLan: (if isAr: "ممنوحة" else: "GRANTED") else: (if isAr: "موقوفة" else: "OPT-IN"), delta: "0.0.0.0", tone: if hasLan: "success" else: "warning")
+
+  if isDesktop:
+    nodes.add(ui.row(gap: 10.0, children: [ui.expanded(child: k0), ui.expanded(child: k1), ui.expanded(child: k2), ui.expanded(child: k3)]))
+  else:
+    nodes.add(ui.grid(columns: 2, gap: 10.0, children: [k0, k1, k2, k3]))
+
+  var askBtns: List = []
+  if not hasLocal:
+    askBtns.add(ui.button(label: if isAr: "طلب server.local" else: "Ask server.local", icon: "shield", primary: true, onTap: "req_local"))
+  if not hasLan:
+    askBtns.add(ui.button(label: if isAr: "طلب server.lan" else: "Ask server.lan", icon: "globe", outlined: true, onTap: "req_lan"))
+  if not hasNetLan:
+    askBtns.add(ui.button(label: if isAr: "طلب network.lan" else: "Ask network.lan", icon: "radar", outlined: true, onTap: "req_net_lan"))
+
+  var permChildren: List = [
+    ui.row(gap: 6.0, wrap: true, children: [
+      ui.badge(label: if hasLocal: "server.local" else: "server.local (موقوفة)", tone: if hasLocal: "success" else: "danger"),
+      ui.badge(label: if hasLan: "server.lan" else: "server.lan (موقوفة)", tone: if hasLan: "success" else: "warning"),
+      ui.badge(label: if hasNet: "network" else: "network (موقوفة)", tone: if hasNet: "success" else: "danger"),
+      ui.badge(label: if hasNetLan: "network.lan" else: "network.lan (موقوفة)", tone: if hasNetLan: "success" else: "warning")
+    ])
+  ]
+  if askBtns.isNotEmpty:
+    permChildren.add(ui.row(gap: 8.0, wrap: true, children: askBtns))
+
+  nodes.add(
+    ui.card(
+      title: if isAr: "صلاحيات الشبكة والخوادم (4 صلاحيات)" else: "Network & Hosting Permissions (4)",
+      subtitle: if isAr: "الإنترنت متاح افتراضياً، بينما تشغيل الخوادم واكتشاف LAN يتطلب موافقتك" else: "Outbound network is default; local/LAN hosting & LAN discovery are opt-in",
+      body: ui.column(gap: 9.0, children: permChildren)
+    )
+  )
+
+  var srvChildren: List = [
+    ui.textField(label: if isAr: "المنفذ (0 لمنفذ تلقائي)" else: "Port (0 for auto)", hint: "18880", value: portText, onChanged: "port_changed"),
+    ui.textField(label: if isAr: "رسالة الصفحة الرئيسية للخادم" else: "Homepage Greeting Message", hint: siteTitle, value: customMsg, onChanged: "msg_changed"),
+    ui.row(gap: 8.0, wrap: true, children: [
+      ui.button(label: if isAr: "تشغيل خادم محلي (127.0.0.1)" else: "Start Local Server", icon: "play", primary: true, onTap: "start_local"),
+      ui.button(label: if isAr: "تشغيل خادم LAN (0.0.0.0)" else: "Start LAN Server", icon: "globe", outlined: true, onTap: "start_lan"),
+      ui.button(label: if isAr: "تحديث الحالة" else: "Refresh Status", icon: "refresh", outlined: true, onTap: "refresh_srv"),
+      ui.button(label: if isAr: "إيقاف الخادم" else: "Stop Server", icon: "stop", outlined: true, onTap: "stop_srv")
+    ])
+  ]
+  if liveUrl.isNotEmpty:
+    srvChildren.add(ui.listTile(title: liveUrl, subtitle: if isAr: "الرابط الحي للخادم — جرّب فتحه من متصفح جهازك أو زيارة /api/status" else: "Live server URL — open in browser or visit /api/status", icon: "globe"))
+
+  nodes.add(
+    ui.card(
+      title: if isAr: "لوحة تشغيل الخادم المحلي (HttpServer)" else: "Live Local/LAN HTTP Server Console",
+      subtitle: if isAr: "يدعم المسار الرئيسي / وصفحة الحالة /api/status بصيغة JSON" else: "Serves / HTML page and /api/status JSON endpoint",
+      body: ui.column(gap: 10.0, children: srvChildren)
+    )
+  )
+
+  pad = if isDesktop: 20.0 else: 14.0
+  return ui.page(
+    title: if isAr: "مختبر الخادم المحلي والشبكة" else: "Local WebHost & Network Lab",
+    theme: "light",
+    accent: "#0D9488",
+    rtl: isAr,
+    body: ui.column(gap: 12.0, padding: pad, scroll: true, children: nodes)
+  )
+
+_parsePort(raw: String) -> int:
+  trimmed = raw.trim()
+  if trimmed.isEmpty:
+    return 0
+  p = int.tryParse(trimmed)
+  if p == null or p < 0 or p > 65535:
+    return 0
+  return p
+
+onAction(action: String, data: Map, payload: Map) async -> Map:
+  next = Map()
+  for k in data.keys:
+    next[k] = data[k]
+
+  if action == "port_changed":
+    next["portText"] = "{payload["value"] ?? "0"}"
+    return next
+  if action == "msg_changed":
+    next["customMsg"] = "{payload["value"] ?? ""}"
+    return next
+
+  if action == "req_local":
+    runtime.requestPermission("server.local", "تشغيل خادم HTTP محلي تجريبي على 127.0.0.1")
+    next["notice"] = "تم إرسال طلب صلاحية server.local إلى مشغّل قدس."
+    next["noticeTone"] = "info"
+    return next
+  if action == "req_lan":
+    runtime.requestPermission("server.lan", "إتاحة خادم المختبر لأجهزة الشبكة المحلية (Wi-Fi)")
+    next["notice"] = "تم إرسال طلب صلاحية server.lan إلى مشغّل قدس."
+    next["noticeTone"] = "info"
+    return next
+  if action == "req_net_lan":
+    runtime.requestPermission("network.lan", "فحص واكتشاف أجهزة الشبكة المحلية (LAN)")
+    next["notice"] = "تم إرسال طلب صلاحية network.lan إلى مشغّل قدس."
+    next["noticeTone"] = "info"
+    return next
+
+  if action == "start_local" or action == "start_lan":
+    exposeLan = action == "start_lan"
+    portNum = _parsePort("{next["portText"] ?? "0"}")
+    msg = "{next["customMsg"] ?? "مرحباً من خادم قدس المحلي!"}"
+    title = runtime.env("SITE_TITLE", "بوابة قدس المحلية")
+    htmlBody = "<html dir='rtl'><body style='font-family:sans-serif;padding:32px;background:#f0fdfa;color:#0f172a'><h1>{title}</h1><p>{msg}</p><p>Instance: {runtime.instanceId()}</p></body></html>"
+    inst = runtime.instanceId()
+    osName = runtime.platform()
+    apiBody = "\{\"ok\":true,\"service\":\"quds_cap_webhost_lab\",\"instance\":\"{inst}\",\"platform\":\"{osName}\"\}"
+    routes = Map()
+    routes["/"] = htmlBody
+    routes["/api/status"] = apiBody
+    res = await runtime.httpServerStart(portNum, routes, exposeLan)
+    if res["ok"] == true:
+      next["running"] = true
+      next["liveUrl"] = "{res["url"] ?? ""}"
+      next["livePort"] = res["port"] ?? portNum
+      next["notice"] = "تم تشغيل الخادم بنجاح على {next["liveUrl"]}"
+      next["noticeTone"] = "success"
+    else:
+      next["notice"] = "مرفوض: {res["error"] ?? "الصلاحية غير ممنوحة"}"
+      next["noticeTone"] = "danger"
+    return next
+
+  if action == "refresh_srv":
+    res = await runtime.httpServerStatus()
+    rawList = res["servers"]
+    var totalReqs = 0
+    var active = false
+    var firstUrl = ""
+    var firstPort = 0
+    if rawList != null:
+      for srv in rawList:
+        active = true
+        firstUrl = "{srv["url"] ?? ""}"
+        firstPort = srv["port"] ?? 0
+        totalReqs = totalReqs + (srv["requests"] ?? 0)
+    next["running"] = active
+    next["liveUrl"] = firstUrl
+    next["livePort"] = firstPort
+    next["liveReqs"] = totalReqs
+    next["notice"] = if active: "الخادم نشط ({firstUrl}) · إجمالي الطلبات: {totalReqs}" else: "لا توجد خوادم نشطة لهذه النسخة حالياً."
+    next["noticeTone"] = if active: "success" else: "info"
+    return next
+
+  if action == "stop_srv":
+    p = next["livePort"] ?? 0
+    res = await runtime.httpServerStop(p)
+    next["running"] = false
+    next["liveUrl"] = ""
+    next["livePort"] = 0
+    next["notice"] = if res["ok"] == true: "تم إيقاف الخادم وتحرير المنفذ بنجاح" else: "{res["error"] ?? "لا يوجد خادم نشط"}"
+    next["noticeTone"] = "info"
+    return next
+
+  return next

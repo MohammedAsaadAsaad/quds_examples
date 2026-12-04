@@ -1,0 +1,24 @@
+# خدمة خلفية اختيارية لمختبر الخادم المحلي (quds_cap_webhost_lab)
+use quds:runtime as runtime
+
+onServiceStart(ctx: Map) async -> Map:
+  st = Map()
+  st["ticks"] = 0
+  return st
+
+onServiceTick(ctx: Map) async -> Map:
+  st = Map()
+  for k in ctx.keys:
+    st[k] = ctx[k]
+  st["ticks"] = (st["ticks"] ?? 0) + 1
+  return st
+
+onServiceCommand(command: String, payload: Map, ctx: Map) async -> Map:
+  out = Map()
+  if command == "status" or command == "ping":
+    st = await runtime.httpServerStatus()
+    out["ticks"] = ctx["ticks"] ?? 0
+    out["http"] = st
+    return out
+  out["error"] = "Unknown command: {command}"
+  return out

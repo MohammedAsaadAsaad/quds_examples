@@ -1,0 +1,277 @@
+# مختبر صلاحيات النظام والتشغيل (7 صلاحيات كاملة عبر quds:runtime)
+use quds:ui as ui
+use quds:runtime as runtime
+
+render(data: Map) -> Map:
+  isAr = data["ar"] != false
+  isDesktop = data["_isDesktop"] == true
+  curOs = runtime.platform()
+  hasBg = runtime.hasPermission("background")
+  hasAuto = runtime.hasPermission("autostart")
+  hasNotif = runtime.hasPermission("notifications")
+  hasAlarms = runtime.hasPermission("alarms")
+  hasWake = runtime.hasPermission("wakelock")
+  hasClipW = runtime.hasPermission("clipboard.write")
+  hasClipR = runtime.hasPermission("clipboard.read")
+  svcAlive = runtime.serviceRunning()
+  wakeOn = data["wakeOn"] == true
+  clipInput = "{data["clipInput"] ?? "رسالة اختبار من مشغّل قدس v1.6"}"
+  clipReadVal = "{data["clipReadVal"] ?? ""}"
+  alarmCount = data["alarmCount"] ?? 0
+  svcTicks = data["svcTicks"] ?? 0
+  alarmHits = data["alarmHits"] ?? 0
+  notice = "{data["notice"] ?? ""}"
+  noticeTone = "{data["noticeTone"] ?? "info"}"
+
+  var nodes: List = []
+
+  nodes.add(
+    ui.banner(
+      title: if isAr: "مختبر النظام والخلفية · 7 صلاحيات" else: "System & Lifecycle Lab · 7 Capabilities",
+      subtitle: if isAr: "نظام التشغيل: {curOs} · اختبر الخدمة الخلفية والإشعارات والمنبّهات ومنع السكون والحافظة بأمان" else: "Platform: {curOs} · Test background, autostart, notifications, alarms, wakelock & clipboard",
+      tone: if svcAlive: "success" else: "info",
+      icon: "shield"
+    )
+  )
+
+  if notice.isNotEmpty:
+    nodes.add(ui.banner(title: notice, subtitle: "quds:runtime Host Bridge", tone: noticeTone, icon: "check"))
+
+  k0 = ui.metric(label: if isAr: "الخدمة الخلفية" else: "Background", value: if svcAlive: (if isAr: "نشطة" else: "LIVE") else: (if isAr: "متوقفة" else: "OFF"), delta: "{svcTicks} tick", tone: if svcAlive: "success" else: "warning")
+  k1 = ui.metric(label: if isAr: "منع السكون" else: "WakeLock", value: if wakeOn: (if isAr: "مُفعّل" else: "LOCKED") else: (if isAr: "عادي" else: "IDLE"), delta: if hasWake: "OK" else: "DENIED", tone: if wakeOn: "warning" else: "info")
+  k2 = ui.metric(label: if isAr: "المنبّهات" else: "Alarms", value: "{alarmCount}", delta: "{alarmHits} fired", tone: "info")
+  k3 = ui.metric(label: if isAr: "بدء التشغيل" else: "Auto-Start", value: if hasAuto: (if isAr: "ممنوحة" else: "GRANTED") else: (if isAr: "موقوفة" else: "OPT-IN"), delta: curOs, tone: if hasAuto: "success" else: "danger")
+
+  if isDesktop:
+    nodes.add(ui.row(gap: 10.0, children: [ui.expanded(child: k0), ui.expanded(child: k1), ui.expanded(child: k2), ui.expanded(child: k3)]))
+  else:
+    nodes.add(ui.grid(columns: 2, gap: 10.0, children: [k0, k1, k2, k3]))
+
+  var sysAskBtns: List = []
+  if not hasBg:
+    sysAskBtns.add(ui.button(label: if isAr: "طلب background" else: "Ask background", icon: "shield", outlined: true, onTap: "req_bg"))
+  if not hasAuto:
+    sysAskBtns.add(ui.button(label: if isAr: "طلب autostart" else: "Ask autostart", icon: "power", outlined: true, onTap: "req_auto"))
+  if not hasNotif:
+    sysAskBtns.add(ui.button(label: if isAr: "طلب notifications" else: "Ask notifications", icon: "bell", outlined: true, onTap: "req_notif"))
+  if not hasWake:
+    sysAskBtns.add(ui.button(label: if isAr: "طلب wakelock" else: "Ask wakelock", icon: "bolt", outlined: true, onTap: "req_wake"))
+
+  var sysCardChildren: List = [
+    ui.row(gap: 6.0, wrap: true, children: [
+      ui.badge(label: if hasBg: "background" else: "background (موقوفة)", tone: if hasBg: "success" else: "danger"),
+      ui.badge(label: if hasAuto: "autostart" else: "autostart (موقوفة)", tone: if hasAuto: "success" else: "danger"),
+      ui.badge(label: if hasNotif: "notifications" else: "notifications (موقوفة)", tone: if hasNotif: "success" else: "danger"),
+      ui.badge(label: if hasWake: "wakelock" else: "wakelock (موقوفة)", tone: if hasWake: "success" else: "danger")
+    ]),
+    ui.row(gap: 8.0, wrap: true, children: [
+      ui.button(label: if isAr: "إرسال إشعار محلي" else: "Send Notification", icon: "bell", primary: true, onTap: "send_notif"),
+      ui.button(label: if wakeOn: (if isAr: "إيقاف منع السكون" else: "Disable WakeLock") else: (if isAr: "تفعيل منع السكون" else: "Enable WakeLock"), icon: "bolt", outlined: true, onTap: "toggle_wakelock"),
+      ui.button(label: if isAr: "فحص الخدمة" else: "Sync Service", icon: "refresh", outlined: true, onTap: "sync_svc")
+    ])
+  ]
+  if sysAskBtns.isNotEmpty:
+    sysCardChildren.add(ui.row(gap: 8.0, wrap: true, children: sysAskBtns))
+
+  nodes.add(
+    ui.card(
+      title: if isAr: "الإشعارات ومنع السكون والخدمة الخلفية" else: "Notifications, WakeLock & Background",
+      subtitle: if isAr: "جميع الطلبات تمرّ عبر مشغّل قدس وتُحظر تلقائياً إذا لم تمنح الصلاحية" else: "Enforced outside the isolate by Quds Player Host",
+      body: ui.column(gap: 10.0, children: sysCardChildren)
+    )
+  )
+
+  var alarmBtns: List = [
+    ui.button(label: if isAr: "جدولة منبّه (3 ثوانٍ)" else: "Schedule Alarm (3s)", icon: "clock", primary: true, onTap: "sched_alarm"),
+    ui.button(label: if isAr: "تحديث القائمة" else: "List Alarms", icon: "refresh", outlined: true, onTap: "list_alarms"),
+    ui.button(label: if isAr: "إلغاء المنبّه" else: "Cancel Alarm", icon: "stop", outlined: true, onTap: "cancel_alarm")
+  ]
+  if not hasAlarms:
+    alarmBtns.add(ui.button(label: if isAr: "طلب alarms" else: "Ask alarms", icon: "shield", outlined: true, onTap: "req_alarms"))
+
+  nodes.add(
+    ui.card(
+      title: if isAr: "المنبّهات والمهام المجدولة (alarms)" else: "Scheduled Alarms & Timers",
+      subtitle: if isAr: "جدولة مؤقت حقيقي في المشغّل يُرسل أمراً إلى الخدمة عند انتهاء العد" else: "Schedules a Host timer that dispatches alarm_fired to service.quds",
+      body: ui.column(gap: 10.0, children: [
+        ui.row(gap: 6.0, wrap: true, children: [
+          ui.badge(label: if hasAlarms: "alarms" else: "alarms (موقوفة)", tone: if hasAlarms: "success" else: "danger"),
+          ui.chip(label: if isAr: "منبّهات مجدولة: {alarmCount}" else: "Scheduled: {alarmCount}", selected: alarmCount > 0)
+        ]),
+        ui.row(gap: 8.0, wrap: true, children: alarmBtns)
+      ])
+    )
+  )
+
+  var clipBtns: List = [
+    ui.button(label: if isAr: "نسخ للحافظة" else: "Copy (Write)", icon: "copy", primary: true, onTap: "clip_write"),
+    ui.button(label: if isAr: "قراءة من الحافظة" else: "Paste (Read)", icon: "paste", outlined: true, onTap: "clip_read")
+  ]
+  if not hasClipR:
+    clipBtns.add(ui.button(label: if isAr: "طلب clipboard.read" else: "Ask clipboard.read", icon: "shield", outlined: true, onTap: "req_clipr"))
+
+  var clipChildren: List = [
+    ui.row(gap: 6.0, wrap: true, children: [
+      ui.badge(label: if hasClipW: "clipboard.write" else: "clipboard.write (موقوفة)", tone: if hasClipW: "success" else: "danger"),
+      ui.badge(label: if hasClipR: "clipboard.read" else: "clipboard.read (موقوفة)", tone: if hasClipR: "success" else: "danger")
+    ]),
+    ui.textField(label: if isAr: "نص للنسخ إلى الحافظة" else: "Text to copy to clipboard", hint: "Quds Clipboard Test", value: clipInput, onChanged: "clip_input"),
+    ui.row(gap: 8.0, wrap: true, children: clipBtns)
+  ]
+  if clipReadVal.isNotEmpty:
+    clipChildren.add(ui.listTile(title: clipReadVal, subtitle: if isAr: "آخر نص مقروء من حافظة النظام" else: "Last clipboard text read", icon: "check"))
+
+  nodes.add(
+    ui.card(
+      title: if isAr: "الحافظة (clipboard.write & clipboard.read)" else: "System Clipboard (Write & Read)",
+      subtitle: if isAr: "الكتابة مسموحة افتراضياً، بينما القراءة محمية وتتطلب موافقتك الصريحة" else: "Write is allowed by default; Read is strictly opt-in for privacy",
+      body: ui.column(gap: 10.0, children: clipChildren)
+    )
+  )
+
+  pad = if isDesktop: 20.0 else: 14.0
+  return ui.page(
+    title: if isAr: "مختبر النظام والخلفية" else: "System & Lifecycle Lab",
+    theme: "light",
+    accent: "#0284C7",
+    rtl: isAr,
+    body: ui.column(gap: 12.0, padding: pad, scroll: true, children: nodes)
+  )
+
+onAction(action: String, data: Map, payload: Map) async -> Map:
+  next = Map()
+  for k in data.keys:
+    next[k] = data[k]
+
+  if action == "clip_input":
+    next["clipInput"] = "{payload["value"] ?? ""}"
+    return next
+
+  if action == "req_bg":
+    runtime.requestPermission("background", "تشغيل خدمة مختبر النظام في الخلفية")
+    next["notice"] = "تم إرسال طلب صلاحية background إلى مشغّل قدس."
+    next["noticeTone"] = "info"
+    return next
+  if action == "req_auto":
+    runtime.requestPermission("autostart", "تشغيل خدمة النظام تلقائياً مع بدء المشغّل")
+    next["notice"] = "تم إرسال طلب صلاحية autostart إلى مشغّل قدس."
+    next["noticeTone"] = "info"
+    return next
+  if action == "req_notif":
+    runtime.requestPermission("notifications", "إرسال إشعارات محلية تجريبية من مختبر النظام")
+    next["notice"] = "تم إرسال طلب صلاحية notifications إلى مشغّل قدس."
+    next["noticeTone"] = "info"
+    return next
+  if action == "req_wake":
+    runtime.requestPermission("wakelock", "إبقاء الشاشة والمعالج نشطين أثناء الاختبار")
+    next["notice"] = "تم إرسال طلب صلاحية wakelock إلى مشغّل قدس."
+    next["noticeTone"] = "info"
+    return next
+  if action == "req_alarms":
+    runtime.requestPermission("alarms", "جدولة منبّهات ومؤقتات دقيقة عبر المشغّل")
+    next["notice"] = "تم إرسال طلب صلاحية alarms إلى مشغّل قدس."
+    next["noticeTone"] = "info"
+    return next
+  if action == "req_clipr":
+    runtime.requestPermission("clipboard.read", "قراءة النص الحالي من حافظة النظام")
+    next["notice"] = "تم إرسال طلب صلاحية clipboard.read إلى مشغّل قدس."
+    next["noticeTone"] = "info"
+    return next
+
+  if action == "send_notif":
+    res = await runtime.notify("مختبر قدس للنظام", "تم إرسال هذا الإشعار بنجاح عبر quds:runtime!")
+    if res["ok"] == true:
+      next["notice"] = "تم إرسال الإشعار المحلي بنجاح"
+      next["noticeTone"] = "success"
+    else:
+      next["notice"] = "مرفوض: {res["error"] ?? "صلاحية notifications غير ممنوحة"}"
+      next["noticeTone"] = "danger"
+    return next
+
+  if action == "toggle_wakelock":
+    target = next["wakeOn"] != true
+    res = await runtime.setWakeLock(target)
+    if res["ok"] == true:
+      next["wakeOn"] = target
+      next["notice"] = if target: "تم تفعيل منع السكون (WakeLock)" else: "تم إيقاف منع السكون"
+      next["noticeTone"] = "success"
+    else:
+      next["notice"] = "مرفوض: {res["error"] ?? "صلاحية wakelock غير ممنوحة"}"
+      next["noticeTone"] = "danger"
+    return next
+
+  if action == "sched_alarm":
+    p = Map()
+    p["source"] = "ui"
+    res = await runtime.scheduleAlarm("lab_alarm_1", 3, "alarm_fired", p)
+    if res["ok"] == true:
+      listRes = await runtime.listAlarms()
+      rawAlarms = listRes["alarms"]
+      next["alarmCount"] = if rawAlarms != null: rawAlarms.length else: 1
+      next["notice"] = "تمت جدولة المنبّه lab_alarm_1 لينطلق خلال 3 ثوانٍ"
+      next["noticeTone"] = "success"
+    else:
+      next["notice"] = "مرفوض: {res["error"] ?? "صلاحية alarms غير ممنوحة"}"
+      next["noticeTone"] = "danger"
+    return next
+
+  if action == "list_alarms":
+    res = await runtime.listAlarms()
+    if res["ok"] == true:
+      rawAlarms = res["alarms"]
+      cnt = if rawAlarms != null: rawAlarms.length else: 0
+      next["alarmCount"] = cnt
+      next["notice"] = "عدد المنبّهات المجدولة حالياً: {cnt}"
+      next["noticeTone"] = "info"
+    else:
+      next["notice"] = "مرفوض: {res["error"] ?? "صلاحية alarms غير ممنوحة"}"
+      next["noticeTone"] = "danger"
+    return next
+
+  if action == "cancel_alarm":
+    res = await runtime.cancelAlarm("lab_alarm_1")
+    if res["ok"] == true:
+      next["alarmCount"] = 0
+      next["notice"] = "تم إلغاء المنبّه lab_alarm_1"
+      next["noticeTone"] = "success"
+    else:
+      next["notice"] = "مرفوض: {res["error"] ?? "صلاحية alarms غير ممنوحة"}"
+      next["noticeTone"] = "danger"
+    return next
+
+  if action == "clip_write":
+    txt = "{next["clipInput"] ?? "Quds Runtime"}"
+    res = await runtime.clipboardWrite(txt)
+    if res["ok"] == true:
+      next["notice"] = "تم النسخ إلى الحافظة بنجاح"
+      next["noticeTone"] = "success"
+    else:
+      next["notice"] = "مرفوض: {res["error"] ?? "صلاحية clipboard.write غير ممنوحة"}"
+      next["noticeTone"] = "danger"
+    return next
+
+  if action == "clip_read":
+    res = await runtime.clipboardRead()
+    if res["ok"] == true:
+      next["clipReadVal"] = "{res["text"] ?? "(فارغة)"}"
+      next["notice"] = "تمت قراءة الحافظة بنجاح"
+      next["noticeTone"] = "success"
+    else:
+      next["notice"] = "مرفوض: {res["error"] ?? "صلاحية clipboard.read غير ممنوحة"}"
+      next["noticeTone"] = "danger"
+    return next
+
+  if action == "sync_svc":
+    res = await runtime.serviceCall("status", Map())
+    if res["ok"] == true and res["data"] != null:
+      sdata = res["data"]
+      next["svcTicks"] = sdata["ticks"] ?? 0
+      next["alarmHits"] = sdata["alarmHits"] ?? 0
+      next["notice"] = "تمت مزامنة الخدمة الخلفية (نبضات: {next["svcTicks"]} · منبّهات: {next["alarmHits"]})"
+      next["noticeTone"] = "success"
+    else:
+      next["notice"] = "الخدمة غير نشطة حالياً — فعّل صلاحية background ثم شغّلها من مدير الخدمات."
+      next["noticeTone"] = "warning"
+    return next
+
+  return next

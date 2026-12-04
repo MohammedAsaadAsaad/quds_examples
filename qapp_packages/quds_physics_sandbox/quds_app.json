@@ -1,0 +1,31 @@
+{
+  "id": "quds_physics_sandbox",
+  "name": "Quds Physics & Projectiles Lab",
+  "nameAr": "مختبر الفيزياء والمقذوفات",
+  "version": "1.0.0",
+  "author": "Quds Language Team",
+  "description": "Real-time rigid-body physics sandbox with cannon ballistics, destructible block towers, zero-gravity arena, live ballistic arc preview, and collision audio via quds:physics + quds:viz + quds:audio.",
+  "descriptionAr": "مختبر فيزياء تفاعلي للأجسام الصلبة والمقذوفات مع برج مكعبات قابل للانهيار، معاينة المسار الباليستي، وانعدام الجاذبية مع مؤثرات صوتية حية.",
+  "category": "app",
+  "accentColor": "#EA580C",
+  "entryPoint": "main.quds",
+  "runtimeType": "ui",
+  "profile": "arcade",
+  "supportedPlatforms": ["all"],
+  "compactControls": true,
+  "iconPath": "assets/icon.png",
+  "tags": ["فيزياء", "محاكاة", "علمي", "تفاعلي", "صوت"],
+  "compatibility": {
+    "minRuntime": "1.2.0",
+    "maxRuntime": "<2.0.0",
+    "languageSpec": "1.2",
+    "bytecodeAbi": 1
+  },
+  "requiredCapabilities": [
+    "quds:physics@1",
+    "quds:viz@2",
+    "quds:audio@1",
+    "quds:math@1"
+  ],
+  "optionalCapabilities": []
+}

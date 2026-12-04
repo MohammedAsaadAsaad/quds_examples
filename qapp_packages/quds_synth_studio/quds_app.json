@@ -1,0 +1,30 @@
+{
+  "id": "quds_synth_studio",
+  "name": "Quds Beat & Synth Studio",
+  "nameAr": "استوديو الإيقاع والموسيقى",
+  "version": "1.0.0",
+  "author": "Quds Language Team",
+  "description": "Interactive 8-step x 4-track procedural music sequencer, Hijaz/Electronic synth, and live oscilloscope powered by quds:audio + quds:viz + quds:math.",
+  "descriptionAr": "استوديو إيقاعات وموسيقى تفاعلي من 4 مسارات و8 خطوات مع لوحة لمس مضيئة وراسم ذبذبات حي عبر quds:audio و quds:viz.",
+  "category": "app",
+  "accentColor": "#9333EA",
+  "entryPoint": "main.quds",
+  "runtimeType": "ui",
+  "profile": "arcade",
+  "supportedPlatforms": ["all"],
+  "compactControls": true,
+  "iconPath": "assets/icon.png",
+  "tags": ["صوت", "موسيقى", "إبداع", "تفاعلي"],
+  "compatibility": {
+    "minRuntime": "1.2.0",
+    "maxRuntime": "<2.0.0",
+    "languageSpec": "1.2",
+    "bytecodeAbi": 1
+  },
+  "requiredCapabilities": [
+    "quds:audio@1",
+    "quds:viz@2",
+    "quds:math@1"
+  ],
+  "optionalCapabilities": []
+}

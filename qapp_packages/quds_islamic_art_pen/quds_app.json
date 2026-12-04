@@ -1,0 +1,30 @@
+{
+  "id": "quds_islamic_art_pen",
+  "name": "Islamic Geometric Pen Studio",
+  "nameAr": "مرسم الهندسة الإسلامية",
+  "version": "1.0.0",
+  "author": "Quds Language Team",
+  "description": "Animated Islamic geometric art & procedural turtle studio powered by quds:pen, quds:viz interactive controls, and quds:math.",
+  "descriptionAr": "استوديو تفاعلي لرسم الزخارف الهندسية الإسلامية والنجوم الأندلسية بالحركة الحية عبر مكتبة القلم (quds:pen) والرياضيات.",
+  "category": "app",
+  "accentColor": "#0D9488",
+  "entryPoint": "main.quds",
+  "runtimeType": "ui",
+  "profile": "standard",
+  "supportedPlatforms": ["all"],
+  "compactControls": true,
+  "iconPath": "assets/icon.png",
+  "tags": ["فن", "هندسة", "رسم", "إبداع", "قلم"],
+  "compatibility": {
+    "minRuntime": "1.2.0",
+    "maxRuntime": "<2.0.0",
+    "languageSpec": "1.2",
+    "bytecodeAbi": 1
+  },
+  "requiredCapabilities": [
+    "quds:pen@1",
+    "quds:viz@2",
+    "quds:math@1"
+  ],
+  "optionalCapabilities": []
+}

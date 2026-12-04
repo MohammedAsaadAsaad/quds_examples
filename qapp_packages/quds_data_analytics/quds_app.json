@@ -1,0 +1,26 @@
+{
+  "format": "qapp",
+  "id": "quds_data_analytics",
+  "name": "Quds Data Analytics Studio",
+  "nameAr": "مرصد البيانات والإحصاء",
+  "version": "1.0.0",
+  "author": "Quds Showcase Team",
+  "description": "Interactive data analytics, linear regression, moving average, FFT spectrum & zoomable charts powered by quds:data + ui.canvas + quds:storage.",
+  "descriptionAr": "استوديو تحليل البيانات والإحصاء والانحدار الخطي والمتوسط المتحرك وطيف FFT مع رسوم تفاعلية عبر quds:data و ui.canvas.",
+  "category": "app",
+  "tags": ["بيانات", "إحصاء", "رسوم", "أعمال", "علمي"],
+  "accentColor": "#0284C7",
+  "entryPoint": "main.quds",
+  "runtimeType": "ui",
+  "profile": "standard",
+  "compatibility": {
+    "minRuntime": "1.2.0",
+    "maxRuntime": "<2.0.0",
+    "languageSpec": "1.2",
+    "bytecodeAbi": 1
+  },
+  "requiredCapabilities": ["quds:ui@1", "quds:data@1", "quds:math@1"],
+  "optionalCapabilities": ["quds:storage@1"],
+  "supportedPlatforms": ["android", "ios", "windows", "linux", "macos"],
+  "iconPath": "assets/icon.png"
+}

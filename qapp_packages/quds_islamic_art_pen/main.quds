@@ -1,0 +1,146 @@
+# مرسم الهندسة الإسلامية — عرض متكامل لـ quds:pen + quds:viz + quds:math
+use quds:pen as pen
+use quds:viz as viz
+use quds:math as math
+
+pattern = viz.select("pattern", ["النجمة الأندلسية", "الماندالا الفيروزية", "اللولب الذهبي", "الوردة الدمشقية"], value: "النجمة الأندلسية", label: "النمط الهندسي")
+folds = viz.slider("folds", min: 6.0, max: 16.0, value: 12.0, step: 2.0, label: "طيات التماثل").round()
+layers = viz.slider("layers", min: 2.0, max: 6.0, value: 4.0, step: 1.0, label: "طبقات الزخرفة").round()
+palette = viz.select("palette", ["ملكي (ذهبي وأزرق)", "فيروزي وزمردي", "أندلسي (قرمزي وذهبي)", "طيف قوس قزح"], value: "ملكي (ذهبي وأزرق)", label: "لوحة الألوان")
+animateDraw = viz.toggle("animate", value: true, label: "رسم متحرك حي")
+
+_paletteColor(pal: String, idx: int, total: int) -> String:
+  if pal == "فيروزي وزمردي":
+    cols = ["#0D9488", "#14B8A6", "#0EA5E9", "#F59E0B", "#059669", "#38BDF8"]
+    return cols[idx % cols.length]
+  if pal == "أندلسي (قرمزي وذهبي)":
+    cols = ["#BE123C", "#F59E0B", "#9F1239", "#FBBF24", "#7C3AED", "#FB7185"]
+    return cols[idx % cols.length]
+  if pal == "طيف قوس قزح":
+    hue = (idx * 360.0 / math.max(1.0, total * 1.0)) % 360.0
+    return viz.hsl(hue, 0.85, 0.52)
+  cols = ["#1D4ED8", "#D97706", "#0284C7", "#F59E0B", "#4338CA", "#38BDF8"]
+  return cols[idx % cols.length]
+
+pen.reset()
+
+if pattern == "النجمة الأندلسية":
+  # Multi-layered interlocking Islamic star polygons with golden accents
+  var lyr = 0
+  while lyr < layers:
+    r = 45.0 + lyr * 34.0
+    col = _paletteColor(palette, lyr, layers + 2)
+    pen.color(col)
+    pen.width(2.8 - lyr * 0.25)
+    stepAngle = 360.0 / folds
+    skip = (folds / 2.0).floor() - 1
+    if skip < 2:
+      skip = 2
+    # Draw star lace around center
+    var i = 0
+    while i < folds:
+      a1 = (i * stepAngle + lyr * (stepAngle * 0.5)) * math.pi / 180.0
+      a2 = ((i + skip) * stepAngle + lyr * (stepAngle * 0.5)) * math.pi / 180.0
+      pen.up()
+      pen.goto(r * math.cos(a1), r * math.sin(a1))
+      pen.down()
+      pen.goto(r * math.cos(a2), r * math.sin(a2))
+      i += 1
+    # Outer filigree jewel dots
+    pen.color(_paletteColor(palette, lyr + 1, layers + 2))
+    var j = 0
+    while j < folds:
+      ang = (j * stepAngle + lyr * (stepAngle * 0.5)) * math.pi / 180.0
+      pen.up()
+      pen.goto(r * math.cos(ang), r * math.sin(ang))
+      pen.dot(4.2)
+      j += 1
+    lyr += 1
+  # Center medallion star
+  pen.up()
+  pen.goto(0.0, 0.0)
+  pen.down()
+  pen.color("#F59E0B")
+  pen.fillColor("#FEF3C7")
+  pen.width(2.2)
+  pen.beginFill()
+  pen.star(folds, 34.0, 16.0)
+  pen.endFill()
+
+else if pattern == "الماندالا الفيروزية":
+  # Concentric petal mandala with layered geometric circles
+  var lyr = 0
+  while lyr < layers:
+    baseR = 36.0 + lyr * 32.0
+    petalR = 20.0 + lyr * 8.0
+    col = _paletteColor(palette, lyr, layers + 2)
+    pen.color(col)
+    pen.width(2.4)
+    var i = 0
+    while i < folds:
+      ang = (i * 360.0 / folds + lyr * 15.0) * math.pi / 180.0
+      cx = baseR * math.cos(ang)
+      cy = baseR * math.sin(ang)
+      pen.up()
+      pen.goto(cx, cy)
+      pen.down()
+      pen.circle(petalR)
+      pen.dot(3.5)
+      i += 1
+    lyr += 1
+  pen.up()
+  pen.goto(0.0, 0.0)
+  pen.down()
+  pen.color("#0D9488")
+  pen.width(2.6)
+  pen.circle(24.0)
+
+else if pattern == "اللولب الذهبي":
+  # Golden angle phyllotaxis & calligraphic spiral ribbons
+  totalSteps = 42 + layers * 16
+  goldenTurn = 360.0 / folds + 7.5
+  pen.up()
+  pen.goto(0.0, 0.0)
+  pen.down()
+  var s = 0
+  while s < totalSteps:
+    col = _paletteColor(palette, s, totalSteps)
+    pen.color(col)
+    pen.width(1.6 + (s * 1.8 / totalSteps))
+    pen.forward(12.0 + s * 2.5)
+    pen.right(goldenTurn)
+    if s % 3 == 0:
+      pen.dot(3.2)
+    s += 1
+
+else:
+  # الدمشقية: interlocking diamond petals and outer scalloped border
+  var lyr = 0
+  while lyr < layers:
+    rIn = 22.0 + lyr * 24.0
+    rOut = rIn + 46.0
+    col = _paletteColor(palette, lyr, layers + 2)
+    pen.color(col)
+    pen.width(2.4)
+    stepDeg = 360.0 / folds
+    var i = 0
+    while i < folds:
+      aMid = (i * stepDeg + lyr * (stepDeg * 0.5)) * math.pi / 180.0
+      aL = aMid - (stepDeg * 0.36) * math.pi / 180.0
+      aR = aMid + (stepDeg * 0.36) * math.pi / 180.0
+      rMid = (rIn + rOut) * 0.52
+      pen.up()
+      pen.goto(rIn * math.cos(aMid), rIn * math.sin(aMid))
+      pen.down()
+      pen.goto(rMid * math.cos(aL), rMid * math.sin(aL))
+      pen.goto(rOut * math.cos(aMid), rOut * math.sin(aMid))
+      pen.goto(rMid * math.cos(aR), rMid * math.sin(aR))
+      pen.goto(rIn * math.cos(aMid), rIn * math.sin(aMid))
+      i += 1
+    lyr += 1
+
+pen.readout("النمط", pattern, color: "#0D9488")
+pen.readout("التماثل", "{folds} طية", color: "#2563EB")
+pen.readout("الطبقات", "{layers}", color: "#D97706")
+
+pen.render(title: "مرسم الهندسة الإسلامية · {pattern}", animate: animateDraw, duration: 5.5, loop: true, autoPlay: true, showPen: animateDraw, padding: 1.18)

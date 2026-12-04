@@ -14,6 +14,7 @@
   "supportedPlatforms": ["all"],
   "compactControls": false,
   "iconPath": "assets/icon.png",
+  "tags": ["رياضيات", "رسوم", "3D", "علمي", "pub.dev"],
   "dependencies": {
     "quds_formula_parser": "^0.1.0"
   },

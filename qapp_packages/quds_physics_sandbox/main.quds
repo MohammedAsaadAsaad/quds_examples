@@ -1,0 +1,142 @@
+# مختبر الفيزياء والمقذوفات — عرض حي لـ quds:physics + quds:viz + quds:audio + quds:math
+use quds:physics as physics
+use quds:viz as viz
+use quds:audio as audio
+use quds:math as math
+
+mode = viz.select("mode", ["مدفع المقذوفات", "اصطدام الكرات", "انعدام الجاذبية"], value: "مدفع المقذوفات", label: "التجربة")
+gravityVal = viz.slider("gravity", min: 0.0, max: 20.0, value: 9.8, step: 0.2, label: "الجاذبية (m/s²)")
+angleDeg = viz.slider("angle", min: 15.0, max: 80.0, value: 44.0, step: 1.0, label: "زاوية الإطلاق (°)")
+power = viz.slider("power", min: 9.0, max: 24.0, value: 16.5, step: 0.5, label: "قوة الإطلاق (m/s)")
+fireTap = viz.pressed("fire", label: "إطلاق قذيفة")
+resetTap = viz.pressed("reset", label: "إعادة بناء المشهد")
+
+st = viz.store(inited: false, lastMode: "", shotCount: 0, hitCount: 0, lastTaps: 0)
+
+var effG = gravityVal
+if mode == "انعدام الجاذبية":
+  effG = 0.0
+needReset = (st.inited != true) or (st.lastMode != mode) or resetTap
+
+w = physics.world("physics_lab", gravity: [0.0, -effG, 0.0], damping: 0.997, substeps: 4, bounds: [-11.5, 11.5, 0.0, 14.5], reset: needReset)
+w.setGravity([0.0, -effG, 0.0])
+
+if needReset:
+  st.inited = true
+  st.lastMode = mode
+  st.shotCount = 0
+  st.hitCount = 0
+  # Ground floor platform
+  w.box("floor", pos: [0.0, 0.35, 0.0], size: [23.0, 0.7, 2.0], fixed: true, restitution: 0.62, friction: 0.45, color: "#1E293B", tag: "floor")
+  if mode == "مدفع المقذوفات":
+    # Build a 3-column × 4-row target tower on the right
+    cols = ["#F59E0B", "#FB923C", "#F97316", "#EF4444"]
+    var row = 0
+    while row < 4:
+      var col = 0
+      while col < 3:
+        bx = 4.2 + col * 1.45
+        by = 1.35 + row * 1.35
+        w.box("blk_{row}_{col}", pos: [bx, by, 0.0], size: [1.18, 1.18, 1.0], mass: 1.2, restitution: 0.42, friction: 0.55, color: cols[row % cols.length], tag: "target")
+        col += 1
+      row += 1
+    # Crown orb on top of the tower
+    w.sphere("crown", pos: [5.65, 6.9, 0.0], radius: 0.62, mass: 0.9, restitution: 0.85, color: "#38BDF8", tag: "target")
+  else if mode == "اصطدام الكرات":
+    # Newton's cradle / billiard pyramid of colorful elastic spheres
+    colors = ["#38BDF8", "#A855F7", "#F43F5E", "#10B981", "#F59E0B", "#EC4899"]
+    var idx = 0
+    var r = 0
+    while r < 3:
+      var c = 0
+      while c <= r:
+        sx = 3.5 + r * 1.35
+        sy = 2.0 + c * 1.45
+        w.sphere("orb_{idx}", pos: [sx, sy, 0.0], radius: 0.62, mass: 1.0, restitution: 0.92, color: colors[idx % colors.length], tag: "target")
+        idx += 1
+        c += 1
+      r += 1
+  else:
+    # Zero-gravity floating orbital clusters
+    colors = ["#38BDF8", "#818CF8", "#34D399", "#FBBF24", "#FB7185"]
+    var k = 0
+    while k < 7:
+      ang = k * 2.0 * math.pi / 7.0
+      w.sphere("zg_{k}", pos: [2.5 + 3.2 * math.cos(ang), 7.2 + 2.8 * math.sin(ang), 0.0], radius: 0.65, mass: 1.1, restitution: 0.96, color: colors[k % colors.length], tag: "target")
+      w.setVel("zg_{k}", [-1.2 * math.sin(ang), 1.2 * math.cos(ang), 0.0])
+      k += 1
+
+# Cannon origin & velocity vector
+rad = angleDeg * math.pi / 180.0
+cannonX = -9.0
+cannonY = 1.65
+muzzleX = cannonX + 1.55 * math.cos(rad)
+muzzleY = cannonY + 1.55 * math.sin(rad)
+vx0 = power * math.cos(rad)
+vy0 = power * math.sin(rad)
+
+# Direct touch on canvas also fires toward tapped angle!
+ptr = viz.pointer()
+tapNow = ptr.taps > st.lastTaps
+st.lastTaps = ptr.taps
+
+if fireTap or tapNow:
+  sc = st.shotCount + 1
+  st.shotCount = sc
+  bid = "proj_{sc % 10}"
+  var fx = vx0
+  var fy = vy0
+  if tapNow and not fireTap:
+    dx = ptr.tapX - cannonX
+    dy = ptr.tapY - cannonY
+    dLen = math.max(0.5, math.sqrt(dx * dx + dy * dy))
+    fx = (dx / dLen) * power
+    fy = (dy / dLen) * power
+  w.sphere(bid, pos: [muzzleX, muzzleY, 0.0], radius: 0.48, mass: 2.2, restitution: 0.72, color: "#22D3EE", tag: "projectile")
+  w.setVel(bid, [fx, fy, 0.0])
+  audio.sfx("launch", volume: 0.55, pitch: 1.05)
+
+dt = math.min(0.033, math.max(0.008, viz.dt()))
+hits = w.step(dt)
+
+# Collision sound feedback on energetic hits
+if hits.length > 0:
+  st.hitCount = st.hitCount + hits.length
+  h0 = hits[0]
+  imp = (h0.impact ?? 0.0) * 1.0
+  if imp > 2.2:
+    pitch = math.min(2.0, math.max(0.65, 0.75 + imp * 0.07))
+    audio.sfx("brick", volume: math.min(0.65, imp * 0.06), pitch: pitch)
+
+# Compute live ballistic trajectory preview
+arcPts = physics.ballisticArc([muzzleX, muzzleY, 0.0], [vx0, vy0, 0.0], gravity: [0.0, -effG, 0.0], steps: 26, dt: 0.075)
+var preview2d: List = []
+for pt in arcPts:
+  if pt[1] >= 0.7 and pt[0] <= 11.4 and pt[1] <= 14.3:
+    preview2d.add([pt[0], pt[1]])
+
+scn = viz.scene("مختبر الفيزياء والمقذوفات", preset: "dark", fps: 60, bounds: [-11.5, 11.5, 0.0, 14.5], grid: true, axes: false, touch: true)
+
+# Ballistic preview curve
+if preview2d.length >= 2:
+  scn.curve("arc", preview2d, color: "#38BDF8", strokeWidth: 2.4, glow: true, showHead: true)
+
+# Cannon pedestal & barrel
+scn.rect("base", -9.9, 0.7, 1.8, 0.95, radius: 0.2, fill: "#334155", stroke: "#64748B", strokeWidth: 2.0)
+scn.segment("barrel", [cannonX, cannonY], [muzzleX, muzzleY], color: "#F97316", strokeWidth: 9.0)
+scn.circle("pivot", [cannonX, cannonY], 0.45, fill: "#F59E0B", stroke: "#FEF3C7", strokeWidth: 2.0, glow: true)
+
+# Render all live rigid bodies natively via scene.syncPhysics
+scn.syncPhysics(w, glowTags: ["projectile", "target"], gloss: true, dropShadow: true)
+
+# Telemetry readouts
+shotsNow = st.shotCount
+hitsNow = st.hitCount
+bCount = w.count()
+scn.readout("التجربة", mode, color: "#F97316")
+scn.readout("القذائف", "{shotsNow}", color: "#22D3EE")
+scn.readout("التصادمات", "{hitsNow}", color: "#F59E0B")
+scn.readout("الأجسام", "{bCount}", color: "#34D399")
+scn.label("hint", [0.0, 13.7], "المس الشاشة للتصويب والإطلاق المباشر أو اضغط زر الإطلاق", color: "#CBD5E1")
+
+scn.render()

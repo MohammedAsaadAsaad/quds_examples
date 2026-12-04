@@ -1,0 +1,181 @@
+# استوديو الإيقاع والموسيقى — عرض حي لـ quds:audio + quds:viz + quds:math
+use quds:audio as audio
+use quds:viz as viz
+use quds:math as math
+
+preset = viz.select("preset", ["مقام حجاز", "إيقاع إلكتروني", "أجواء هادئة"], value: "مقام حجاز", label: "النمط الموسيقي")
+bpm = viz.slider("bpm", min: 70.0, max: 160.0, value: 112.0, step: 2.0, label: "السرعة (BPM)")
+waveType = viz.select("wave", ["sine", "triangle", "square", "saw"], value: "triangle", label: "شكل الموجة")
+playing = viz.toggle("playing", value: true, label: "تشغيل التسلسل")
+chordBtn = viz.pressed("chord", label: "عزف وتر متناغم")
+
+st = viz.store(inited: false, lastPreset: "", step: 0, accum: 0.0, lastTaps: 0, energy: 0.35, lastFreq: 293.66, grid: [])
+
+_presetGrid(name: String) -> List:
+  if name == "إيقاع إلكتروني":
+    return [1, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0]
+  if name == "أجواء هادئة":
+    return [1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0]
+  # مقام حجاز افتراضي (D Hijaz: D, Eb, F#, G, A, Bb, C, D)
+  return [1, 0, 1, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0]
+
+if (st.inited != true) or (st.lastPreset != preset):
+  st.inited = true
+  st.lastPreset = preset
+  st.grid = _presetGrid(preset)
+  st.step = 0
+  st.accum = 0.0
+
+var grid = st.grid
+
+# Play harmonic chord on demand
+if chordBtn:
+  audio.tone(293.66, ms: 340, wave: waveType, volume: 0.42)
+  audio.tone(369.99, ms: 360, wave: waveType, volume: 0.36)
+  audio.tone(440.00, ms: 380, wave: waveType, volume: 0.34)
+  st.energy = 1.0
+  st.lastFreq = 440.0
+
+# Interactive touch on the 8x4 step pad matrix
+ptr = viz.pointer()
+tapNow = ptr.taps > st.lastTaps
+st.lastTaps = ptr.taps
+
+padLeft = -8.0
+padBottom = 1.0
+cellW = 2.0
+cellH = 1.85
+
+if tapNow:
+  tx = ptr.tapX
+  ty = ptr.tapY
+  col = ((tx - padLeft) / cellW).floor()
+  row = ((ty - padBottom) / cellH).floor()
+  if col >= 0 and col < 8 and row >= 0 and row < 4:
+    idx = row * 8 + col
+    curVal = grid[idx]
+    var nextVal = 1
+    if curVal == 1:
+      nextVal = 0
+    var updated: List = []
+    var k = 0
+    while k < grid.length:
+      if k == idx:
+        updated.add(nextVal)
+      else:
+        updated.add(grid[k])
+      k += 1
+    st.grid = updated
+    grid = updated
+    var sfxName = "paddle"
+    if nextVal == 1:
+      sfxName = "click"
+    audio.sfx(sfxName, volume: 0.45, pitch: 0.9 + row * 0.25)
+
+# Sequencer clock advance
+dt = math.min(0.05, math.max(0.008, viz.dt()))
+stepDur = 60.0 / (bpm * 2.0)
+var energy = (st.energy * 1.0) * math.max(0.75, 1.0 - dt * 3.5)
+
+leadNotes = [293.66, 311.13, 369.99, 392.00, 440.00, 466.16, 523.25, 587.33]
+bassNotes = [146.83, 146.83, 155.56, 146.83, 196.00, 220.00, 155.56, 146.83]
+
+if playing:
+  var acc = (st.accum * 1.0) + dt
+  if acc >= stepDur:
+    acc = acc - stepDur
+    curStep = (st.step + 1) % 8
+    st.step = curStep
+    # Row 0: Kick / Bass drum
+    if grid[curStep] == 1:
+      audio.tone(72.0, ms: 95, wave: "sine", volume: 0.55)
+      audio.sfx("paddle", volume: 0.35, pitch: 0.7)
+      energy = 1.0
+    # Row 1: Snare / Percussion
+    if grid[8 + curStep] == 1:
+      audio.sfx("click", volume: 0.42, pitch: 1.35)
+      energy = math.max(energy, 0.85)
+    # Row 2: Bass Synth
+    if grid[16 + curStep] == 1:
+      bf = bassNotes[curStep]
+      audio.tone(bf, ms: 165, wave: "triangle", volume: 0.45)
+      st.lastFreq = bf
+      energy = math.max(energy, 0.8)
+    # Row 3: Hijaz Lead Synth
+    if grid[24 + curStep] == 1:
+      lf = leadNotes[curStep]
+      audio.tone(lf, ms: 190, wave: waveType, volume: 0.48)
+      st.lastFreq = lf
+      energy = 1.0
+  st.accum = acc
+
+st.energy = energy
+activeStep = st.step
+lastF = st.lastFreq * 1.0
+tNow = viz.time()
+
+# Render Neon Synth Studio Deck
+scn = viz.scene("استوديو الإيقاع والموسيقى", preset: "neon", fps: 60, bounds: [-9.2, 9.2, -0.4, 12.6], grid: false, axes: false, touch: true)
+
+# Oscilloscope Display Panel (top)
+scn.rect("scope_bg", -8.4, 8.9, 16.8, 3.0, radius: 0.35, fill: "#0F172A", stroke: "#6366F1", strokeWidth: 2.0, glow: true)
+var wavePts: List = []
+var wi = 0
+while wi <= 48:
+  u = wi / 48.0
+  wx = -8.0 + u * 16.0
+  amp = 0.25 + energy * 0.95
+  freqScale = 2.0 + (lastF / 220.0) * 3.0
+  wy = 10.4 + amp * math.sin(u * freqScale * math.pi * 2.0 + tNow * 9.0) * math.cos(u * math.pi - math.pi * 0.5)
+  wavePts.add([wx, wy])
+  wi += 1
+scn.curve("scope_wave", wavePts, color: "#E879F9", strokeWidth: 3.0, glow: true)
+scn.label("scope_lbl", [0.0, 12.2], "راسم الذبذبات الحي · المس المربعات لتشغيل أو إيقاف النغمات", color: "#E2E8F0")
+
+# Step playhead column highlight
+hlX = padLeft + activeStep * cellW
+scn.rect("playhead", hlX + 0.08, padBottom - 0.12, cellW - 0.16, 4.0 * cellH + 0.24, radius: 0.22, fill: "#FFFFFF18", stroke: "#38BDF8", strokeWidth: 2.0, glow: true)
+
+# Draw 4 x 8 interactive glowing pads
+rowColors = ["#F43F5E", "#F59E0B", "#10B981", "#A855F7"]
+rowNames = ["طبلة", "إيقاع", "جهير", "لحن"]
+var r = 0
+while r < 4:
+  ry = padBottom + r * cellH
+  scn.label("rl_{r}", [-8.65, ry + cellH * 0.5], rowNames[r], color: rowColors[r])
+  var c = 0
+  while c < 8:
+    cx = padLeft + c * cellW
+    isOn = grid[r * 8 + c] == 1
+    isHit = isOn and (c == activeStep) and playing
+    var fillCol = "#1E293B"
+    var strokeCol = "#334155"
+    var sw = 1.5
+    if isOn:
+      fillCol = rowColors[r]
+      strokeCol = rowColors[r]
+    if isHit:
+      fillCol = "#FFFFFF"
+      sw = 2.8
+    scn.rect("p_{r}_{c}", cx + 0.18, ry + 0.18, cellW - 0.36, cellH - 0.36, radius: 0.24, fill: fillCol, stroke: strokeCol, strokeWidth: sw, glow: isOn)
+    c += 1
+  r += 1
+
+# Step numbers along bottom
+var sIdx = 0
+while sIdx < 8:
+  sx = padLeft + sIdx * cellW + cellW * 0.5
+  var stepCol = "#64748B"
+  if sIdx == activeStep:
+    stepCol = "#38BDF8"
+  scn.label("sn_{sIdx}", [sx, 0.35], "{sIdx + 1}", color: stepCol)
+  sIdx += 1
+
+freqRounded = lastF.round()
+bpmRounded = bpm.round()
+scn.readout("المقام", preset, color: "#A855F7")
+scn.readout("السرعة", "{bpmRounded} BPM", color: "#38BDF8")
+scn.readout("الموجة", waveType, color: "#10B981")
+scn.readout("التردد", "{freqRounded} Hz", color: "#F59E0B")
+
+scn.render()

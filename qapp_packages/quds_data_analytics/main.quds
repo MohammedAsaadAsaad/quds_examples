@@ -1,0 +1,208 @@
+# مرصد البيانات والإحصاء — تطبيق قِيادي يعرض quds:data + ui.canvas + quds:storage + quds:math
+use quds:ui as ui
+use quds:data as data
+use quds:math as math
+use quds:storage as storage
+
+_pair(k1: String, v1: dynamic, k2: String, v2: dynamic) -> Map:
+  m = Map()
+  m[k1] = v1
+  m[k2] = v2
+  return m
+
+_fmt(v: dynamic) -> String:
+  n = (v ?? 0.0) * 1.0
+  r = (n * 100.0).round() / 100.0
+  return "{r}"
+
+_presetValues(ds: String) -> List:
+  if ds == "grades":
+    return [68.0, 74.0, 79.0, 76.0, 84.0, 88.0, 86.0, 92.0, 95.0, 97.0]
+  if ds == "solar":
+    return [12.0, 28.0, 49.0, 72.0, 88.0, 96.0, 91.0, 76.0, 52.0, 24.0]
+  return [42.0, 48.0, 55.0, 51.0, 64.0, 71.0, 69.0, 82.0, 89.0, 96.0]
+
+_datasetTitle(ds: String) -> String:
+  if ds == "grades":
+    return "درجات المختبر العلمي"
+  if ds == "solar":
+    return "إنتاج الطاقة الشمسية (kWh)"
+  return "المبيعات الشهرية (ألف $)"
+
+_ensure(st: Map) -> Map:
+  if st["ready"] == true:
+    return st
+  st["ready"] = true
+  savedDs = storage.get("ds", "sales")
+  st["ds"] = "{savedDs}"
+  st["tab"] = "chart"
+  st["showTrend"] = true
+  st["showMa"] = true
+  st["newVal"] = "78"
+  rawList = storage.get("vals_{savedDs}", null)
+  if (rawList is List) and (rawList.length >= 2):
+    st["vals"] = rawList
+  else:
+    st["vals"] = _presetValues("{savedDs}")
+  return st
+
+_buildTable(vals: List) -> dynamic:
+  var rows: List = []
+  var i = 0
+  while i < vals.length:
+    y = (vals[i] ?? 0.0) * 1.0
+    rows.add([i + 1.0, y])
+    i += 1
+  return data.table(["x", "y"], rows)
+
+_chartShapes(vals: List, reg: Map, ma: List, showTrend: bool, showMa: bool) -> List:
+  var shapes: List = []
+  var rawPts: List = []
+  var i = 0
+  while i < vals.length:
+    x = i + 1.0
+    y = (vals[i] ?? 0.0) * 1.0
+    rawPts.add([x, y])
+    shapes.add(ui.drawLine(x1: x, y1: 0.0, x2: x, y2: y, color: "#93C5FD", strokeWidth: 8.0))
+    shapes.add(ui.drawCircle(cx: x, cy: y, pixelRadius: 5.5, color: "#1D4ED8", fill: "#2563EB"))
+    i += 1
+  shapes.add(ui.drawPolyline(points: rawPts, color: "#1D4ED8", strokeWidth: 2.6, label: "القيم"))
+
+  if showTrend and vals.length >= 2:
+    slope = (reg["slope"] ?? 0.0) * 1.0
+    ic = (reg["intercept"] ?? 0.0) * 1.0
+    xEnd = vals.length * 1.0
+    shapes.add(ui.drawLine(x1: 1.0, y1: slope + ic, x2: xEnd, y2: slope * xEnd + ic, color: "#DC2626", strokeWidth: 2.4, dashed: true))
+
+  if showMa and ma.length >= 2:
+    var maPts: List = []
+    var j = 0
+    while j < ma.length:
+      mv = ma[j]
+      if mv != null:
+        maPts.add([j + 1.0, mv * 1.0])
+      j += 1
+    if maPts.length >= 2:
+      shapes.add(ui.drawPolyline(points: maPts, color: "#059669", strokeWidth: 2.5, label: "المتوسط المتحرك"))
+  return shapes
+
+_kpiCard(title: String, val: String, tone: String) -> Map:
+  return ui.card(title: title, subtitle: val, tone: tone)
+
+render(st: Map) -> Map:
+  _ensure(st)
+  rawDs = st["ds"] ?? "sales"
+  ds = "{rawDs}"
+  rawTab = st["tab"] ?? "chart"
+  tab = "{rawTab}"
+  rawNew = st["newVal"] ?? ""
+  newValStr = "{rawNew}"
+  showTrend = st["showTrend"] == true
+  showMa = st["showMa"] == true
+  vals = st["vals"]
+  tbl = _buildTable(vals)
+  stats = tbl.describe("y")
+  reg = tbl.linearRegression("x", "y")
+  ma = tbl.movingAverage("y", 3)
+  fft = data.fftMagnitude(vals)
+  var peakFft = 0.0
+  var fi = 1
+  while fi < fft.length:
+    fv = (fft[fi] ?? 0.0) * 1.0
+    if fv > peakFft:
+      peakFft = fv
+    fi += 1
+
+  maxY = math.max(10.0, ((stats["max"] ?? 100.0) * 1.0) * 1.18)
+  xMax = math.max(5.0, (vals.length * 1.0) + 0.8)
+
+  dsBar = ui.row(gap: 6.0, wrap: true, children: [ui.chip(label: "المبيعات", selected: ds == "sales", onTap: "ds:sales"), ui.chip(label: "الدرجات", selected: ds == "grades", onTap: "ds:grades"), ui.chip(label: "الطاقة الشمسية", selected: ds == "solar", onTap: "ds:solar"), ui.chip(label: "إعادة الضبط", onTap: "reset")])
+
+  tabBar = ui.box(bg: "#FFFFFF", borderColor: "#E2E8F0", borderWidth: 1.0, px: 10.0, py: 6.0, child: ui.row(gap: 6.0, children: [ui.expanded(child: ui.button(label: "الرسم التفاعلي", primary: tab == "chart", onTap: "tab:chart")), ui.expanded(child: ui.button(label: "الإحصاء والانحدار", primary: tab == "stats", onTap: "tab:stats")), ui.expanded(child: ui.button(label: "البيانات ({vals.length})", primary: tab == "data", onTap: "tab:data"))]))
+
+  r2Str = _fmt(reg["r2"])
+  slopeStr = _fmt(reg["slope"])
+  icStr = _fmt(reg["intercept"])
+  countVal = stats["count"] ?? 0
+  meanStr = _fmt(stats["mean"])
+  medStr = _fmt(stats["median"])
+  stdStr = _fmt(stats["std"])
+  minStr = _fmt(stats["min"])
+  maxStr = _fmt(stats["max"])
+  peakStr = _fmt(peakFft)
+  var bodyCol: Map = Map()
+  if tab == "chart":
+    toggles = ui.row(gap: 8.0, wrap: true, children: [ui.chip(label: "خط الانحدار R²={r2Str}", selected: showTrend, onTap: "toggle_trend"), ui.chip(label: "المتوسط المتحرك (3)", selected: showMa, onTap: "toggle_ma")])
+    leg = [_pair("label", "البيانات الفعلية", "color", "#1D4ED8"), _pair("label", "الانحدار الخطي", "color", "#DC2626"), _pair("label", "متوسط متحرك", "color", "#059669")]
+    canvas = ui.canvas(key: "data_chart", height: 320.0, xMin: 0.2, xMax: xMax, yMin: 0.0, yMax: maxY, shapes: _chartShapes(vals, reg, ma, showTrend, showMa), legend: leg)
+    quickRow = ui.row(gap: 8.0, children: [ui.expanded(child: _kpiCard("المتوسط", meanStr, "accent")), ui.expanded(child: _kpiCard("الوسيط", medStr, "info")), ui.expanded(child: _kpiCard("الميل (Slope)", slopeStr, "success"))])
+    bodyCol = ui.column(gap: 10.0, padding: 14.0, scroll: true, children: [ui.banner(title: _datasetTitle(ds), subtitle: "تحليل حي عبر quds:data · اسحب أو كبّر الرسم البياني", tone: "accent"), dsBar, toggles, ui.card(title: "المخطط التفاعلي (ui.canvas)", body: canvas), quickRow])
+  else if tab == "stats":
+    r1 = ui.row(gap: 8.0, children: [ui.expanded(child: _kpiCard("العدد (n)", "{countVal}", "info")), ui.expanded(child: _kpiCard("المتوسط (Mean)", meanStr, "accent"))])
+    r2 = ui.row(gap: 8.0, children: [ui.expanded(child: _kpiCard("الوسيط (Median)", medStr, "success")), ui.expanded(child: _kpiCard("الانحراف المعياري", stdStr, "warning"))])
+    r3 = ui.row(gap: 8.0, children: [ui.expanded(child: _kpiCard("الأدنى (Min)", minStr, "neutral")), ui.expanded(child: _kpiCard("الأعلى (Max)", maxStr, "neutral"))])
+    regCard = ui.card(title: "معادلة الانحدار الخطي (Linear Regression)", subtitle: "y = {slopeStr}·x + {icStr}   |   R² = {r2Str}", tone: "accent")
+    fftCard = ui.card(title: "التحليل الطيفي (FFT Magnitude)", subtitle: "أعلى سعة ترددية غير صفرية: {peakStr} · عدد العينات: {fft.length}", tone: "info")
+    bodyCol = ui.column(gap: 10.0, padding: 14.0, scroll: true, children: [dsBar, r1, r2, r3, regCard, fftCard])
+  else:
+    addRow = ui.row(gap: 8.0, children: [ui.expanded(child: ui.textField(key: "val_in", value: newValStr, label: "قيمة رقمية جديدة", onChanged: "set_val")), ui.button(label: "+ إضافة نقطة", primary: true, onTap: "add_val")])
+    var rowItems: List = []
+    var k = 0
+    while k < vals.length:
+      vStr = _fmt(vals[k])
+      rowItems.add(ui.card(title: "نقطة #{k + 1}", subtitle: "القيمة: {vStr}", trailing: ui.button(label: "حذف", outlined: true, onTap: "del:{k}")))
+      k += 1
+    bodyCol = ui.column(gap: 10.0, padding: 14.0, scroll: true, children: [dsBar, ui.card(title: "إضافة بيانات جديدة (تحفظ تلقائياً)", body: addRow), ui.column(gap: 6.0, children: rowItems)])
+
+  return ui.page(title: "مرصد البيانات والإحصاء", theme: "light", rtl: true, bg: "#F4F7FC", bottomBar: tabBar, body: ui.transition(routeKey: tab, preset: "fadeThrough", child: bodyCol))
+
+onAction(action: String, st: Map, payload: Map) -> Map:
+  _ensure(st)
+  rawDs = st["ds"] ?? "sales"
+  ds = "{rawDs}"
+  if action.startsWith("tab:"):
+    st["tab"] = action.substring(4)
+  else if action.startsWith("ds:"):
+    nextDs = action.substring(3)
+    st["ds"] = nextDs
+    storage.set("ds", nextDs)
+    saved = storage.get("vals_{nextDs}", null)
+    if (saved is List) and (saved.length >= 2):
+      st["vals"] = saved
+    else:
+      st["vals"] = _presetValues(nextDs)
+  else if action == "toggle_trend":
+    st["showTrend"] = not (st["showTrend"] == true)
+  else if action == "toggle_ma":
+    st["showMa"] = not (st["showMa"] == true)
+  else if action == "set_val":
+    rv = payload["value"] ?? ""
+    st["newVal"] = "{rv}"
+  else if action == "add_val":
+    rawInput = st["newVal"] ?? ""
+    rawTxt = "{rawInput}".trim()
+    parsed = double.tryParse(rawTxt)
+    if parsed != null:
+      var next: List = []
+      for v in st["vals"]:
+        next.add(v)
+      next.add(parsed)
+      st["vals"] = next
+      storage.set("vals_{ds}", next)
+  else if action.startsWith("del:"):
+    idx = int.tryParse(action.substring(4)) ?? -1
+    cur = st["vals"]
+    if idx >= 0 and idx < cur.length and cur.length > 2:
+      var next: List = []
+      var i = 0
+      while i < cur.length:
+        if i != idx:
+          next.add(cur[i])
+        i += 1
+      st["vals"] = next
+      storage.set("vals_{ds}", next)
+  else if action == "reset":
+    fresh = _presetValues(ds)
+    st["vals"] = fresh
+    storage.set("vals_{ds}", fresh)
+  return st

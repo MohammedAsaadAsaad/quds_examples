@@ -14,6 +14,7 @@
   "supportedPlatforms": ["all"],
   "compactControls": false,
   "iconPath": "assets/icon.png",
+  "tags": ["إنتاجية", "أعمال", "واجهات", "متعدد-الشاشات"],
   "compatibility": {
     "minRuntime": "1.2.0",
     "maxRuntime": "<2.0.0",

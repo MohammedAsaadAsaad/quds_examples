@@ -14,6 +14,7 @@
   "supportedPlatforms": ["all"],
   "compactControls": false,
   "iconPath": "assets/icon.png",
+  "tags": ["ملفات", "ملاحظات", "إنتاجية", "أدوات"],
   "compatibility": {
     "minRuntime": "1.2.0",
     "maxRuntime": "<2.0.0",

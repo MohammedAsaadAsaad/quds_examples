@@ -1,0 +1,178 @@
+# واجهة التحكم لحزمة مجدول المهام الخلفي (Quds Task Daemon) — متجاوبة للجوال والديسكتوب عبر quds:ui
+use quds:ui as ui
+use quds:runtime as runtime
+use quds:storage as storage
+
+render(data: Map) -> Map:
+  isAr = data["ar"] != false
+  isDesktop = data["_isDesktop"] == true
+  hasBg = runtime.hasPermission("background")
+  hasAuto = runtime.hasPermission("autostart")
+  svcAlive = runtime.serviceRunning()
+  workerName = runtime.env("WORKER_NAME", "العقدة الرئيسية")
+  envProfile = runtime.env("ENV_PROFILE", "production")
+  intervalSec = runtime.env("INTERVAL_SEC", "2")
+  instName = runtime.instanceName()
+  instId = runtime.instanceId()
+
+  var statusMap = Map()
+  rawSvc = data["svcData"]
+  if rawSvc != null:
+    statusMap = rawSvc
+  ticks = statusMap["ticks"] ?? 0
+  completed = statusMap["completed"] ?? storage.get("daemon_completed", 0)
+  pending = statusMap["pending"] ?? 0
+  draftJob = "{data["draftJob"] ?? ""}"
+  notice = "{data["notice"] ?? ""}"
+
+  var bodyNodes: List = []
+
+  # 1. Hero Banner with Live Service State & Container ENV Identity
+  svcTone = if svcAlive: "success" else: "warning"
+  heroSub = if svcAlive: (if isAr: "الخدمة نشطة في الخلفية · {workerName} ({envProfile}) · كل {intervalSec}ث" else: "Service active in background · {workerName} ({envProfile}) · every {intervalSec}s") else: (if isAr: "الخدمة متوقفة · {workerName} ({envProfile})" else: "Service stopped · {workerName} ({envProfile})")
+  bodyNodes.add(
+    ui.banner(
+      title: if isAr: "مجدول المهام الخلفي · {instName}" else: "Quds Task Daemon · {instName}",
+      subtitle: heroSub,
+      tone: svcTone,
+      icon: "sparkle"
+    )
+  )
+
+  # Container identity chips
+  bodyNodes.add(
+    ui.row(gap: 6.0, wrap: true, children: [
+      ui.chip(label: "ID: {instId}", selected: false),
+      ui.chip(label: "ENV: {envProfile}", selected: true),
+      ui.badge(label: if svcAlive: (if isAr: "الخدمة نشطة" else: "Active") else: (if isAr: "متوقفة" else: "Stopped"), tone: svcTone)
+    ])
+  )
+
+  # 2. Host-Trusted Permission Advisory Card (App only informs & asks Host!)
+  if not hasBg or not hasAuto:
+    var permButtons: List = []
+    if not hasBg:
+      permButtons.add(ui.button(label: if isAr: "طلب صلاحية الخلفية من المشغّل" else: "Request Background Permission", icon: "shield", primary: true, onTap: "req_bg"))
+    if not hasAuto:
+      permButtons.add(ui.button(label: if isAr: "طلب صلاحية بدء التشغيل من المشغّل" else: "Request Auto-Start Permission", icon: "power", primary: true, onTap: "req_auto"))
+    bodyNodes.add(
+      ui.card(
+        title: if isAr: "ضبط الصلاحيات عبر مشغّل قدس الموثوق" else: "Host Permissions Setup Recommended",
+        subtitle: if isAr: "لضمان عمل الخدمة تلقائياً في الخلفية وعند بدء النظام، اطلب تفعيل الصلاحية من نافذة المشغّل الرسمية:" else: "To run tasks reliably in the background and on boot, request permission via Quds Player's official prompt:",
+        body: ui.row(gap: 8.0, wrap: true, children: permButtons)
+      )
+    )
+
+  if notice.isNotEmpty:
+    bodyNodes.add(
+      ui.banner(title: notice, subtitle: if isAr: "تحديث فوري عبر quds:runtime IPC" else: "Live update via quds:runtime IPC", tone: "info", icon: "check")
+    )
+
+  # 3. Live Telemetry KPIs
+  k0 = ui.metric(label: if isAr: "نبضات الخدمة" else: "Service Ticks", value: "{ticks}", delta: "LIVE", tone: "info")
+  k1 = ui.metric(label: if isAr: "مهام منجزة" else: "Completed", value: "{completed}", delta: "DONE", tone: "success")
+  k2 = ui.metric(label: if isAr: "في الطابور" else: "Pending", value: "{pending}", delta: "QUEUE", tone: "warning")
+  k3 = ui.metric(label: if isAr: "بدء التشغيل" else: "Auto-Start", value: if hasAuto: (if isAr: "مفعّلة ✓" else: "Granted ✓") else: (if isAr: "غير مفعّلة" else: "Pending"), delta: if hasAuto: "ON" else: "OFF", tone: if hasAuto: "success" else: "danger")
+
+  if isDesktop:
+    bodyNodes.add(ui.row(gap: 10.0, children: [ui.expanded(child: k0), ui.expanded(child: k1), ui.expanded(child: k2), ui.expanded(child: k3)]))
+  else:
+    bodyNodes.add(ui.grid(columns: 2, gap: 10.0, children: [k0, k1, k2, k3]))
+
+  # 4. Live IPC Command Console
+  ipcBody = ui.column(gap: 10.0, children: [
+    ui.textField(label: if isAr: "اسم المهمة الجديدة" else: "New Background Job", hint: if isAr: "مثال: نسخ احتياطي لقاعدة البيانات" else: "e.g. Database snapshot sync", value: draftJob, onChanged: "draft_changed"),
+    ui.row(gap: 8.0, wrap: true, children: [
+      ui.button(label: if isAr: "إرسال للخدمة" else: "Queue Job", icon: "add", primary: true, onTap: "add_job"),
+      ui.button(label: if isAr: "تنفيذ فوري" else: "Run Now", icon: "play", outlined: true, onTap: "run_now"),
+      ui.button(label: if isAr: "تحديث الحالة" else: "Sync Status", icon: "refresh", outlined: true, onTap: "sync_status")
+    ])
+  ])
+  bodyNodes.add(
+    ui.card(
+      title: if isAr: "التحكم الحي بالخدمة الخلفية (IPC)" else: "Live Background Service Control (IPC)",
+      subtitle: if isAr: "أوامر مباشرة تُرسل إلى service.quds المعزول دون إيقافه عند إغلاق الواجهة" else: "Direct IPC commands to isolated service.quds",
+      body: ipcBody
+    )
+  )
+
+  # 5. Service Execution Log
+  rawLogs = statusMap["logs"]
+  var logNodes: List = []
+  if rawLogs != null:
+    for item in rawLogs:
+      logNodes.add(ui.listTile(title: "{item}", subtitle: "service.quds · {workerName}", icon: "check"))
+  if logNodes.isEmpty:
+    logNodes.add(ui.text(if isAr: "اضغط «تحديث الحالة» لجلب أحدث نبضات وسجلات الخدمة الخلفية الحية." else: "Tap Sync Status to fetch live ticks and logs from the background service isolate.", size: 12.2, color: "#64748B"))
+
+  bodyNodes.add(
+    ui.card(
+      title: if isAr: "سجل تنفيذ الخدمة المعزولة" else: "Isolated Service Execution Log",
+      body: ui.column(gap: 6.0, children: logNodes)
+    )
+  )
+
+  pad = if isDesktop: 20.0 else: 14.0
+  return ui.page(
+    title: if isAr: "مجدول المهام الخلفي" else: "Quds Task Daemon",
+    theme: "light",
+    accent: "#0284C7",
+    rtl: isAr,
+    body: ui.column(gap: 12.0, padding: pad, scroll: true, children: bodyNodes)
+  )
+
+onAction(action: String, data: Map, payload: Map) async -> Map:
+  next = Map()
+  for k in data.keys:
+    next[k] = data[k]
+
+  if action == "draft_changed":
+    next["draftJob"] = "{payload["value"] ?? ""}"
+    return next
+
+  if action == "req_bg":
+    runtime.requestPermission("background", "تشغيل خدمة جدولة المهام بشكل مستمر في الخلفية حتى بعد إغلاق واجهة التحكم.")
+    next["notice"] = "تم إرسال طلب صلاحية الخلفية إلى مشغّل قدس الموثوق."
+    return next
+
+  if action == "req_auto":
+    runtime.requestPermission("autostart", "بدء مجدول المهام تلقائياً فور إقلاع الجهاز وتشغيل مشغّل قدس.")
+    next["notice"] = "تم إرسال طلب صلاحية التشغيل التلقائي إلى مشغّل قدس الموثوق."
+    return next
+
+  if action == "add_job":
+    jobName = "{next["draftJob"] ?? ""}".trim()
+    p = Map()
+    p["title"] = if jobName.isEmpty: "مهمة نسخ احتياطي سريعة" else: jobName
+    res = await runtime.serviceCall("add_job", p)
+    if res["ok"] == true:
+      next["draftJob"] = ""
+      next["notice"] = "تم إرسال المهمة بنجاح إلى الخدمة الخلفية عبر IPC!"
+      stRes = await runtime.serviceCall("status", Map())
+      if stRes["ok"] == true and stRes["data"] != null:
+        next["svcData"] = stRes["data"]
+    else:
+      next["notice"] = "الخدمة متوقفة حالياً — فعّل صلاحية الخلفية وشغّلها من مدير الخدمات."
+    return next
+
+  if action == "run_now":
+    res = await runtime.serviceCall("run_now", Map())
+    if res["ok"] == true:
+      next["notice"] = "تم تنفيذ جميع مهام الطابور فوراً داخل الخدمة الخلفية."
+      stRes = await runtime.serviceCall("status", Map())
+      if stRes["ok"] == true and stRes["data"] != null:
+        next["svcData"] = stRes["data"]
+    else:
+      next["notice"] = "الخدمة غير نشطة حالياً."
+    return next
+
+  if action == "sync_status":
+    stRes = await runtime.serviceCall("status", Map())
+    if stRes["ok"] == true and stRes["data"] != null:
+      next["svcData"] = stRes["data"]
+      next["notice"] = "تمت مزامنة الحالة الحية مع الخدمة الخلفية بنجاح."
+    else:
+      next["notice"] = "الخدمة الخلفية متوقفة حالياً — يمكنك تشغيلها من مدير الخدمات في المشغّل."
+    return next
+
+  return next

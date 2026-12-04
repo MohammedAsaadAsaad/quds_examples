@@ -1,0 +1,41 @@
+{
+  "id": "quds_task_daemon",
+  "name": "Quds Task Daemon",
+  "nameAr": "مجدول المهام الخلفي",
+  "version": "1.0.0",
+  "author": "Quds Language Team",
+  "description": "Hybrid background service & multi-instance control .qapp showcasing persistent service.quds isolate, live IPC via quds:runtime, Docker-style ENV isolation, and Host-trusted permission requests.",
+  "descriptionAr": "حزمة هجينة (خدمة خلفية + واجهة تحكم) تستعرض تشغيل service.quds في الخلفية، التواصل الحي عبر quds:runtime، تعدد النسخ المعزولة (Docker-style)، وطلب الصلاحيات الموثوقة من مشغّل قدس.",
+  "category": "app",
+  "accentColor": "#0284C7",
+  "entryPoint": "main.quds",
+  "mode": "hybrid",
+  "serviceEntry": "service.quds",
+  "autoStart": true,
+  "showInLauncher": true,
+  "multiInstance": true,
+  "restartPolicy": "onFailure",
+  "defaultEnv": {
+    "WORKER_NAME": "العقدة الرئيسية",
+    "ENV_PROFILE": "production",
+    "INTERVAL_SEC": "2"
+  },
+  "runtimeType": "ui",
+  "profile": "standard",
+  "supportedPlatforms": ["all"],
+  "compactControls": false,
+  "iconPath": "assets/icon.png",
+  "tags": ["خدمات", "خلفية", "نسخ-متعددة", "أتمتة"],
+  "compatibility": {
+    "minRuntime": "1.2.0",
+    "maxRuntime": "<2.0.0",
+    "languageSpec": "1.2",
+    "bytecodeAbi": 1
+  },
+  "requiredCapabilities": [
+    "quds:ui@1",
+    "quds:storage@1",
+    "quds:runtime@1"
+  ],
+  "optionalCapabilities": []
+}

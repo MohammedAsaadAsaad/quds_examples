@@ -1,0 +1,86 @@
+# الخدمة الخلفية المعزولة لحزمة مجدول المهام الخلفي (service.quds) — تعمل داخل Isolate مستقل
+use quds:runtime as runtime
+use quds:storage as storage
+
+var queue = []
+var logs = []
+var completedCount = 0
+
+_appendLog(msg: String) -> void:
+  logs.add(msg)
+  if logs.length > 20:
+    logs.removeAt(0)
+
+_saveState() -> void:
+  storage.set("daemon_completed", completedCount)
+  storage.set("daemon_queue_len", queue.length)
+  storage.set("daemon_worker", runtime.env("WORKER_NAME", "العقدة الرئيسية"))
+
+onServiceStart(ctx: Map) -> Map:
+  wName = runtime.env("WORKER_NAME", "العقدة الرئيسية")
+  savedDone = storage.get("daemon_completed", 0)
+  if savedDone is int:
+    completedCount = savedDone
+  if queue.isEmpty:
+    queue.add("فحص دوري للبيانات المحلية")
+    queue.add("تحديث مؤشر الأداء التلقائي")
+  _appendLog("بدأ تشغيل الخدمة الخلفية: {wName}")
+  _saveState()
+  return ctx
+
+onServiceTick(ctx: Map) -> Map:
+  tickNum = ctx["_tick"]
+  if queue.isNotEmpty:
+    taskTitle = "{queue[0]}"
+    queue.removeAt(0)
+    completedCount += 1
+    _appendLog("[نبضة #{tickNum}] أُنجزت المهمة: {taskTitle}")
+    _saveState()
+  return ctx
+
+onServiceCommand(cmd: String, payload: Map, ctx: Map) -> Map:
+  out = Map()
+  wName = runtime.env("WORKER_NAME", "العقدة الرئيسية")
+  profile = runtime.env("ENV_PROFILE", "production")
+  if cmd == "add_job":
+    rawTitle = "{payload["title"] ?? ""}".trim()
+    jobTitle = if rawTitle.isEmpty: "مهمة مجدولة #{completedCount + queue.length + 1}" else: rawTitle
+    queue.add(jobTitle)
+    _appendLog("أُضيفت للطابور: {jobTitle}")
+    _saveState()
+    out["added"] = jobTitle
+    out["pending"] = queue.length
+    out["completed"] = completedCount
+    return out
+  if cmd == "run_now":
+    var ran = 0
+    while queue.isNotEmpty:
+      job = "{queue[0]}"
+      queue.removeAt(0)
+      completedCount += 1
+      ran += 1
+      _appendLog("[تنفيذ فوري] أُنجزت: {job}")
+    _saveState()
+    out["ran"] = ran
+    out["completed"] = completedCount
+    out["pending"] = queue.length
+    return out
+  if cmd == "status":
+    out["worker"] = wName
+    out["profile"] = profile
+    out["interval"] = runtime.env("INTERVAL_SEC", "2")
+    out["instanceId"] = runtime.instanceId()
+    out["instanceName"] = runtime.instanceName()
+    out["ticks"] = ctx["_tick"]
+    out["completed"] = completedCount
+    out["pending"] = queue.length
+    out["queue"] = queue
+    out["logs"] = logs
+    return out
+  out["error"] = "Unknown command: {cmd}"
+  return out
+
+onServiceStop(ctx: Map) -> Map:
+  _appendLog("تم إيقاف الخدمة الخلفية بأمان")
+  _saveState()
+  return ctx

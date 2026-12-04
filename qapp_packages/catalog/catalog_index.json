@@ -1,8 +1,8 @@
 {
-  "catalogVersion": "2.1.0",
+  "catalogVersion": "2.2.0",
   "languageSpec": "1.2",
-  "totalPackages": 12,
-  "curatedSuite": "Flagship 12 v2.1 — Bright Vector Icons, Full Multi-Screen Products & Embedded Sprites",
+  "totalPackages": 13,
+  "curatedSuite": "Flagship 13 v2.2 — Includes Hybrid Background Service & Multi-Instance Daemon (quds_task_daemon)",
   "packages": [
     {
       "id": "quds_data_analytics",
@@ -313,6 +313,36 @@
       ],
       "sizeBytes": 147268,
       "sha256": "04f9aa74dc638ed1aa5307256c74f65c21b23cd4fbd37aa6ae350b7d697b3d68",
+      "hasIcon": true,
+      "signed": true
+    },
+    {
+      "id": "quds_task_daemon",
+      "name": "Quds Task Daemon",
+      "nameAr": "مجدول المهام الخلفي",
+      "description": "Hybrid background service & multi-instance control .qapp showcasing persistent service.quds isolate, live IPC via quds:runtime, Docker-style ENV isolation, and Host-trusted permission requests.",
+      "descriptionAr": "حزمة هجينة (خدمة خلفية + واجهة تحكم) تستعرض تشغيل service.quds في الخلفية، التواصل الحي عبر quds:runtime، تعدد النسخ المعزولة (Docker-style)، وطلب الصلاحيات الموثوقة من مشغّل قدس.",
+      "category": "apps",
+      "file": "apps/quds_task_daemon.qapp",
+      "version": "1.0.0",
+      "mode": "hybrid",
+      "serviceEntry": "service.quds",
+      "autoStart": true,
+      "multiInstance": true,
+      "accentColor": "#0284C7",
+      "tags": [
+        "خدمات",
+        "خلفية",
+        "نسخ-متعددة",
+        "أتمتة"
+      ],
+      "capabilities": [
+        "quds:ui@1",
+        "quds:storage@1",
+        "quds:runtime@1"
+      ],
+      "sizeBytes": 64839,
+      "sha256": "4d098d87e855e1600a1c7c8825832b8d2cdaeeab5f2bb199983c6515d9c3a501",
       "hasIcon": true,
       "signed": true
     }

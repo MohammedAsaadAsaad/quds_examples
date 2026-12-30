@@ -6,18 +6,6 @@
 
 ## التصنيفات والأقسام / Categories
 
-### ⚡ تطبيقات قدس الأصيلة (`native/`) — ملفات تنفيذية مباشرة مع Tree Shaking
-| التصنيف | التطبيق | الوصف | الحجم |
-|---|---|---|---|
-| **أنظمة التشغيل** | [`native/os/quds_os`](native/os/quds_os) | **QudsOS 0.1** — نظام تشغيل رسومي حقيقي **x86_64** (`--freestanding`، صفر `libc`) مع **تعدد مهام استباقي `100 Hz IRQ0`**، شاشة `1024×768×32bpp`، سائق لوحة مفاتيح وفأرة `PS/2`، وطرفية تفاعلية قابلة للإقلاع عبر `GRUB2 ISO` | **84 KB** (`ELF64`) |
-| **أدوات النظام** | [`native/system/task_manager`](native/system/task_manager) | **مدير المهام (Quds Task Manager)** — تطبيق رسومي متكامل بـ 6 تبويبات (العمليات، الأداء الحي، سجل التطبيقات، تطبيقات البدء، المستخدمون، التفاصيل) على Linux و Windows بذاكرة **5.7 MB** وزمن إقلاع **16–30 ms** | **179 KB** (Linux) / **358 KB** (Win64) |
-| **سطح المكتب** | [`native/desktop/gui_studio`](native/desktop/gui_studio) | **Quds Studio GUI** — تطبيق رسومي أصيل متعدد المنصات (X11 / Win32 / Cocoa) بدون SDK خارجي | **55 KB** (Linux) / **138 KB** (Win64) |
-| **الشبكات** | [`native/network/http_server`](native/network/http_server) | **خادم HTTP/1.1 متعدد الخيوط** فوق `std/net` مع استيراد حزمة `quds_kit` | **47 KB** |
-| **سطر الأوامر** | [`native/cli/cli_analyzer`](native/cli/cli_analyzer) | **محلل ملفات فائق السرعة** مع استيراد حزم خارجية وتفعيل Tree Shaking | **27 KB** |
-| **الحزم** | [`native/packages/quds_kit`](native/packages/quds_kit) | حزمة قدس قابلة لإعادة الاستخدام (`hash`, `http`, `text`) مع `pub` و `quds.toml` | حزمة مصدرية |
-
----
-
 ### 🎮 الألعاب (`games/`)
 | التطبيق | الوصف | التقنيات |
 |---|---|---|

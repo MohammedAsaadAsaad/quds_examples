@@ -1,4 +1,0 @@
-[package]
-name = "quds_kit"
-version = "0.1.0"
-lib = "src/lib.quds"

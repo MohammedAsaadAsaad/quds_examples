@@ -1,0 +1,505 @@
+# QudsOS — Safe @noalloc Freestanding Hardware & Scheduler Bindings
+
+extern "C" header "hw.h":
+  hw_init_platform(mb2_magic: u64, mb2_info_addr: u64) -> void
+  hw_enable_interrupts() -> void
+  hw_disable_interrupts() -> void
+  hw_halt_once() -> void
+  hw_reboot() -> void
+
+  hw_serial_str(s: String) -> void
+  hw_serial_i64(v: int) -> void
+  hw_serial_nl() -> void
+
+  hw_fb_width() -> int
+  hw_fb_height() -> int
+  hw_fb_bpp() -> int
+  hw_fb_phys_addr() -> int
+
+  hw_ram_total_mb() -> int
+  hw_ram_usable_mb() -> int
+  hw_pmm_total_frames() -> int
+  hw_pmm_used_frames() -> int
+  hw_pmm_free_frames() -> int
+  hw_kernel_size_kb() -> int
+  hw_kernel_start_addr() -> int
+  hw_kernel_end_addr() -> int
+
+  hw_sched_init() -> void
+  hw_sched_spawn_worker(kind: int, priority: int) -> int
+  hw_sched_kill(tid: int) -> bool
+  hw_sched_yield_hlt() -> void
+
+  hw_sched_ticks() -> int
+  hw_sched_switches() -> int
+  hw_sched_task_count() -> int
+  hw_sched_active_count() -> int
+  hw_sched_task_tid(i: int) -> int
+  hw_sched_task_state(i: int) -> int
+  hw_sched_task_ticks(i: int) -> int
+  hw_sched_task_cpu_tenths(i: int) -> int
+  hw_sched_task_prio(i: int) -> int
+  hw_sched_task_stack_kb(i: int) -> int
+
+  hw_set_prime_stats(count: int, last_prime: int) -> void
+  hw_prime_count() -> int
+  hw_last_prime() -> int
+  hw_wave_set(idx: int, val: int) -> void
+  hw_wave_get(idx: int) -> int
+  hw_monitor_tick(cycles: int, checksum: int) -> void
+  hw_monitor_cycles() -> int
+  hw_extra_work_inc() -> int
+  hw_extra_work_count() -> int
+
+  hw_poll_key() -> int
+  hw_mouse_x() -> int
+  hw_mouse_y() -> int
+  hw_mouse_left() -> bool
+  hw_mouse_clicked() -> bool
+  hw_input_frame_update() -> void
+
+  hw_fb_clear(rgb: int) -> void
+  hw_fb_present() -> void
+  hw_fb_rect(x: int, y: int, w: int, h: int, rgb: int) -> void
+  hw_fb_rect_a(x: int, y: int, w: int, h: int, rgb: int, alpha: int) -> void
+  hw_fb_rrect(x: int, y: int, w: int, h: int, r: int, rgb: int) -> void
+  hw_fb_rrect_a(x: int, y: int, w: int, h: int, r: int, rgb: int, alpha: int) -> void
+  hw_fb_rrect_outline(x: int, y: int, w: int, h: int, r: int, rgb: int) -> void
+  hw_fb_line(x0: int, y0: int, x1: int, y1: int, rgb: int, thickness: int) -> void
+  hw_fb_vline_grad(x: int, y0: int, y1: int, rgb: int, a_top: int, a_bot: int) -> void
+  hw_fb_circle_a(cx: int, cy: int, r: int, rgb: int, alpha: int) -> void
+  hw_fb_clip_set(x: int, y: int, w: int, h: int) -> void
+  hw_fb_clip_reset() -> void
+
+  hw_text(x: int, y: int, s: String, rgb: int, scale: int) -> void
+  hw_text_bold(x: int, y: int, s: String, rgb: int, scale: int) -> void
+  hw_text_i64(x: int, y: int, val: int, rgb: int, scale: int) -> void
+  hw_text_hex(x: int, y: int, val: int, rgb: int, scale: int) -> void
+  hw_text_pct(x: int, y: int, tenths: int, rgb: int, scale: int) -> void
+  hw_text_uptime(x: int, y: int, ticks: int, rgb: int, scale: int) -> void
+  hw_text_task_name(x: int, y: int, task_idx: int, rgb: int, scale: int) -> void
+  hw_text_cpu_brand(x: int, y: int, rgb: int, scale: int) -> void
+  hw_text_boot_name(x: int, y: int, rgb: int, scale: int) -> void
+
+  hw_shell_init() -> void
+  hw_shell_on_key(key: int) -> void
+  hw_shell_exec_cstr(cmd: String) -> void
+  hw_shell_render(x: int, y: int, w: int, h: int) -> void
+
+# Hardware descriptor structs verified at compile/boot time
+@packed
+pub value class IdtGate64:
+  offset_low: u16
+  selector: u16
+  ist: u8
+  type_attr: u8
+  offset_mid: u16
+  offset_high: u32
+  zero: u32
+
+@packed
+pub value class GdtDesc64:
+  limit_low: u16
+  base_low: u16
+  base_mid: u8
+  access: u8
+  granularity: u8
+  base_high: u8
+
+@noalloc
+pub init_platform(magic: u64, mb2: u64) -> void:
+  unsafe:
+    hw_init_platform(magic, mb2)
+
+@noalloc
+pub enable_irqs() -> void:
+  unsafe:
+    hw_enable_interrupts()
+
+@noalloc
+pub halt_once() -> void:
+  unsafe:
+    hw_halt_once()
+
+@noalloc
+pub serial_log(s: String) -> void:
+  unsafe:
+    hw_serial_str(s)
+
+@noalloc
+pub serial_i64(v: int) -> void:
+  unsafe:
+    hw_serial_i64(v)
+
+@noalloc
+pub serial_nl() -> void:
+  unsafe:
+    hw_serial_nl()
+
+@noalloc
+pub spawn_worker(kind: int, prio: int) -> int:
+  var tid = -1
+  unsafe:
+    tid = hw_sched_spawn_worker(kind, prio)
+  return tid
+
+@noalloc
+pub kill_task(tid: int) -> bool:
+  var ok = false
+  unsafe:
+    ok = hw_sched_kill(tid)
+  return ok
+
+@noalloc
+pub ticks() -> int:
+  var v = 0
+  unsafe:
+    v = hw_sched_ticks()
+  return v
+
+@noalloc
+pub ctx_switches() -> int:
+  var v = 0
+  unsafe:
+    v = hw_sched_switches()
+  return v
+
+@noalloc
+pub task_count() -> int:
+  var v = 0
+  unsafe:
+    v = hw_sched_task_count()
+  return v
+
+@noalloc
+pub active_tasks() -> int:
+  var v = 0
+  unsafe:
+    v = hw_sched_active_count()
+  return v
+
+@noalloc
+pub task_tid(i: int) -> int:
+  var v = 0
+  unsafe:
+    v = hw_sched_task_tid(i)
+  return v
+
+@noalloc
+pub task_state(i: int) -> int:
+  var v = 0
+  unsafe:
+    v = hw_sched_task_state(i)
+  return v
+
+@noalloc
+pub task_ticks(i: int) -> int:
+  var v = 0
+  unsafe:
+    v = hw_sched_task_ticks(i)
+  return v
+
+@noalloc
+pub task_cpu_tenths(i: int) -> int:
+  var v = 0
+  unsafe:
+    v = hw_sched_task_cpu_tenths(i)
+  return v
+
+@noalloc
+pub task_prio(i: int) -> int:
+  var v = 0
+  unsafe:
+    v = hw_sched_task_prio(i)
+  return v
+
+@noalloc
+pub task_stack_kb(i: int) -> int:
+  var v = 0
+  unsafe:
+    v = hw_sched_task_stack_kb(i)
+  return v
+
+@noalloc
+pub set_prime_stats(count: int, last_p: int) -> void:
+  unsafe:
+    hw_set_prime_stats(count, last_p)
+
+@noalloc
+pub prime_count() -> int:
+  var v = 0
+  unsafe:
+    v = hw_prime_count()
+  return v
+
+@noalloc
+pub last_prime() -> int:
+  var v = 0
+  unsafe:
+    v = hw_last_prime()
+  return v
+
+@noalloc
+pub wave_set(i: int, val: int) -> void:
+  unsafe:
+    hw_wave_set(i, val)
+
+@noalloc
+pub wave_get(i: int) -> int:
+  var v = 0
+  unsafe:
+    v = hw_wave_get(i)
+  return v
+
+@noalloc
+pub monitor_tick(cycles: int, chk: int) -> void:
+  unsafe:
+    hw_monitor_tick(cycles, chk)
+
+@noalloc
+pub monitor_cycles() -> int:
+  var v = 0
+  unsafe:
+    v = hw_monitor_cycles()
+  return v
+
+@noalloc
+pub extra_work_inc() -> int:
+  var v = 0
+  unsafe:
+    v = hw_extra_work_inc()
+  return v
+
+@noalloc
+pub extra_work_count() -> int:
+  var v = 0
+  unsafe:
+    v = hw_extra_work_count()
+  return v
+
+@noalloc
+pub poll_key() -> int:
+  var k = 0
+  unsafe:
+    k = hw_poll_key()
+  return k
+
+@noalloc
+pub input_update() -> void:
+  unsafe:
+    hw_input_frame_update()
+
+@noalloc
+pub mouse_x() -> int:
+  var v = 0
+  unsafe:
+    v = hw_mouse_x()
+  return v
+
+@noalloc
+pub mouse_y() -> int:
+  var v = 0
+  unsafe:
+    v = hw_mouse_y()
+  return v
+
+@noalloc
+pub mouse_clicked() -> bool:
+  var v = false
+  unsafe:
+    v = hw_mouse_clicked()
+  return v
+
+@noalloc
+pub fb_w() -> int:
+  var v = 1024
+  unsafe:
+    v = hw_fb_width()
+  return v
+
+@noalloc
+pub fb_h() -> int:
+  var v = 768
+  unsafe:
+    v = hw_fb_height()
+  return v
+
+@noalloc
+pub fb_bpp() -> int:
+  var v = 32
+  unsafe:
+    v = hw_fb_bpp()
+  return v
+
+@noalloc
+pub fb_phys() -> int:
+  var v = 0
+  unsafe:
+    v = hw_fb_phys_addr()
+  return v
+
+@noalloc
+pub ram_total_mb() -> int:
+  var v = 0
+  unsafe:
+    v = hw_ram_total_mb()
+  return v
+
+@noalloc
+pub ram_usable_mb() -> int:
+  var v = 0
+  unsafe:
+    v = hw_ram_usable_mb()
+  return v
+
+@noalloc
+pub pmm_total() -> int:
+  var v = 0
+  unsafe:
+    v = hw_pmm_total_frames()
+  return v
+
+@noalloc
+pub pmm_used() -> int:
+  var v = 0
+  unsafe:
+    v = hw_pmm_used_frames()
+  return v
+
+@noalloc
+pub pmm_free() -> int:
+  var v = 0
+  unsafe:
+    v = hw_pmm_free_frames()
+  return v
+
+@noalloc
+pub kernel_kb() -> int:
+  var v = 0
+  unsafe:
+    v = hw_kernel_size_kb()
+  return v
+
+@noalloc
+pub kernel_start() -> int:
+  var v = 0
+  unsafe:
+    v = hw_kernel_start_addr()
+  return v
+
+@noalloc
+pub kernel_end() -> int:
+  var v = 0
+  unsafe:
+    v = hw_kernel_end_addr()
+  return v
+
+@noalloc
+pub clear(rgb: int) -> void:
+  unsafe:
+    hw_fb_clear(rgb)
+
+@noalloc
+pub present() -> void:
+  unsafe:
+    hw_fb_present()
+
+@noalloc
+pub rect(x: int, y: int, w: int, h: int, rgb: int) -> void:
+  unsafe:
+    hw_fb_rect(x, y, w, h, rgb)
+
+@noalloc
+pub rect_a(x: int, y: int, w: int, h: int, rgb: int, a: int) -> void:
+  unsafe:
+    hw_fb_rect_a(x, y, w, h, rgb, a)
+
+@noalloc
+pub rrect(x: int, y: int, w: int, h: int, r: int, rgb: int) -> void:
+  unsafe:
+    hw_fb_rrect(x, y, w, h, r, rgb)
+
+@noalloc
+pub rrect_a(x: int, y: int, w: int, h: int, r: int, rgb: int, a: int) -> void:
+  unsafe:
+    hw_fb_rrect_a(x, y, w, h, r, rgb, a)
+
+@noalloc
+pub rrect_outline(x: int, y: int, w: int, h: int, r: int, rgb: int) -> void:
+  unsafe:
+    hw_fb_rrect_outline(x, y, w, h, r, rgb)
+
+@noalloc
+pub line(x0: int, y0: int, x1: int, y1: int, rgb: int, thick: int) -> void:
+  unsafe:
+    hw_fb_line(x0, y0, x1, y1, rgb, thick)
+
+@noalloc
+pub vline_grad(x: int, y0: int, y1: int, rgb: int, at: int, ab: int) -> void:
+  unsafe:
+    hw_fb_vline_grad(x, y0, y1, rgb, at, ab)
+
+@noalloc
+pub circle_a(cx: int, cy: int, r: int, rgb: int, a: int) -> void:
+  unsafe:
+    hw_fb_circle_a(cx, cy, r, rgb, a)
+
+@noalloc
+pub text(x: int, y: int, s: String, rgb: int, scale: int) -> void:
+  unsafe:
+    hw_text(x, y, s, rgb, scale)
+
+@noalloc
+pub text_bold(x: int, y: int, s: String, rgb: int, scale: int) -> void:
+  unsafe:
+    hw_text_bold(x, y, s, rgb, scale)
+
+@noalloc
+pub text_i64(x: int, y: int, v: int, rgb: int, scale: int) -> void:
+  unsafe:
+    hw_text_i64(x, y, v, rgb, scale)
+
+@noalloc
+pub text_hex(x: int, y: int, v: int, rgb: int, scale: int) -> void:
+  unsafe:
+    hw_text_hex(x, y, v, rgb, scale)
+
+@noalloc
+pub text_pct(x: int, y: int, t: int, rgb: int, scale: int) -> void:
+  unsafe:
+    hw_text_pct(x, y, t, rgb, scale)
+
+@noalloc
+pub text_uptime(x: int, y: int, t: int, rgb: int, scale: int) -> void:
+  unsafe:
+    hw_text_uptime(x, y, t, rgb, scale)
+
+@noalloc
+pub text_task_name(x: int, y: int, idx: int, rgb: int, scale: int) -> void:
+  unsafe:
+    hw_text_task_name(x, y, idx, rgb, scale)
+
+@noalloc
+pub text_cpu_brand(x: int, y: int, rgb: int, scale: int) -> void:
+  unsafe:
+    hw_text_cpu_brand(x, y, rgb, scale)
+
+@noalloc
+pub text_boot_name(x: int, y: int, rgb: int, scale: int) -> void:
+  unsafe:
+    hw_text_boot_name(x, y, rgb, scale)
+
+@noalloc
+pub shell_key(k: int) -> void:
+  unsafe:
+    hw_shell_on_key(k)
+
+@noalloc
+pub shell_exec(cmd: String) -> void:
+  unsafe:
+    hw_shell_exec_cstr(cmd)
+
+@noalloc
+pub shell_render(x: int, y: int, w: int, h: int) -> void:
+  unsafe:
+    hw_shell_render(x, y, w, h)

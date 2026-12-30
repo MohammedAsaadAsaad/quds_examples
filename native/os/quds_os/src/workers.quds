@@ -1,0 +1,103 @@
+# QudsOS — Real Hardware-Preempted Kernel Tasks (100% Pure @noalloc Quds)
+# Every exported worker runs on its own 16 KB kernel stack and is preempted
+# every 10ms by the x86_64 PIT IRQ0 hardware timer interrupt!
+
+use hal as hal
+
+# Helper: primality test in pure Quds (zero allocation, CPU-bound)
+@noalloc
+is_prime_num(n: int) -> bool:
+  if n < 2:
+    return false
+  if n == 2:
+    return true
+  if (n % 2) == 0:
+    return false
+  var d = 3
+  while d * d <= n:
+    if (n % d) == 0:
+      return false
+    d = d + 2
+  return true
+
+# Task 1: Tight CPU-bound Prime Finder (NEVER yields — proves true hardware preemption!)
+@noalloc
+@export("quds_worker_primes")
+worker_primes() -> void:
+  var count = 0
+  var n = 2
+  while true:
+    if is_prime_num(n):
+      count = count + 1
+      hal.set_prime_stats(count, n)
+    n = n + 1
+    if n > 250000:
+      n = 2
+
+# Task 2: Real-time Oscilloscope Waveform Generator (runs concurrently with compositor!)
+@noalloc
+@export("quds_worker_heartbeat")
+worker_heartbeat() -> void:
+  var phase = 0
+  while true:
+    var i = 0
+    while i < 64:
+      # Multi-harmonic smooth integer wave (0..100)
+      p1 = (phase + i * 3) % 64
+      var tri1 = if p1 < 32: p1 * 2 else: (64 - p1) * 2
+      p2 = (phase * 2 + i * 7) % 40
+      var tri2 = if p2 < 20: p2 else: (40 - p2)
+      # Heartbeat spike every 32 samples
+      var spike = 0
+      sp = (phase + i) % 32
+      if sp == 14:
+        spike = 26
+      else if sp == 15:
+        spike = 36
+      else if sp == 16:
+        spike = -14
+      var v = 14 + (tri1 * 45) / 64 + (tri2 * 18) / 20 + spike
+      if v < 4:
+        v = 4
+      if v > 96:
+        v = 96
+      hal.wave_set(i, v)
+      i = i + 1
+    phase = (phase + 1) % 256
+    # Wait one hardware timer tick so wave scrolls smoothly
+    t0 = hal.ticks()
+    while hal.ticks() == t0:
+      hal.halt_once()
+
+# Task 3: Background Kernel Telemetry & Memory Watchdog
+@noalloc
+@export("quds_worker_monitor")
+worker_monitor() -> void:
+  var cycles = 0
+  while true:
+    cycles = cycles + 1
+    chk = hal.pmm_free() + hal.ctx_switches()
+    hal.monitor_tick(cycles, chk)
+    t0 = hal.ticks()
+    while (hal.ticks() - t0) < 5:
+      hal.halt_once()
+
+# Task 4: Power-Saving Hardware Idle Task (executes x86_64 HLT between IRQs)
+@noalloc
+@export("quds_worker_idle")
+worker_idle() -> void:
+  while true:
+    hal.halt_once()
+
+# Task 5+: Dynamically spawned worker tasks (from Shell 'spawn' or GUI button!)
+@noalloc
+@export("quds_worker_extra")
+worker_extra() -> void:
+  var acc = 1
+  while true:
+    acc = (acc * 1103515245 + 12345) % 999983
+    if (acc % 17) == 0:
+      hal.extra_work_inc()
+    t0 = hal.ticks()
+    while (hal.ticks() - t0) < 2:
+      hal.halt_once()

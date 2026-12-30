@@ -1,0 +1,336 @@
+# QudsOS 0.1 — Bare-Metal Graphical Desktop, Window Manager & Live System Monitors
+# 100% @noalloc Native Quds rendering directly onto 1024x768x32bpp Linear Framebuffer!
+
+use hal as hal
+
+const COL_WALL_TOP    = 0x0B1526
+const COL_WALL_BOT    = 0x112038
+const COL_PANEL       = 0x181C24
+const COL_PANEL_TITLE = 0x202633
+const COL_CARD        = 0x13171F
+const COL_BORDER      = 0x2E3748
+const COL_BORDER_HI   = 0x4CC2FF
+
+const COL_TEXT        = 0xF2F5FA
+const COL_SUB         = 0xA8B3C5
+const COL_MUTED       = 0x6D788D
+const COL_ACCENT      = 0x60CDFF
+const COL_GREEN       = 0x47D16C
+const COL_PURPLE      = 0xB47CFF
+const COL_AMBER       = 0xF5B742
+const COL_RED         = 0xE8535B
+
+@noalloc
+hit_box(mx: int, my: int, x: int, y: int, w: int, h: int) -> bool:
+  return mx >= x and mx < (x + w) and my >= y and my < (y + h)
+
+@noalloc
+draw_btn(x: int, y: int, w: int, h: int, label: String, mx: int, my: int, col: int) -> bool:
+  hov = hit_box(mx, my, x, y, w, h)
+  bg = if hov: 0x2D3B50 else: 0x222938
+  bdr = if hov: col else: COL_BORDER
+  hal.rrect(x, y, w, h, 4, bg)
+  hal.rrect_outline(x, y, w, h, 4, bdr)
+  hal.text_bold(x + 10, y + 6, label, col, 0)
+  return hov
+
+@noalloc
+draw_window_frame(x: int, y: int, w: int, h: int, title: String, accent: int) -> void:
+  # Soft drop shadow
+  hal.rrect_a(x + 4, y + 6, w, h, 8, 0x000000, 95)
+  # Window body
+  hal.rrect(x, y, w, h, 8, COL_PANEL)
+  # Title bar
+  hal.rrect(x, y, w, 30, 8, COL_PANEL_TITLE)
+  hal.rect(x, y + 22, w, 8, COL_PANEL_TITLE)
+  hal.rect(x + 1, y + 29, w - 2, 1, COL_BORDER)
+  # Accent indicator + Title
+  hal.rrect(x + 10, y + 8, 4, 14, 2, accent)
+  hal.text_bold(x + 22, y + 7, title, COL_TEXT, 1)
+  # Window control dots (minimize, maximize, close)
+  hal.circle_a(x + w - 50, y + 15, 4, 0x3D4657, 255)
+  hal.circle_a(x + w - 34, y + 15, 4, 0x3D4657, 255)
+  hal.circle_a(x + w - 18, y + 15, 4, 0x6A3A40, 255)
+  hal.rrect_outline(x, y, w, h, 8, COL_BORDER)
+
+@noalloc
+draw_quds_logo(x: int, y: int) -> void:
+  hal.rrect(x, y, 22, 22, 5, 0x164568)
+  hal.rrect_outline(x, y, 22, 22, 5, COL_ACCENT)
+  # Octagonal Quds star motif
+  hal.rect(x + 6, y + 6, 10, 10, COL_ACCENT)
+  hal.rect(x + 9, y + 9, 4, 4, 0x0D1B2A)
+
+@noalloc
+draw_wallpaper(w: int, h: int) -> void:
+  hal.clear(COL_WALL_TOP)
+  # Smooth horizontal midnight gradient bands
+  var band = 0
+  while band < 16:
+    by = (h * band) / 16
+    bh = (h / 16) + 2
+    hal.rect_a(0, by, w, bh, COL_WALL_BOT, (band * 220) / 16)
+    band = band + 1
+  # Subtle ambient architectural glow behind windows
+  hal.circle_a(w - 180, 140, 210, 0x1B4B72, 28)
+  hal.circle_a(160, h - 180, 190, 0x2F2254, 24)
+
+@noalloc
+draw_mouse_cursor(mx: int, my: int) -> void:
+  # Clean crisp hardware arrow cursor
+  var i = 0
+  while i < 14:
+    span = if i < 10: (i + 1) else: (14 - i)
+    hal.rect(mx, my + i, span + 1, 1, 0x000000)
+    if span > 1:
+      hal.rect(mx + 1, my + i, span - 1, 1, 0xFFFFFF)
+    i = i + 1
+
+@noalloc
+draw_wave_widget(x: int, y: int, w: int, h: int) -> void:
+  hal.rrect(x, y, w, h, 5, COL_CARD)
+  # Subtle gridlines
+  hal.rect_a(x + 1, y + h / 2, w - 2, 1, COL_ACCENT, 36)
+  hal.rect_a(x + 1, y + h / 4, w - 2, 1, COL_ACCENT, 22)
+  hal.rect_a(x + 1, y + (h * 3) / 4, w - 2, 1, COL_ACCENT, 22)
+  var i = 0
+  while i < 63:
+    v0 = hal.wave_get(i)
+    v1 = hal.wave_get(i + 1)
+    x0 = x + 4 + ((w - 8) * i) / 63
+    x1 = x + 4 + ((w - 8) * (i + 1)) / 63
+    y0 = y + h - 4 - ((h - 10) * v0) / 100
+    y1 = y + h - 4 - ((h - 10) * v1) / 100
+    hal.vline_grad(x0, y0, y + h - 2, COL_ACCENT, 80, 14)
+    if x1 > x0:
+      hal.vline_grad((x0 + x1) / 2, (y0 + y1) / 2, y + h - 2, COL_ACCENT, 80, 14)
+    hal.line(x0, y0, x1, y1, COL_ACCENT, 2)
+    i = i + 1
+  hal.rrect_outline(x, y, w, h, 5, 0x264866)
+
+@noalloc
+pub render_desktop(mx: int, my: int, clicked: bool) -> void:
+  w = hal.fb_w()
+  h = hal.fb_h()
+  draw_wallpaper(w, h)
+
+  # =========================================================================
+  # Top System Status Bar (34px)
+  # =========================================================================
+  hal.rect_a(0, 0, w, 34, 0x0F131A, 235)
+  hal.rect(0, 33, w, 1, COL_BORDER)
+  draw_quds_logo(12, 6)
+  hal.text_bold(42, 9, "QudsOS 0.1", COL_TEXT, 1)
+  hal.rrect(128, 7, 134, 20, 4, 0x1A2C3E)
+  hal.text(136, 10, "x86_64 Freestanding", COL_ACCENT, 0)
+
+  # Center live uptime clock (from PIT 100Hz hardware IRQ0)
+  hal.text(448, 10, "UPTIME", COL_MUTED, 0)
+  hal.text_uptime(498, 9, hal.ticks(), COL_TEXT, 1)
+
+  # Right status pills
+  hal.circle_a(668, 17, 4, COL_GREEN, 255)
+  hal.text(678, 10, "Tasks:", COL_SUB, 0)
+  hal.text_i64(716, 10, hal.active_tasks(), COL_GREEN, 0)
+
+  hal.text(746, 10, "CtxSw:", COL_SUB, 0)
+  hal.text_i64(788, 10, hal.ctx_switches(), COL_ACCENT, 0)
+
+  hal.text(858, 10, "RAM:", COL_SUB, 0)
+  hal.text_i64(890, 10, hal.ram_usable_mb(), COL_PURPLE, 0)
+  hal.text(918, 10, "MB  |  100Hz", COL_SUB, 0)
+
+  # =========================================================================
+  # Window 1 (Top-Left): Preemptive Multitasking Kernel Scheduler Monitor
+  # =========================================================================
+  w1x = 14
+  w1y = 46
+  w1w = 576
+  w1h = 404
+  draw_window_frame(w1x, w1y, w1w, w1h, "Preemptive Task Scheduler (100 Hz IRQ0)", COL_ACCENT)
+
+  # Toolbar inside Window 1
+  hal.text(w1x + 14, w1y + 40, "Hardware Context Switches:", COL_SUB, 0)
+  hal.text_i64(w1x + 178, w1y + 40, hal.ctx_switches(), COL_ACCENT, 0)
+
+  if draw_btn(w1x + w1w - 208, w1y + 36, 98, 22, "+ Spawn Task", mx, my, COL_GREEN) and clicked:
+    hal.spawn_worker(5, 5)
+  if draw_btn(w1x + w1w - 102, w1y + 36, 90, 22, "x Kill Last", mx, my, COL_RED) and clicked:
+    n = hal.task_count()
+    var k = n - 1
+    while k >= 1:
+      if hal.task_state(k) != 0 and hal.task_tid(k) > 5:
+        hal.kill_task(hal.task_tid(k))
+        break
+      k = k - 1
+
+  # Task table
+  tx = w1x + 12
+  ty = w1y + 66
+  tw = w1w - 24
+  th = 198
+  hal.rrect(tx, ty, tw, th, 5, COL_CARD)
+  hal.rect(tx + 1, ty + 1, tw - 2, 24, 0x1E2430)
+  hal.rect(tx + 1, ty + 25, tw - 2, 1, COL_BORDER)
+  hal.text_bold(tx + 10, ty + 6, "TID", COL_SUB, 0)
+  hal.text_bold(tx + 50, ty + 6, "Kernel Task", COL_SUB, 0)
+  hal.text_bold(tx + 186, ty + 6, "State", COL_SUB, 0)
+  hal.text_bold(tx + 266, ty + 6, "CPU %", COL_SUB, 0)
+  hal.text_bold(tx + 340, ty + 6, "Ticks", COL_SUB, 0)
+  hal.text_bold(tx + 422, ty + 6, "Stack", COL_SUB, 0)
+  hal.text_bold(tx + 486, ty + 6, "Prio", COL_SUB, 0)
+
+  tc = hal.task_count()
+  var row = 0
+  var ti = 0
+  while ti < tc and row < 7:
+    st = hal.task_state(ti)
+    if st != 0:
+      ry = ty + 28 + row * 24
+      if (row % 2) == 1:
+        hal.rect(tx + 1, ry, tw - 2, 24, 0x171C26)
+      hal.text_i64(tx + 12, ry + 5, hal.task_tid(ti), COL_MUTED, 0)
+      name_col = if ti == 0: COL_ACCENT else: COL_TEXT
+      hal.text_task_name(tx + 50, ry + 5, ti, name_col, 0)
+      if st == 2:
+        hal.rrect(tx + 182, ry + 3, 62, 16, 3, 0x183A26)
+        hal.text_bold(tx + 188, ry + 5, "RUNNING", COL_GREEN, 0)
+      else:
+        hal.rrect(tx + 182, ry + 3, 54, 16, 3, 0x1C2E42)
+        hal.text(tx + 190, ry + 5, "READY", COL_ACCENT, 0)
+      hal.text_pct(tx + 266, ry + 5, hal.task_cpu_tenths(ti), COL_AMBER, 0)
+      hal.text_i64(tx + 340, ry + 5, hal.task_ticks(ti), COL_TEXT, 0)
+      hal.text_i64(tx + 422, ry + 5, hal.task_stack_kb(ti), COL_SUB, 0)
+      hal.text(tx + 440, ry + 5, "KB", COL_MUTED, 0)
+      hal.text_i64(tx + 492, ry + 5, hal.task_prio(ti), COL_SUB, 0)
+      row = row + 1
+    ti = ti + 1
+  hal.rrect_outline(tx, ty, tw, th, 5, COL_BORDER)
+
+  # Concurrent Preemptive Workers Live Output Section
+  hal.text_bold(w1x + 14, w1y + 274, "Live Wave (Task: quds_wave)", COL_ACCENT, 0)
+  draw_wave_widget(w1x + 12, w1y + 292, 326, 98)
+
+  # Live Primes Card (produced by CPU-bound Task: quds_primes with ZERO yields!)
+  px = w1x + 348
+  py = w1y + 292
+  hal.rrect(px, py, 216, 98, 5, COL_CARD)
+  hal.rrect_outline(px, py, 216, 98, 5, 0x4A3A20)
+  hal.text_bold(px + 12, py + 8, "CPU Worker: quds_primes", COL_AMBER, 0)
+  hal.text(px + 12, py + 28, "Primes Found:", COL_MUTED, 0)
+  hal.text_i64(px + 104, py + 28, hal.prime_count(), COL_TEXT, 0)
+  hal.text(px + 12, py + 48, "Latest Prime:", COL_MUTED, 0)
+  hal.text_i64(px + 104, py + 48, hal.last_prime(), COL_GREEN, 0)
+  hal.text(px + 12, py + 70, "Watchdog Cycles:", COL_MUTED, 0)
+  hal.text_i64(px + 124, py + 70, hal.monitor_cycles(), COL_PURPLE, 0)
+
+  # =========================================================================
+  # Window 2 (Top-Right): Hardware & Physical Memory Map (x86_64)
+  # =========================================================================
+  w2x = 602
+  w2y = 46
+  w2w = 408
+  w2h = 404
+  draw_window_frame(w2x, w2y, w2w, w2h, "Hardware & Physical Memory (x86_64)", COL_PURPLE)
+
+  # CPU & Bootloader Card
+  hal.rrect(w2x + 12, w2y + 42, w2w - 24, 120, 5, COL_CARD)
+  hal.rrect_outline(w2x + 12, w2y + 42, w2w - 24, 120, 5, COL_BORDER)
+  hal.text_bold(w2x + 24, w2y + 52, "Processor & Firmware", COL_ACCENT, 0)
+  hal.text(w2x + 24, w2y + 72, "CPU:", COL_MUTED, 0)
+  hal.text_cpu_brand(w2x + 62, w2y + 72, COL_TEXT, 0)
+  hal.text(w2x + 24, w2y + 92, "Bootloader:", COL_MUTED, 0)
+  hal.text_boot_name(w2x + 100, w2y + 92, COL_GREEN, 0)
+  hal.text(w2x + 24, w2y + 112, "Framebuffer:", COL_MUTED, 0)
+  hal.text_i64(w2x + 104, w2y + 112, hal.fb_w(), COL_TEXT, 0)
+  hal.text(w2x + 136, w2y + 112, "x", COL_MUTED, 0)
+  hal.text_i64(w2x + 146, w2y + 112, hal.fb_h(), COL_TEXT, 0)
+  hal.text(w2x + 174, w2y + 112, "@ 32bpp  MMIO:", COL_MUTED, 0)
+  hal.text_hex(w2x + 266, w2y + 112, hal.fb_phys(), COL_AMBER, 0)
+  hal.text(w2x + 24, w2y + 132, "Kernel Image:", COL_MUTED, 0)
+  hal.text_hex(w2x + 110, w2y + 132, hal.kernel_start(), COL_SUB, 0)
+  hal.text(w2x + 172, w2y + 132, "..", COL_MUTED, 0)
+  hal.text_hex(w2x + 186, w2y + 132, hal.kernel_end(), COL_SUB, 0)
+  hal.text(w2x + 258, w2y + 132, "(", COL_MUTED, 0)
+  hal.text_i64(w2x + 264, w2y + 132, hal.kernel_kb(), COL_GREEN, 0)
+  hal.text(w2x + 302, w2y + 132, "KB)", COL_MUTED, 0)
+
+  # PMM Physical Memory Card
+  hal.rrect(w2x + 12, w2y + 174, w2w - 24, 134, 5, COL_CARD)
+  hal.rrect_outline(w2x + 12, w2y + 174, w2w - 24, 134, 5, COL_BORDER)
+  hal.text_bold(w2x + 24, w2y + 184, "Physical Memory Manager (4 KB Frames)", COL_PURPLE, 0)
+
+  tot_f = hal.pmm_total()
+  used_f = hal.pmm_used()
+  free_f = hal.pmm_free()
+
+  hal.text(w2x + 24, w2y + 208, "Total Frames:", COL_MUTED, 0)
+  hal.text_i64(w2x + 120, w2y + 208, tot_f, COL_TEXT, 0)
+  hal.text(w2x + 210, w2y + 208, "Usable RAM:", COL_MUTED, 0)
+  hal.text_i64(w2x + 292, w2y + 208, hal.ram_usable_mb(), COL_PURPLE, 0)
+  hal.text(w2x + 324, w2y + 208, "MB", COL_SUB, 0)
+
+  hal.text(w2x + 24, w2y + 228, "Reserved/Used:", COL_MUTED, 0)
+  hal.text_i64(w2x + 120, w2y + 228, used_f, COL_AMBER, 0)
+  hal.text(w2x + 210, w2y + 228, "Free Frames:", COL_MUTED, 0)
+  hal.text_i64(w2x + 292, w2y + 228, free_f, COL_GREEN, 0)
+
+  # Visual PMM Usage Bar
+  bx = w2x + 24
+  by = w2y + 256
+  bw = w2w - 48
+  hal.rrect(bx, by, bw, 20, 4, 0x222836)
+  var uw = 12
+  if tot_f > 0:
+    uw = (bw * used_f) / tot_f
+    if uw < 10:
+      uw = 10
+    if uw > bw:
+      uw = bw
+  hal.rrect(bx, by, uw, 20, 4, COL_PURPLE)
+  hal.rrect_outline(bx, by, bw, 20, 4, COL_BORDER)
+  hal.text(bx, by + 26, "Identity Paging: 0x0 .. 4 GB (2 MB Huge Pages) | @noalloc Kernel", COL_MUTED, 0)
+
+  # Hardware Drivers & Invariants Card
+  hal.rrect(w2x + 12, w2y + 320, w2w - 24, 72, 5, COL_CARD)
+  hal.rrect_outline(w2x + 12, w2y + 320, w2w - 24, 72, 5, COL_BORDER)
+  hal.text_bold(w2x + 24, w2y + 328, "Active Hardware Drivers & ABI Proof", COL_GREEN, 0)
+  hal.text(w2x + 24, w2y + 348, "IRQ0: PIT 100Hz  |  IRQ1: PS/2 Kbd  |  IRQ12: PS/2 Mouse", COL_SUB, 0)
+  hal.text(w2x + 24, w2y + 366, "@packed IDT Gate:", COL_MUTED, 0)
+  hal.text_i64(w2x + 136, w2y + 366, size_of<hal.IdtGate64>() to int, COL_ACCENT, 0)
+  hal.text(w2x + 158, w2y + 366, "B  |  GDT Desc:", COL_MUTED, 0)
+  hal.text_i64(w2x + 252, w2y + 366, size_of<hal.GdtDesc64>() to int, COL_ACCENT, 0)
+  hal.text(w2x + 266, w2y + 366, "B  |  Zero libc", COL_GREEN, 0)
+
+  # =========================================================================
+  # Window 3 (Bottom Full-Width): Interactive PS/2 QudsOS Shell Terminal
+  # =========================================================================
+  w3x = 14
+  w3y = 462
+  w3w = 996
+  w3h = 254
+  draw_window_frame(w3x, w3y, w3w, w3h, "QudsOS Terminal (PS/2 Interactive Bare-Metal Shell)", COL_GREEN)
+  hal.rrect(w3x + 10, w3y + 38, w3w - 20, w3h - 48, 5, 0x0E1117)
+  hal.rrect_outline(w3x + 10, w3y + 38, w3w - 20, w3h - 48, 5, 0x243040)
+  hal.shell_render(w3x + 12, w3y + 40, w3w - 24, w3h - 52)
+
+  # =========================================================================
+  # Bottom Translucent Taskbar / Dock (40px)
+  # =========================================================================
+  hal.rect_a(0, h - 40, w, 40, 0x0E1219, 238)
+  hal.rect(0, h - 40, w, 1, COL_BORDER)
+  hal.rrect(14, h - 32, 92, 24, 5, 0x1A334A)
+  hal.rrect_outline(14, h - 32, 92, 24, 5, COL_ACCENT)
+  hal.text_bold(26, h - 27, "QudsOS", COL_ACCENT, 0)
+
+  hal.rrect(118, h - 32, 132, 24, 5, 0x1F2532)
+  hal.text(128, h - 27, "Task Scheduler", COL_TEXT, 0)
+  hal.rrect(258, h - 32, 128, 24, 5, 0x1F2532)
+  hal.text(268, h - 27, "Memory & HW", COL_TEXT, 0)
+  hal.rrect(394, h - 32, 118, 24, 5, 0x1F2532)
+  hal.text(406, h - 27, "PS/2 Terminal", COL_GREEN, 0)
+
+  hal.text(w - 266, h - 27, "Built 100% in Native Quds (--freestanding)", COL_SUB, 0)
+
+  # Draw live PS/2 Mouse Cursor on top of everything
+  draw_mouse_cursor(mx, my)

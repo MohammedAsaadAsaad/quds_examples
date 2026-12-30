@@ -1,0 +1,186 @@
+# Quds Notepad — Standalone External ELF64 Application for QudsOS
+# Compiled COMPLETELY SEPARATELY from the QudsOS kernel into /apps/notepad.elf @ 0x00800000.
+# Communicates with QudsOS strictly via x86_64 `int $0x80` software interrupt syscalls!
+
+extern "C" header "libqudsos.h":
+  os_exit() -> void
+  os_ticks() -> int
+  os_get_tid() -> int
+  os_log(msg: String) -> void
+  os_halt_tick() -> void
+
+  os_win_create(title: String, x: int, y: int, w: int, h: int, accent: int) -> int
+  os_win_clear(rgb: int) -> void
+  os_win_rect(x: int, y: int, w: int, h: int, rgb: int) -> void
+  os_win_text(x: int, y: int, s: String, rgb: int, scale: int, bold: bool) -> void
+  os_win_text_i64(x: int, y: int, v: int, rgb: int, scale: int) -> void
+  os_win_set_title(title: String) -> void
+  os_win_is_open() -> bool
+  os_win_poll_key() -> int
+  os_win_poll_click() -> int
+
+  doc_clear() -> void
+  doc_load_file(path: String) -> int
+  doc_save_file(path: String) -> int
+  doc_insert_key(key: int) -> void
+  doc_line_count() -> int
+  doc_char_count() -> int
+  doc_cursor_line() -> int
+  doc_cursor_col() -> int
+  doc_draw_lines(x: int, y: int, w: int, h: int, blink_on: bool) -> void
+
+const WIN_W = 520
+const WIN_H = 360
+
+const COL_BG       = 0x161A22
+const COL_TOOLBAR  = 0x1F2532
+const COL_BTN      = 0x283142
+const COL_BORDER   = 0x323D52
+const COL_STATUS   = 0x131720
+const COL_TEXT     = 0xF0F4FA
+const COL_SUB      = 0x9AA8BD
+const COL_ACCENT   = 0x60CDFF
+const COL_GREEN    = 0x47D16C
+const COL_AMBER    = 0xF5B742
+
+@noalloc
+draw_tool_btn(x: int, y: int, w: int, h: int, label: String, col: int) -> void:
+  unsafe:
+    os_win_rect(x, y, w, h, COL_BTN)
+    os_win_rect(x, y, w, 1, COL_BORDER)
+    os_win_rect(x, y + h - 1, w, 1, COL_BORDER)
+    os_win_rect(x, y, 1, h, COL_BORDER)
+    os_win_rect(x + w - 1, y, 1, h, COL_BORDER)
+    os_win_text(x + 12, y + 5, label, col, 0, true)
+
+@noalloc
+render_notepad(tid: int, modified: bool, saved_until: int, now_t: int) -> void:
+  unsafe:
+    os_win_clear(COL_BG)
+
+    # Top Notepad Toolbar (36px)
+    os_win_rect(0, 0, WIN_W, 36, COL_TOOLBAR)
+    os_win_rect(0, 35, WIN_W, 1, COL_BORDER)
+
+    draw_tool_btn(10, 6, 54, 24, "New", COL_TEXT)
+    draw_tool_btn(70, 6, 58, 24, "Load", COL_ACCENT)
+    draw_tool_btn(134, 6, 58, 24, "Save", COL_GREEN)
+    draw_tool_btn(198, 6, 62, 24, "Clear", COL_AMBER)
+
+    # Right toolbar badge: External ELF64 proof + live TID
+    os_win_rect(WIN_W - 184, 7, 174, 22, 0x162436)
+    os_win_rect(WIN_W - 184, 7, 174, 1, 0x2F5275)
+    os_win_rect(WIN_W - 184, 28, 174, 1, 0x2F5275)
+    os_win_text(WIN_W - 176, 11, "ELF64 @ 0x800000 | TID", COL_ACCENT, 0, false)
+    os_win_text_i64(WIN_W - 26, 11, tid, COL_GREEN, 0)
+
+    # Multi-line Editor Area
+    blink = ((now_t / 30) % 2) == 0
+    doc_draw_lines(0, 36, WIN_W, WIN_H - 64, blink)
+
+    # Bottom Status Bar (28px)
+    sy = WIN_H - 28
+    os_win_rect(0, sy, WIN_W, 28, COL_STATUS)
+    os_win_rect(0, sy, WIN_W, 1, COL_BORDER)
+
+    os_win_text(10, sy + 7, "Ln", COL_SUB, 0, false)
+    os_win_text_i64(28, sy + 7, doc_cursor_line(), COL_TEXT, 0)
+    os_win_text(52, sy + 7, "Col", COL_SUB, 0, false)
+    os_win_text_i64(74, sy + 7, doc_cursor_col(), COL_TEXT, 0)
+    os_win_text(104, sy + 7, "| Chars:", COL_SUB, 0, false)
+    os_win_text_i64(154, sy + 7, doc_char_count(), COL_ACCENT, 0)
+
+    if now_t < saved_until:
+      os_win_text(WIN_W - 186, sy + 7, "Saved -> /home/notes.txt", COL_GREEN, 0, true)
+    else if modified:
+      os_win_text(WIN_W - 186, sy + 7, "Modified | Click Save", COL_AMBER, 0, false)
+    else:
+      os_win_text(WIN_W - 186, sy + 7, "/home/notes.txt | int 0x80", COL_SUB, 0, false)
+
+@noalloc
+@export("app_main")
+app_main() -> void:
+  var tid = 0
+  unsafe:
+    tid = os_get_tid()
+    os_log("[NOTEPAD.ELF] Standalone Quds Notepad started via int 0x80!\r\n")
+    os_win_create("Quds Notepad - /home/notes.txt [External ELF64]", 248, 74, WIN_W, WIN_H, 0x47D16C)
+    doc_load_file("/home/notes.txt")
+
+  var modified = false
+  var saved_until = 0
+  var last_draw = -10
+
+  while true:
+    var open = false
+    var now_t = 0
+    unsafe:
+      open = os_win_is_open()
+      now_t = os_ticks()
+    if not open:
+      break
+
+    # Poll keyboard events routed from QudsOS via int 0x80
+    var k = 0
+    unsafe:
+      k = os_win_poll_key()
+    var dirty = false
+    while k != 0:
+      if k == 19:
+        # Ctrl+S shortcut
+        unsafe:
+          doc_save_file("/home/notes.txt")
+        modified = false
+        saved_until = now_t + 300
+      else:
+        unsafe:
+          doc_insert_key(k)
+        modified = true
+      dirty = true
+      unsafe:
+        k = os_win_poll_key()
+
+    # Poll mouse clicks inside Notepad toolbar via int 0x80
+    var clk = 0
+    unsafe:
+      clk = os_win_poll_click()
+    if clk != 0:
+      mx = clk & 0xFFFF
+      my = (clk >> 16) & 0xFFFF
+      if my >= 6 and my <= 30:
+        if mx >= 10 and mx < 64:
+          # New
+          unsafe:
+            doc_clear()
+          modified = true
+          dirty = true
+        else if mx >= 70 and mx < 128:
+          # Load
+          unsafe:
+            doc_load_file("/home/notes.txt")
+          modified = false
+          dirty = true
+        else if mx >= 134 and mx < 192:
+          # Save
+          unsafe:
+            doc_save_file("/home/notes.txt")
+          modified = false
+          saved_until = now_t + 350
+          dirty = true
+        else if mx >= 198 and mx < 260:
+          # Clear
+          unsafe:
+            doc_clear()
+          modified = true
+          dirty = true
+
+    if dirty or (now_t - last_draw) >= 15:
+      last_draw = now_t
+      render_notepad(tid, modified, saved_until, now_t)
+
+    unsafe:
+      os_halt_tick()
+
+  unsafe:
+    os_log("[NOTEPAD.ELF] Exiting cleanly via SYS_EXIT\r\n")
+    os_exit()

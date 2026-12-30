@@ -31,20 +31,19 @@ kmain(mb2_magic: u64, mb2_info: u64) -> u64:
   hal.enable_irqs()
   hal.serial_log("[SCHED] Interrupts enabled — Preemptive 100Hz multitasking ACTIVE!\r\n")
 
-  # 4. Run initial boot commands in the bare-metal shell so status is visible right away
+  # 4. Run initial boot commands in the bare-metal shell so status & /apps are visible
   hal.shell_exec("uname -a")
-  hal.shell_exec("mem")
-  hal.shell_exec("help")
+  hal.shell_exec("ls")
 
   # 5. Task 0 (compositor): Interactive GUI Desktop Loop (~25 FPS paced by hardware PIT)
   var last_frame_tick = -10
   var last_serial_tick = 0
 
   while true:
-    # Process all pending PS/2 Keyboard IRQs
+    # Process all pending PS/2 Keyboard IRQs (routed to focused external app or terminal)
     var k = hal.poll_key()
     while k != 0:
-      hal.shell_key(k)
+      hal.route_key(k)
       k = hal.poll_key()
 
     now_t = hal.ticks()

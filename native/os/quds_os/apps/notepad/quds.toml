@@ -1,0 +1,15 @@
+[package]
+name = "notepad.elf"
+version = "1.0.0"
+entry = "src/notepad.quds"
+
+[build]
+freestanding = true
+opt = "release"
+cycle_check = false
+linker_script = "native/app.ld"
+include_dirs = ["native"]
+c_sources = ["native/libqudsos.c"]
+asm_sources = ["native/app_entry.S"]
+cflags = ["-fno-stack-protector", "-fno-pic", "-fno-pie", "-mno-red-zone", "-mno-sse", "-mno-sse2", "-mno-mmx"]
+ldflags = ["-no-pie", "-Wl,--build-id=none"]

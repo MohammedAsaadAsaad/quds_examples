@@ -109,6 +109,15 @@ void hw_shell_on_key(int64_t key);
 void hw_shell_exec_cstr(QudsString cmd);
 void hw_shell_render(int64_t x, int64_t y, int64_t w, int64_t h);
 
+/* External Standalone ELF64 App Loader, VFS & Managed Window Compositor */
+int64_t hw_exec_app(QudsString name);
+int64_t hw_app_module_count(void);
+bool    hw_app_win_visible(void);
+bool    hw_app_win_focused(void);
+void    hw_app_win_set_focus(bool focused);
+void    hw_route_key(int64_t key);
+void    hw_app_win_composite(int64_t mx, int64_t my, bool clicked);
+
 #ifdef __cplusplus
 }
 #endif

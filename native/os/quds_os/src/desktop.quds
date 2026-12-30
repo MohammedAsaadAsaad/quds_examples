@@ -330,7 +330,14 @@ pub render_desktop(mx: int, my: int, clicked: bool) -> void:
   hal.rrect(394, h - 32, 118, 24, 5, 0x1F2532)
   hal.text(406, h - 27, "PS/2 Terminal", COL_GREEN, 0)
 
+  # External ELF64 App Launcher in Dock
+  if draw_btn(520, h - 32, 128, 24, "Notepad (ELF)", mx, my, COL_AMBER) and clicked:
+    hal.exec_app("notepad.elf")
+
   hal.text(w - 266, h - 27, "Built 100% in Native Quds (--freestanding)", COL_SUB, 0)
+
+  # Composite any running standalone external ELF64 app window cleanly above desktop
+  hal.app_win_composite(mx, my, clicked)
 
   # Draw live PS/2 Mouse Cursor on top of everything
   draw_mouse_cursor(mx, my)

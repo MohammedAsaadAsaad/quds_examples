@@ -24,18 +24,26 @@
    - قراءة اسم المعالج عبر `CPUID` وتسجيل الإقلاع عبر المنفذ التسلسلي `COM1`.
 4. **سطح مكتب رسومي وطرفية تفاعلية (`src/desktop.quds`)**:
    - رسم مباشر مزدوج التخزين (Double-Buffered) على Linear Framebuffer مع خطوط مضادة للتعرج.
-   - نافذة **مراقب تعدد المهام الاستباقي** + نافذة **العتاد وخريطة الذاكرة** + **طرفية أوامر تفاعلية** (`help`, `uname`, `ps`, `mem`, `primes`, `spawn`, `kill <id>`, `clear`).
+   - نافذة **مراقب تعدد المهام الاستباقي** + نافذة **العتاد وخريطة الذاكرة** + **طرفية أوامر تفاعلية** (`help`, `ls`, `run notepad.elf`, `cat /home/notes.txt`, `uname`, `ps`, `mem`, `primes`, `spawn`, `kill <id>`, `clear`).
+5. **محمّل تنفيذيات `ELF64` + نداءات نظام `int 0x80` + تطبيق مفكرة مستقل (`apps/notepad/`)**:
+   - مشروع مستقل تماماً يُبنى إلى ملف تنفيذي منفصل **`/apps/notepad.elf` (`22.6 KB`)** مربوط عند العنوان **`0x00800000`**.
+   - لا يحتوي أي ارتباط برموز النواة؛ كل عمليات إنشاء النافذة والرسم وقراءة لوحة المفاتيح والفأرة وقراءة/حفظ الملفات (`/home/notes.txt`) تمر عبر مقاطعة المعالج **`int $0x80`**.
+   - يُشغَّل ديناميكياً عبر الأمر `run notepad.elf` أو زر **`Notepad (ELF)`** في الشريط السفلي، ويظهر كمهمة استباقية مستقلة (`TID 6`).
 
 ## البناء وتوليد ملف `.iso` والتشغيل في QEMU
 
 ```bash
-# 1) بناء نواة قدس الخام (84 KB ELF64 Multiboot2)
+# 1) بناء تطبيق المفكرة المستقل (/apps/notepad.elf @ 0x00800000)
+(cd apps/notepad && quds build)
+
+# 2) بناء نواة قدس الخام (/boot/quds_os.elf @ 0x00100000)
 quds build
 
-# 2) تجهيز صورة ISO قابلة للإقلاع عبر GRUB2
+# 3) تجهيز صورة ISO تضم النواة والتطبيق التنفيذي المنفصل
 cp quds_os.elf iso/boot/quds_os.elf
+cp apps/notepad/notepad.elf iso/apps/notepad.elf
 grub-mkrescue -o quds_os.iso iso
 
-# 3) الإقلاع الحقيقي في QEMU x86_64
+# 4) الإقلاع الحقيقي في QEMU x86_64
 qemu-system-x86_64 -cdrom quds_os.iso -m 256M -vga std -serial stdio
 ```

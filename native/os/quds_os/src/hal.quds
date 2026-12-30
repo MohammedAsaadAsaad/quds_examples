@@ -86,6 +86,14 @@ extern "C" header "hw.h":
   hw_shell_exec_cstr(cmd: String) -> void
   hw_shell_render(x: int, y: int, w: int, h: int) -> void
 
+  hw_exec_app(name: String) -> int
+  hw_app_module_count() -> int
+  hw_app_win_visible() -> bool
+  hw_app_win_focused() -> bool
+  hw_app_win_set_focus(focused: bool) -> void
+  hw_route_key(key: int) -> void
+  hw_app_win_composite(mx: int, my: int, clicked: bool) -> void
+
 # Hardware descriptor structs verified at compile/boot time
 @packed
 pub value class IdtGate64:
@@ -503,3 +511,27 @@ pub shell_exec(cmd: String) -> void:
 pub shell_render(x: int, y: int, w: int, h: int) -> void:
   unsafe:
     hw_shell_render(x, y, w, h)
+
+@noalloc
+pub exec_app(name: String) -> int:
+  var tid = -1
+  unsafe:
+    tid = hw_exec_app(name)
+  return tid
+
+@noalloc
+pub app_win_visible() -> bool:
+  var v = false
+  unsafe:
+    v = hw_app_win_visible()
+  return v
+
+@noalloc
+pub route_key(k: int) -> void:
+  unsafe:
+    hw_route_key(k)
+
+@noalloc
+pub app_win_composite(mx: int, my: int, clicked: bool) -> void:
+  unsafe:
+    hw_app_win_composite(mx, my, clicked)

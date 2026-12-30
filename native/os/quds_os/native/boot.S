@@ -259,6 +259,20 @@ exc_default_stub:
     jmp 1b
 
 /* =========================================================================
+ * External Application Syscall Gate (int $0x80)
+ * Passes saved GPR frame pointer in %rdi to hw_syscall_dispatch(),
+ * writes return value back into saved %rax slot (112(%rsp)), and iretq.
+ * ========================================================================= */
+.global syscall80_stub
+syscall80_stub:
+    PUSH_ALL_GPRS
+    mov %rsp, %rdi
+    call hw_syscall_dispatch
+    mov %rax, 112(%rsp)
+    POP_ALL_GPRS
+    iretq
+
+/* =========================================================================
  * Low-level CPU Instructions Exposed to Kernel HAL
  * ========================================================================= */
 .global hw_load_idt_asm

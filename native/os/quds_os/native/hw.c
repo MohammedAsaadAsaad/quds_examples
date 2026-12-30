@@ -3,6 +3,7 @@
  */
 
 #include "hw.h"
+#include "ata_fat32.h"
 #include "tm_font.h"
 
 /* Assembly entry points from boot.S */
@@ -812,6 +813,17 @@ void hw_init_platform(uint64_t mb2_magic, uint64_t mb2_info_addr) {
     pic_remap();
     pit_init_100hz();
     ps2_mouse_init();
+    if (ata_fat32_init()) {
+        serial_puts("[ATA/FAT32] Mounted '");
+        serial_puts(fat32_volume_label());
+        serial_puts("' (");
+        hw_serial_i64(ata_disk_size_mb());
+        serial_puts(" MB, ");
+        serial_puts(ata_disk_model());
+        serial_puts(")\r\n");
+    } else {
+        serial_puts("[VFS] No FAT32 ATA disk detected; using RamFS fallback\r\n");
+    }
     hw_sched_init();
     hw_shell_init();
 }
@@ -1149,14 +1161,27 @@ static void vfs_seed_if_needed(void) {
     g_vfs_inited = true;
     for (int i = 0; i < VFS_MAX_FILES; i++) g_vfs[i].used = false;
 
-    /* Default editable file for external apps (e.g. notepad.elf) */
-    g_vfs[0].used = true;
-    kstrcpy_n(g_vfs[0].path, "/home/notes.txt", sizeof(g_vfs[0].path));
     const char *seed =
         "Welcome to Quds Notepad!\n"
         "Running as a SEPARATE ELF64 executable (/apps/notepad.elf)\n"
-        "Loaded dynamically at 0x800000 via QudsOS ELF64 Loader.\n"
-        "All graphics, keyboard & file I/O use real int 0x80 syscalls!\n";
+        "Storage: Persistent FAT32 on ATA PIO Hard Disk!\n"
+        "All graphics, keyboard & disk I/O use real int 0x80 syscalls!\n";
+
+    if (ata_fat32_mounted()) {
+        /* Only seed NOTES.TXT if it does not already exist on the persistent FAT32 disk! */
+        char probe[16];
+        if (fat32_read_file("/home/notes.txt", probe, (int64_t)sizeof(probe)) < 0) {
+            fat32_write_file("/home/notes.txt", seed, (int64_t)kstrlen(seed));
+            serial_puts("[ATA/FAT32] Seeded initial /NOTES.TXT on persistent disk\r\n");
+        } else {
+            serial_puts("[ATA/FAT32] Found existing persistent /NOTES.TXT on disk!\r\n");
+        }
+        return;
+    }
+
+    /* RamFS fallback when booted without an ATA FAT32 disk */
+    g_vfs[0].used = true;
+    kstrcpy_n(g_vfs[0].path, "/home/notes.txt", sizeof(g_vfs[0].path));
     kstrcpy_n(g_vfs[0].data, seed, VFS_MAX_BYTES);
     g_vfs[0].len = (int64_t)kstrlen(g_vfs[0].data);
 }
@@ -1164,6 +1189,9 @@ static void vfs_seed_if_needed(void) {
 static int64_t vfs_write(const char *path, const char *data, int64_t len) {
     vfs_seed_if_needed();
     if (!path || !path[0] || len < 0) return -1;
+    if (ata_fat32_mounted()) {
+        return fat32_write_file(path, data, len);
+    }
     if (len >= VFS_MAX_BYTES) len = VFS_MAX_BYTES - 1;
     int slot = -1;
     for (int i = 0; i < VFS_MAX_FILES; i++) {
@@ -1186,6 +1214,9 @@ static int64_t vfs_write(const char *path, const char *data, int64_t len) {
 static int64_t vfs_read(const char *path, char *out, int64_t max_len) {
     vfs_seed_if_needed();
     if (!path || !out || max_len <= 0) return -1;
+    if (ata_fat32_mounted()) {
+        return fat32_read_file(path, out, max_len);
+    }
     for (int i = 0; i < VFS_MAX_FILES; i++) {
         if (g_vfs[i].used && kstreq(g_vfs[i].path, path)) {
             int64_t n = g_vfs[i].len;
@@ -1196,6 +1227,32 @@ static int64_t vfs_read(const char *path, char *out, int64_t max_len) {
         }
     }
     return -1;
+}
+
+bool    hw_disk_mounted(void) { return ata_fat32_mounted(); }
+int64_t hw_disk_size_mb(void) { return ata_disk_size_mb(); }
+
+void hw_text_disk_info(int64_t x, int64_t y, int64_t rgb, int64_t scale) {
+    char buf[72];
+    buf[0] = '\0';
+    if (ata_fat32_mounted()) {
+        const char *lbl = fat32_volume_label();
+        char num[24];
+        kfmt_i64(num, ata_disk_size_mb());
+        int p = 0;
+        const char *a = "FAT32 '";
+        for (int i = 0; a[i]; i++) buf[p++] = a[i];
+        for (int i = 0; lbl[i] && p < 40; i++) buf[p++] = lbl[i];
+        const char *b = "' (";
+        for (int i = 0; b[i]; i++) buf[p++] = b[i];
+        for (int i = 0; num[i]; i++) buf[p++] = num[i];
+        const char *c = " MB ATA PIO)";
+        for (int i = 0; c[i] && p < 70; i++) buf[p++] = c[i];
+        buf[p] = '\0';
+    } else {
+        kstrcpy_n(buf, "RamFS (No ATA Disk)", sizeof(buf));
+    }
+    draw_cstr_n(x, y, buf, (int64_t)kstrlen(buf), rgb, scale, false);
 }
 
 /* =========================================================================
@@ -1616,14 +1673,27 @@ static void sh_exec_cmd(const char *cmd) {
             sh_append(b, SH_COLS, num); sh_append(b, SH_COLS, " bytes)");
             sh_push_line(b, 0x47D16C);
         }
-        for (int i = 0; i < VFS_MAX_FILES; i++) {
-            if (!g_vfs[i].used) continue;
-            char b[SH_COLS]; b[0] = '\0'; char num[24];
-            sh_append(b, SH_COLS, "  [FILE ] ");
-            sh_append(b, SH_COLS, g_vfs[i].path);
-            sh_append(b, SH_COLS, "  ("); kfmt_i64(num, g_vfs[i].len);
-            sh_append(b, SH_COLS, num); sh_append(b, SH_COLS, " bytes)");
-            sh_push_line(b, 0xF5B742);
+        if (ata_fat32_mounted()) {
+            Fat32DirInfo dents[8];
+            int64_t dn = fat32_list_root(dents, 8);
+            for (int64_t i = 0; i < dn; i++) {
+                char b[SH_COLS]; b[0] = '\0'; char num[24];
+                sh_append(b, SH_COLS, "  [FAT32] /");
+                sh_append(b, SH_COLS, dents[i].name);
+                sh_append(b, SH_COLS, "  ("); kfmt_i64(num, dents[i].size_bytes);
+                sh_append(b, SH_COLS, num); sh_append(b, SH_COLS, " bytes, persistent ATA)");
+                sh_push_line(b, 0xF5B742);
+            }
+        } else {
+            for (int i = 0; i < VFS_MAX_FILES; i++) {
+                if (!g_vfs[i].used) continue;
+                char b[SH_COLS]; b[0] = '\0'; char num[24];
+                sh_append(b, SH_COLS, "  [RAMFS] ");
+                sh_append(b, SH_COLS, g_vfs[i].path);
+                sh_append(b, SH_COLS, "  ("); kfmt_i64(num, g_vfs[i].len);
+                sh_append(b, SH_COLS, num); sh_append(b, SH_COLS, " bytes)");
+                sh_push_line(b, 0xF5B742);
+            }
         }
     } else if (kstartswith(cmd, "run ")) {
         const char *arg = cmd + 4;

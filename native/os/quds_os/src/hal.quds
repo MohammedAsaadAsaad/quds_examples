@@ -94,6 +94,9 @@ extern "C" header "hw.h":
   hw_route_key(key: int) -> void
   hw_app_win_composite(mx: int, my: int, clicked: bool) -> void
 
+  hw_disk_mounted() -> bool
+  hw_text_disk_info(x: int, y: int, rgb: int, scale: int) -> void
+
 # Hardware descriptor structs verified at compile/boot time
 @packed
 pub value class IdtGate64:
@@ -535,3 +538,15 @@ pub route_key(k: int) -> void:
 pub app_win_composite(mx: int, my: int, clicked: bool) -> void:
   unsafe:
     hw_app_win_composite(mx, my, clicked)
+
+@noalloc
+pub disk_mounted() -> bool:
+  var v = false
+  unsafe:
+    v = hw_disk_mounted()
+  return v
+
+@noalloc
+pub text_disk_info(x: int, y: int, rgb: int, scale: int) -> void:
+  unsafe:
+    hw_text_disk_info(x, y, rgb, scale)

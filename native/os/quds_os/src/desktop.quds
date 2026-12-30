@@ -291,16 +291,13 @@ pub render_desktop(mx: int, my: int, clicked: bool) -> void:
   hal.rrect_outline(bx, by, bw, 20, 4, COL_BORDER)
   hal.text(bx, by + 26, "Identity Paging: 0x0 .. 4 GB (2 MB Huge Pages) | @noalloc Kernel", COL_MUTED, 0)
 
-  # Hardware Drivers & Invariants Card
+  # Hardware Drivers & Persistent Storage Card
   hal.rrect(w2x + 12, w2y + 320, w2w - 24, 72, 5, COL_CARD)
   hal.rrect_outline(w2x + 12, w2y + 320, w2w - 24, 72, 5, COL_BORDER)
-  hal.text_bold(w2x + 24, w2y + 328, "Active Hardware Drivers & ABI Proof", COL_GREEN, 0)
-  hal.text(w2x + 24, w2y + 348, "IRQ0: PIT 100Hz  |  IRQ1: PS/2 Kbd  |  IRQ12: PS/2 Mouse", COL_SUB, 0)
-  hal.text(w2x + 24, w2y + 366, "@packed IDT Gate:", COL_MUTED, 0)
-  hal.text_i64(w2x + 136, w2y + 366, size_of<hal.IdtGate64>() to int, COL_ACCENT, 0)
-  hal.text(w2x + 158, w2y + 366, "B  |  GDT Desc:", COL_MUTED, 0)
-  hal.text_i64(w2x + 252, w2y + 366, size_of<hal.GdtDesc64>() to int, COL_ACCENT, 0)
-  hal.text(w2x + 266, w2y + 366, "B  |  Zero libc", COL_GREEN, 0)
+  hal.text_bold(w2x + 24, w2y + 328, "Drivers & Persistent Storage", COL_GREEN, 0)
+  hal.text(w2x + 24, w2y + 347, "Storage:", COL_MUTED, 0)
+  hal.text_disk_info(w2x + 78, w2y + 347, if hal.disk_mounted(): COL_AMBER else: COL_SUB, 0)
+  hal.text(w2x + 24, w2y + 366, "IRQ0: PIT 100Hz  |  IRQ1/12: PS/2  |  int 0x80 ABI", COL_SUB, 0)
 
   # =========================================================================
   # Window 3 (Bottom Full-Width): Interactive PS/2 QudsOS Shell Terminal

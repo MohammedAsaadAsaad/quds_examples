@@ -29,6 +29,10 @@
    - مشروع مستقل تماماً يُبنى إلى ملف تنفيذي منفصل **`/apps/notepad.elf` (`22.6 KB`)** مربوط عند العنوان **`0x00800000`**.
    - لا يحتوي أي ارتباط برموز النواة؛ كل عمليات إنشاء النافذة والرسم وقراءة لوحة المفاتيح والفأرة وقراءة/حفظ الملفات (`/home/notes.txt`) تمر عبر مقاطعة المعالج **`int $0x80`**.
    - يُشغَّل ديناميكياً عبر الأمر `run notepad.elf` أو زر **`Notepad (ELF)`** في الشريط السفلي، ويظهر كمهمة استباقية مستقلة (`TID 6`).
+6. **تخزين دائم حقيقي عبر سائق قرص `ATA PIO` + نظام ملفات `FAT32` (`native/ata_fat32.c`)**:
+   - يكتشف القرص الصلب الأساسي عبر منافذ `0x1F0..0x1F7` (`IDENTIFY`, `READ SECTORS`, `WRITE SECTORS`, `CACHE FLUSH`).
+   - يركّب نظام ملفات **FAT32 قياسي** (يدعم القراءة والكتابة والإنشاء وتحديث سلاسل الـ Clusters ونسختَي جدول FAT وإدخالات الدليل الجذري 8.3).
+   - تبقى الملفات المحفوظة من المفكرة (`/NOTES.TXT`) محفوظة فعلياً على القرص بعد إعادة إقلاع QEMU وقابلة للقراءة بأدوات Linux/Windows القياسية (`mdir` / `mtype`).
 
 ## البناء وتوليد ملف `.iso` والتشغيل في QEMU
 
@@ -44,6 +48,13 @@ cp quds_os.elf iso/boot/quds_os.elf
 cp apps/notepad/notepad.elf iso/apps/notepad.elf
 grub-mkrescue -o quds_os.iso iso
 
-# 4) الإقلاع الحقيقي في QEMU x86_64
-qemu-system-x86_64 -cdrom quds_os.iso -m 256M -vga std -serial stdio
+# 4) إنشاء قرص صلب افتراضي FAT32 بحجم 32 MB
+dd if=/dev/zero of=quds_disk.img bs=1M count=32
+mformat -F -i quds_disk.img -v QUDSOS_DISK ::
+
+# 5) الإقلاع الحقيقي في QEMU x86_64 مع القرص الدائم
+qemu-system-x86_64 \
+  -drive file=quds_disk.img,format=raw,if=ide,index=0 \
+  -drive file=quds_os.iso,media=cdrom,if=ide,index=2 \
+  -boot d -m 256M -vga std -serial stdio
 ```

@@ -118,6 +118,11 @@ void    hw_app_win_set_focus(bool focused);
 void    hw_route_key(int64_t key);
 void    hw_app_win_composite(int64_t mx, int64_t my, bool clicked);
 
+/* Persistent ATA PIO + FAT32 Storage */
+bool    hw_disk_mounted(void);
+int64_t hw_disk_size_mb(void);
+void    hw_text_disk_info(int64_t x, int64_t y, int64_t rgb, int64_t scale);
+
 #ifdef __cplusplus
 }
 #endif

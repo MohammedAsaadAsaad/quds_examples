@@ -1,0 +1,614 @@
+# Quds Task Manager — Safe OS Telemetry & Surface Bridge
+# Wraps the minimal native window & OS telemetry layer with Quds value types and formatters.
+
+extern "C" header "tm_platform.h":
+  tm_init(title: String, width: int, height: int) -> bool
+  tm_shutdown() -> void
+  tm_is_running() -> bool
+  tm_poll_events() -> void
+  tm_present() -> void
+  tm_sleep_ms(ms: int) -> void
+  tm_mark_first_frame() -> void
+  tm_save_bmp(path: String) -> bool
+
+  tm_width() -> int
+  tm_height() -> int
+  tm_mouse_x() -> int
+  tm_mouse_y() -> int
+  tm_mouse_down() -> bool
+  tm_mouse_clicked() -> bool
+  tm_mouse_right_clicked() -> bool
+  tm_wheel_delta() -> int
+  tm_poll_key() -> int
+  tm_has_input_event() -> bool
+  tm_platform_name() -> String
+
+  tm_clear(rgb: int) -> void
+  tm_px(x: int, y: int, rgb: int) -> void
+  tm_rect(x: int, y: int, w: int, h: int, rgb: int) -> void
+  tm_rect_a(x: int, y: int, w: int, h: int, rgb: int, alpha: int) -> void
+  tm_rect_outline(x: int, y: int, w: int, h: int, rgb: int) -> void
+  tm_rrect(x: int, y: int, w: int, h: int, r: int, rgb: int) -> void
+  tm_rrect_a(x: int, y: int, w: int, h: int, r: int, rgb: int, alpha: int) -> void
+  tm_rrect_outline(x: int, y: int, w: int, h: int, r: int, rgb: int) -> void
+  tm_line(x0: int, y0: int, x1: int, y1: int, rgb: int, thickness: int) -> void
+  tm_vline_grad(x: int, y0: int, y1: int, rgb: int, alpha_top: int, alpha_bot: int) -> void
+  tm_circle_a(cx: int, cy: int, r: int, rgb: int, alpha: int) -> void
+  tm_clip_set(x: int, y: int, w: int, h: int) -> void
+  tm_clip_reset() -> void
+
+  tm_text(x: int, y: int, text: String, rgb: int, scale: int) -> void
+  tm_text_bold(x: int, y: int, text: String, rgb: int, scale: int) -> void
+  tm_text_width(text: String, scale: int) -> int
+
+  tm_refresh() -> void
+  tm_cpu_total_tenths() -> int
+  tm_cpu_core_count() -> int
+  tm_cpu_core_tenths(i: int) -> int
+  tm_cpu_mhz() -> int
+  tm_uptime_sec() -> int
+  tm_total_threads() -> int
+  tm_total_handles() -> int
+  tm_cpu_model() -> String
+  tm_hostname() -> String
+
+  tm_mem_total_mb() -> int
+  tm_mem_used_mb() -> int
+  tm_mem_avail_mb() -> int
+  tm_mem_cached_mb() -> int
+  tm_swap_total_mb() -> int
+  tm_swap_used_mb() -> int
+
+  tm_disk_read_kbs() -> int
+  tm_disk_write_kbs() -> int
+  tm_disk_active_tenths() -> int
+  tm_disk_name() -> String
+
+  tm_net_rx_kbps() -> int
+  tm_net_tx_kbps() -> int
+  tm_net_name() -> String
+
+  tm_proc_count() -> int
+  tm_proc_pid(i: int) -> int
+  tm_proc_ppid(i: int) -> int
+  tm_proc_name(i: int) -> String
+  tm_proc_user(i: int) -> String
+  tm_proc_status(i: int) -> int
+  tm_proc_cpu_tenths(i: int) -> int
+  tm_proc_mem_kb(i: int) -> int
+  tm_proc_threads(i: int) -> int
+  tm_proc_priority(i: int) -> int
+  tm_proc_cpu_time_ms(i: int) -> int
+  tm_proc_disk_kbs(i: int) -> int
+
+  tm_startup_count() -> int
+  tm_startup_name(i: int) -> String
+  tm_startup_publisher(i: int) -> String
+  tm_startup_enabled(i: int) -> bool
+  tm_startup_impact(i: int) -> int
+  tm_startup_toggle(i: int) -> void
+
+  tm_kill_process(pid: int) -> bool
+  tm_launch_process(cmd: String) -> bool
+
+  tm_self_pid() -> int
+  tm_self_rss_kb() -> int
+  tm_self_hwm_kb() -> int
+  tm_self_cpu_tenths() -> int
+  tm_startup_ms() -> int
+  tm_app_uptime_ms() -> int
+
+# =========================================================================
+# Public Data Models
+# =========================================================================
+
+pub value class ProcEntry:
+  pid: int
+  ppid: int
+  name: String
+  user: String
+  status: int
+  cpu_tenths: int
+  mem_kb: int
+  threads: int
+  priority: int
+  cpu_time_ms: int
+  disk_kbs: int
+
+pub value class StartupEntry:
+  index: int
+  name: String
+  publisher: String
+  enabled: bool
+  impact: int
+
+pub value class UserAgg:
+  user: String
+  proc_count: int
+  cpu_tenths: int
+  mem_kb: int
+  threads: int
+
+# =========================================================================
+# Safe Wrappers
+# =========================================================================
+
+pub win_init(title: String, w: int, h: int) -> bool:
+  var ok = false
+  unsafe:
+    ok = tm_init(title, w, h)
+  return ok
+
+pub win_shutdown() -> void:
+  unsafe:
+    tm_shutdown()
+
+pub win_running() -> bool:
+  var r = false
+  unsafe:
+    r = tm_is_running()
+  return r
+
+pub win_poll() -> void:
+  unsafe:
+    tm_poll_events()
+
+pub win_present() -> void:
+  unsafe:
+    tm_present()
+
+pub win_sleep(ms: int) -> void:
+  unsafe:
+    tm_sleep_ms(ms)
+
+pub win_save_bmp(path: String) -> bool:
+  var ok = false
+  unsafe:
+    ok = tm_save_bmp(path)
+  return ok
+
+pub mouse_x() -> int:
+  var v = 0
+  unsafe:
+    v = tm_mouse_x()
+  return v
+
+pub mouse_y() -> int:
+  var v = 0
+  unsafe:
+    v = tm_mouse_y()
+  return v
+
+pub mouse_clicked() -> bool:
+  var v = false
+  unsafe:
+    v = tm_mouse_clicked()
+  return v
+
+pub wheel_delta() -> int:
+  var v = 0
+  unsafe:
+    v = tm_wheel_delta()
+  return v
+
+pub poll_key() -> int:
+  var v = 0
+  unsafe:
+    v = tm_poll_key()
+  return v
+
+pub has_input() -> bool:
+  var v = false
+  unsafe:
+    v = tm_has_input_event()
+  return v
+
+pub platform_name() -> String:
+  var s = ""
+  unsafe:
+    s = tm_platform_name()
+  return s
+
+# --- 2D Canvas Primitives ---
+
+pub clear(rgb: int) -> void:
+  unsafe:
+    tm_clear(rgb)
+
+pub rect(x: int, y: int, w: int, h: int, rgb: int) -> void:
+  unsafe:
+    tm_rect(x, y, w, h, rgb)
+
+pub rect_a(x: int, y: int, w: int, h: int, rgb: int, alpha: int) -> void:
+  unsafe:
+    tm_rect_a(x, y, w, h, rgb, alpha)
+
+pub rect_outline(x: int, y: int, w: int, h: int, rgb: int) -> void:
+  unsafe:
+    tm_rect_outline(x, y, w, h, rgb)
+
+pub rrect(x: int, y: int, w: int, h: int, r: int, rgb: int) -> void:
+  unsafe:
+    tm_rrect(x, y, w, h, r, rgb)
+
+pub rrect_a(x: int, y: int, w: int, h: int, r: int, rgb: int, alpha: int) -> void:
+  unsafe:
+    tm_rrect_a(x, y, w, h, r, rgb, alpha)
+
+pub rrect_outline(x: int, y: int, w: int, h: int, r: int, rgb: int) -> void:
+  unsafe:
+    tm_rrect_outline(x, y, w, h, r, rgb)
+
+pub line(x0: int, y0: int, x1: int, y1: int, rgb: int, thickness: int) -> void:
+  unsafe:
+    tm_line(x0, y0, x1, y1, rgb, thickness)
+
+pub vline_grad(x: int, y0: int, y1: int, rgb: int, a_top: int, a_bot: int) -> void:
+  unsafe:
+    tm_vline_grad(x, y0, y1, rgb, a_top, a_bot)
+
+pub circle_a(cx: int, cy: int, r: int, rgb: int, alpha: int) -> void:
+  unsafe:
+    tm_circle_a(cx, cy, r, rgb, alpha)
+
+pub clip_set(x: int, y: int, w: int, h: int) -> void:
+  unsafe:
+    tm_clip_set(x, y, w, h)
+
+pub clip_reset() -> void:
+  unsafe:
+    tm_clip_reset()
+
+pub text(x: int, y: int, s: String, rgb: int, scale: int) -> void:
+  unsafe:
+    tm_text(x, y, s, rgb, scale)
+
+pub text_bold(x: int, y: int, s: String, rgb: int, scale: int) -> void:
+  unsafe:
+    tm_text_bold(x, y, s, rgb, scale)
+
+pub text_width(s: String, scale: int) -> int:
+  var w = 0
+  unsafe:
+    w = tm_text_width(s, scale)
+  return w
+
+# --- OS Telemetry ---
+
+pub refresh_telemetry() -> void:
+  unsafe:
+    tm_refresh()
+
+pub cpu_total_tenths() -> int:
+  var v = 0
+  unsafe:
+    v = tm_cpu_total_tenths()
+  return v
+
+pub cpu_core_count() -> int:
+  var v = 1
+  unsafe:
+    v = tm_cpu_core_count()
+  return v
+
+pub cpu_core_tenths(i: int) -> int:
+  var v = 0
+  unsafe:
+    v = tm_cpu_core_tenths(i)
+  return v
+
+pub cpu_mhz() -> int:
+  var v = 0
+  unsafe:
+    v = tm_cpu_mhz()
+  return v
+
+pub uptime_sec() -> int:
+  var v = 0
+  unsafe:
+    v = tm_uptime_sec()
+  return v
+
+pub total_threads() -> int:
+  var v = 0
+  unsafe:
+    v = tm_total_threads()
+  return v
+
+pub total_handles() -> int:
+  var v = 0
+  unsafe:
+    v = tm_total_handles()
+  return v
+
+pub cpu_model() -> String:
+  var s = ""
+  unsafe:
+    s = tm_cpu_model()
+  return s
+
+pub hostname() -> String:
+  var s = ""
+  unsafe:
+    s = tm_hostname()
+  return s
+
+pub mem_total_mb() -> int:
+  var v = 0
+  unsafe:
+    v = tm_mem_total_mb()
+  return v
+
+pub mem_used_mb() -> int:
+  var v = 0
+  unsafe:
+    v = tm_mem_used_mb()
+  return v
+
+pub mem_avail_mb() -> int:
+  var v = 0
+  unsafe:
+    v = tm_mem_avail_mb()
+  return v
+
+pub mem_cached_mb() -> int:
+  var v = 0
+  unsafe:
+    v = tm_mem_cached_mb()
+  return v
+
+pub swap_total_mb() -> int:
+  var v = 0
+  unsafe:
+    v = tm_swap_total_mb()
+  return v
+
+pub swap_used_mb() -> int:
+  var v = 0
+  unsafe:
+    v = tm_swap_used_mb()
+  return v
+
+pub disk_read_kbs() -> int:
+  var v = 0
+  unsafe:
+    v = tm_disk_read_kbs()
+  return v
+
+pub disk_write_kbs() -> int:
+  var v = 0
+  unsafe:
+    v = tm_disk_write_kbs()
+  return v
+
+pub disk_active_tenths() -> int:
+  var v = 0
+  unsafe:
+    v = tm_disk_active_tenths()
+  return v
+
+pub disk_name() -> String:
+  var s = ""
+  unsafe:
+    s = tm_disk_name()
+  return s
+
+pub net_rx_kbps() -> int:
+  var v = 0
+  unsafe:
+    v = tm_net_rx_kbps()
+  return v
+
+pub net_tx_kbps() -> int:
+  var v = 0
+  unsafe:
+    v = tm_net_tx_kbps()
+  return v
+
+pub net_name() -> String:
+  var s = ""
+  unsafe:
+    s = tm_net_name()
+  return s
+
+pub kill_pid(pid: int) -> bool:
+  var ok = false
+  unsafe:
+    ok = tm_kill_process(pid)
+  return ok
+
+pub launch_cmd(cmd: String) -> bool:
+  var ok = false
+  unsafe:
+    ok = tm_launch_process(cmd)
+  return ok
+
+pub self_pid() -> int:
+  var v = 0
+  unsafe:
+    v = tm_self_pid()
+  return v
+
+pub self_rss_kb() -> int:
+  var v = 0
+  unsafe:
+    v = tm_self_rss_kb()
+  return v
+
+pub self_hwm_kb() -> int:
+  var v = 0
+  unsafe:
+    v = tm_self_hwm_kb()
+  return v
+
+pub self_cpu_tenths() -> int:
+  var v = 0
+  unsafe:
+    v = tm_self_cpu_tenths()
+  return v
+
+pub startup_ms() -> int:
+  var v = 0
+  unsafe:
+    v = tm_startup_ms()
+  return v
+
+pub app_uptime_ms() -> int:
+  var v = 0
+  unsafe:
+    v = tm_app_uptime_ms()
+  return v
+
+pub load_processes(mut out: List<ProcEntry>) -> void:
+  out.clear()
+  var n = 0
+  unsafe:
+    n = tm_proc_count()
+  var i = 0
+  while i < n:
+    var pid = 0
+    var ppid = 0
+    var name = ""
+    var user = ""
+    var st = 1
+    var cpu = 0
+    var mem = 0
+    var thr = 1
+    var pri = 0
+    var ctime = 0
+    var dsk = 0
+    unsafe:
+      pid = tm_proc_pid(i)
+      ppid = tm_proc_ppid(i)
+      name = tm_proc_name(i)
+      user = tm_proc_user(i)
+      st = tm_proc_status(i)
+      cpu = tm_proc_cpu_tenths(i)
+      mem = tm_proc_mem_kb(i)
+      thr = tm_proc_threads(i)
+      pri = tm_proc_priority(i)
+      ctime = tm_proc_cpu_time_ms(i)
+      dsk = tm_proc_disk_kbs(i)
+    out.add(ProcEntry(pid, ppid, name, user, st, cpu, mem, thr, pri, ctime, dsk))
+    i = i + 1
+
+pub load_startups(mut out: List<StartupEntry>) -> void:
+  out.clear()
+  var n = 0
+  unsafe:
+    n = tm_startup_count()
+  var i = 0
+  while i < n:
+    var name = ""
+    var pub_s = ""
+    var en = false
+    var imp = 0
+    unsafe:
+      name = tm_startup_name(i)
+      pub_s = tm_startup_publisher(i)
+      en = tm_startup_enabled(i)
+      imp = tm_startup_impact(i)
+    out.add(StartupEntry(i, name, pub_s, en, imp))
+    i = i + 1
+
+pub toggle_startup(idx: int) -> void:
+  unsafe:
+    tm_startup_toggle(idx)
+
+# =========================================================================
+# Formatting Helpers
+# =========================================================================
+
+pub pad2(n: int) -> String:
+  if n < 10:
+    return "0{n}"
+  return "{n}"
+
+pub fmt_tenths_pct(tenths: int) -> String:
+  var v = tenths
+  if v < 0:
+    v = 0
+  whole = v / 10
+  frac = v % 10
+  return "{whole}.{frac}%"
+
+pub fmt_mem_kb(kb: int) -> String:
+  if kb >= 1048576:
+    gb_t = (kb * 10) / 1048576
+    w = gb_t / 10
+    f = gb_t % 10
+    return "{w}.{f} GB"
+  mb_t = (kb * 10) / 1024
+  w = mb_t / 10
+  f = mb_t % 10
+  return "{w}.{f} MB"
+
+pub fmt_gb_from_mb(mb: int) -> String:
+  gb_t = (mb * 10) / 1024
+  w = gb_t / 10
+  f = gb_t % 10
+  return "{w}.{f} GB"
+
+pub fmt_ghz(mhz: int) -> String:
+  g_h = mhz / 10
+  w = g_h / 100
+  f = g_h % 100
+  return "{w}.{pad2(f)} GHz"
+
+pub fmt_uptime(sec: int) -> String:
+  days = sec / 86400
+  rem = sec % 86400
+  hrs = rem / 3600
+  rem2 = rem % 3600
+  mins = rem2 / 60
+  secs = rem2 % 60
+  return "{days}:{pad2(hrs)}:{pad2(mins)}:{pad2(secs)}"
+
+pub fmt_cpu_time(ms: int) -> String:
+  total_sec = ms / 1000
+  hrs = total_sec / 3600
+  rem = total_sec % 3600
+  mins = rem / 60
+  secs = rem % 60
+  return "{hrs}:{pad2(mins)}:{pad2(secs)}"
+
+pub fmt_disk_kbs(kbs: int) -> String:
+  if kbs >= 1024:
+    mb_t = (kbs * 10) / 1024
+    w = mb_t / 10
+    f = mb_t % 10
+    return "{w}.{f} MB/s"
+  return "{kbs} KB/s"
+
+pub fmt_net_kbps(kbps: int) -> String:
+  if kbps >= 1000:
+    mb_t = (kbps * 10) / 1000
+    w = mb_t / 10
+    f = mb_t % 10
+    return "{w}.{f} Mbps"
+  return "{kbps} Kbps"
+
+pub status_label(st: int) -> String:
+  if st == 0:
+    return "Running"
+  if st == 2:
+    return "Suspended"
+  if st == 3:
+    return "Background"
+  return "Sleeping"
+
+pub impact_label(imp: int) -> String:
+  if imp == 0:
+    return "Low"
+  if imp == 1:
+    return "Medium"
+  if imp == 2:
+    return "High"
+  return "Not measured"
+
+pub truncate_text(s: String, max_chars: int) -> String:
+  if s.byteLength <= max_chars:
+    return s
+  if max_chars <= 3:
+    return s.slice(0, max_chars)
+  return s.slice(0, max_chars - 3) + "..."

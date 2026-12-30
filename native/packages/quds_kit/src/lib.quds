@@ -1,0 +1,17 @@
+# quds_kit — Reusable External Package Root
+# Re-exports hash, http, and text submodules.
+# Unused functions and submodules are automatically eliminated by Quds Tree Shaking.
+
+use hash
+use http
+use text
+
+# Deliberately heavy unused package helper to verify compile-time Tree Shaking:
+quds_kit_unused_heavy_checksum_table(seed: int) -> int:
+  var acc = seed
+  for i in 1..2000:
+    acc = (acc * 1103515245 + 12345 + i) % 2147483647
+  return acc
+
+quds_kit_unused_diagnostic_banner() -> String:
+  return "THIS_STRING_AND_FUNCTION_MUST_BE_TREE_SHAKEN_OUT_WHEN_UNUSED"

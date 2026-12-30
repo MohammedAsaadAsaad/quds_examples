@@ -1,0 +1,10 @@
+[package]
+name = "quds_httpd"
+version = "0.1.0"
+entry = "src/main.quds"
+
+[build]
+opt = "release"
+
+[dependencies]
+quds_kit = { path = "../../packages/quds_kit" }

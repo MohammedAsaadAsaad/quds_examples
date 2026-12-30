@@ -1,0 +1,86 @@
+# Quds HTTP Server — Real-world multi-threaded HTTP/1.1 server
+# Imports external package `quds_kit` via quds.toml [dependencies] + tiered `std/*`
+
+use quds_kit/http
+use quds_kit/hash
+use std/net
+use std/time
+use std/env
+use std/json
+
+handle_connection(client_fd: int, req_num: int, start_ms: int) -> int:
+  stream = TcpStream(client_fd)
+  defer:
+    stream.close()
+
+  raw = stream.recv(4096)
+  if raw.byteLength == 0:
+    return 0
+
+  req = http_parse_request(raw)
+  var resp = ""
+
+  if req.path == "/":
+    body = "<!doctype html><html><body><h1>Quds Native HTTP/1.1 Server</h1><p>Served request #{req_num}</p><ul><li><a href=\"/api/status\">/api/status</a></li><li><a href=\"/api/hash/Al-Quds\">/api/hash/Al-Quds</a></li></ul></body></html>"
+    resp = http_ok_html(body)
+  else if req.path == "/api/status":
+    uptime = monotonic_ms() - start_ms
+    os_s = os_name()
+    arch_s = arch_name()
+    ts = unix_seconds()
+    j_os = json_kv("os", JsonStr(os_s))
+    j_arch = json_kv("arch", JsonStr(arch_s))
+    j_req = json_kv("requests", JsonInt(req_num))
+    j_up = json_kv("uptime_ms", JsonInt(uptime))
+    j_ts = json_kv("unix_sec", JsonInt(ts))
+    resp = http_ok_json("\{{j_os},{j_arch},{j_req},{j_up},{j_ts}\}")
+  else if req.path.startsWith("/api/hash/"):
+    payload = req.path.slice(10, req.path.byteLength)
+    digest = hex_u64(fnv1a_64(payload))
+    j_in = json_kv("input", JsonStr(payload))
+    j_h = json_kv("fnv1a_64", JsonStr(digest))
+    resp = http_ok_json("\{{j_in},{j_h}\}")
+  else:
+    resp = http_not_found(req.path)
+
+  var ok = 0
+  try:
+    _ = stream.send(resp)?
+    ok = 1
+  catch e:
+    ok = 0
+
+  print "[#{req_num}] {req.method} {req.path}"
+  return ok
+
+parse_env_int(key: String, fallback: int) -> int:
+  raw = get_var_or(key, "")
+  if raw.byteLength == 0:
+    return fallback
+  if let n = raw.toInt():
+    return n
+  return fallback
+
+main():
+  port = parse_env_int("QUDS_PORT", 8080)
+  max_reqs = parse_env_int("QUDS_MAX_REQS", 0)
+  start_ms = monotonic_ms()
+  req_counter = Mutex(0)
+
+  try:
+    srv = tcp_listen("127.0.0.1", port)?
+    defer:
+      srv.close()
+    actual_port = srv.local_port()
+    print "Quds HTTP Server listening on http://127.0.0.1:{actual_port}"
+
+    task_group workers:
+      var served = 0
+      while max_reqs <= 0 or served < max_reqs:
+        client = srv.accept()?
+        cfd = client.fd
+        n = req_counter.add(1)
+        workers.spawn(capture(cfd, n, start_ms) () -> int => handle_connection(cfd, n, start_ms))
+        served += 1
+  catch e:
+    print "Server error: {e}"

@@ -1,0 +1,51 @@
+# quds_kit/http — Minimal zero-dependency HTTP/1.1 parser & response builder
+
+value class HttpRequest:
+  method: String
+  path: String
+  version: String
+  raw: String
+
+http_parse_request(raw: String) -> HttpRequest:
+  var line_end = raw.indexOf("\r\n", 0)
+  if line_end < 0:
+    line_end = raw.indexOf("\n", 0)
+  if line_end < 0:
+    line_end = raw.byteLength
+
+  req_line = raw.slice(0, line_end)
+  sp1 = req_line.indexOf(" ", 0)
+  if sp1 < 0:
+    return HttpRequest("GET", "/", "HTTP/1.1", raw)
+
+  method = req_line.slice(0, sp1)
+  sp2 = req_line.indexOf(" ", sp1 + 1)
+  if sp2 < 0:
+    path_only = req_line.slice(sp1 + 1, req_line.byteLength)
+    return HttpRequest(method, path_only, "HTTP/1.1", raw)
+
+  path = req_line.slice(sp1 + 1, sp2)
+  ver = req_line.slice(sp2 + 1, req_line.byteLength)
+  return HttpRequest(method, path, ver, raw)
+
+http_status_text(code: int) -> String:
+  if code == 200: return "OK"
+  if code == 201: return "Created"
+  if code == 400: return "Bad Request"
+  if code == 404: return "Not Found"
+  if code == 405: return "Method Not Allowed"
+  return "Internal Server Error"
+
+http_build_response(status: int, content_type: String, body: String) -> String:
+  reason = http_status_text(status)
+  blen = body.byteLength
+  return "HTTP/1.1 {status} {reason}\r\nContent-Type: {content_type}\r\nContent-Length: {blen}\r\nConnection: close\r\nServer: Quds-HTTP/0.1\r\n\r\n{body}"
+
+http_ok_html(body: String) -> String:
+  return http_build_response(200, "text/html; charset=utf-8", body)
+
+http_ok_json(body: String) -> String:
+  return http_build_response(200, "application/json; charset=utf-8", body)
+
+http_not_found(path: String) -> String:
+  return http_build_response(404, "application/json; charset=utf-8", "\{\"error\":\"not_found\",\"path\":\"{path}\"\}")

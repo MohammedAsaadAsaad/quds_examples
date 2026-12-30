@@ -1,0 +1,46 @@
+# quds_kit/hash — Fast non-cryptographic checksums (FNV-1a 64-bit & DJB2)
+
+pub fnv1a_64(data: String) -> u64:
+  var h: u64 = 14695981039346656037 to u64
+  prime: u64 = 1099511628211 to u64
+  n = data.byteLength
+  for i in 0..<n:
+    b = (data.byteAt(i) & 255) to u64
+    h = (h ^ b) * prime
+  return h
+
+pub djb2_64(data: String) -> u64:
+  var h: u64 = 5381 to u64
+  n = data.byteLength
+  for i in 0..<n:
+    b = (data.byteAt(i) & 255) to u64
+    h = ((h << (5 to u64)) + h) + b
+  return h
+
+# Module-private helper (not exported outside hash.quds)
+hex_nibble(v: int) -> String:
+  if v == 0: return "0"
+  if v == 1: return "1"
+  if v == 2: return "2"
+  if v == 3: return "3"
+  if v == 4: return "4"
+  if v == 5: return "5"
+  if v == 6: return "6"
+  if v == 7: return "7"
+  if v == 8: return "8"
+  if v == 9: return "9"
+  if v == 10: return "a"
+  if v == 11: return "b"
+  if v == 12: return "c"
+  if v == 13: return "d"
+  if v == 14: return "e"
+  return "f"
+
+pub hex_u64(val: u64) -> String:
+  var out = ""
+  var shift = 60
+  while shift >= 0:
+    nib = ((val >> (shift to u64)) & (15 to u64)) to int
+    out = out + hex_nibble(nib)
+    shift -= 4
+  return out

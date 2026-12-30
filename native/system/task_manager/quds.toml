@@ -1,0 +1,11 @@
+[package]
+name = "quds_taskmgr"
+version = "1.0.0"
+entry = "src/main.quds"
+
+[build]
+opt = "release"
+include_dirs = ["native"]
+c_sources = ["native/tm_platform.c"]
+# Linux X11 link library (on Windows use gdi32 + user32; on macOS use -framework Cocoa)
+links = ["X11"]

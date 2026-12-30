@@ -1,0 +1,1307 @@
+# Quds Task Manager — Full Windows 11-Style System Monitor in Native Quds
+# Features: Processes (Search, Sort, Heatmap, End Task, Run New Task),
+# Performance (Live 60s CPU/Memory/Disk/Network Charts + Per-Core Bars),
+# App History, Startup Apps (Live Toggle), Users Aggregation, and Details.
+
+use sys as sys
+use ui as ui
+use std/env as env
+use std/time as time
+
+const WIN_W = 1280
+const WIN_H = 780
+const TOP_H = 54
+const RAIL_W = 212
+const HIST_LEN = 60
+
+# Sort columns:
+# 0=Name, 1=Status, 2=CPU, 3=Memory, 4=Disk, 5=PID, 6=Threads, 7=CPU Time
+
+parse_int_or(s: String, fallback: int) -> int:
+  n = s.byteLength
+  if n == 0:
+    return fallback
+  var neg = false
+  var idx = 0
+  if s.byteAt(0) == 45:
+    neg = true
+    idx = 1
+  if idx >= n:
+    return fallback
+  var acc = 0
+  while idx < n:
+    b = s.byteAt(idx)
+    if b < 48 or b > 57:
+      return fallback
+    acc = acc * 10 + (b - 48)
+    idx = idx + 1
+  if neg:
+    return 0 - acc
+  return acc
+
+# Push a sample into a fixed-length rolling history list
+push_history(mut hist: List<int>, val: int) -> void:
+  n = hist.length
+  if n < HIST_LEN:
+    hist.add(val)
+    return
+  var i = 0
+  while i < n - 1:
+    hist[i] = hist[i + 1]
+    i = i + 1
+  hist[n - 1] = val
+
+# Compare two processes according to sort_col & sort_desc
+proc_comes_before(a: sys.ProcEntry, b: sys.ProcEntry, sort_col: int, desc: bool) -> bool:
+  var cmp = 0
+  if sort_col == 0:
+    al = a.name.toLower()
+    bl = b.name.toLower()
+    if al < bl:
+      cmp = -1
+    else if al > bl:
+      cmp = 1
+  else if sort_col == 1:
+    cmp = a.status - b.status
+  else if sort_col == 2:
+    cmp = a.cpu_tenths - b.cpu_tenths
+    if cmp == 0:
+      cmp = a.mem_kb - b.mem_kb
+  else if sort_col == 3:
+    cmp = a.mem_kb - b.mem_kb
+    if cmp == 0:
+      cmp = a.cpu_tenths - b.cpu_tenths
+  else if sort_col == 4:
+    cmp = a.disk_kbs - b.disk_kbs
+  else if sort_col == 5:
+    cmp = a.pid - b.pid
+  else if sort_col == 6:
+    cmp = a.threads - b.threads
+  else if sort_col == 7:
+    cmp = a.cpu_time_ms - b.cpu_time_ms
+  if cmp == 0:
+    cmp = a.pid - b.pid
+  if desc:
+    return cmp > 0
+  return cmp < 0
+
+# Build filtered & sorted view of processes
+build_filtered_procs(all_procs: List<sys.ProcEntry>, query: String, sort_col: int, sort_desc: bool, mut out: List<sys.ProcEntry>) -> void:
+  out.clear()
+  q = query.toLower()
+  has_q = q.byteLength > 0
+
+  var i = 0
+  while i < all_procs.length:
+    p = all_procs[i]
+    var matched = true
+    if has_q:
+      nl = p.name.toLower()
+      ul = p.user.toLower()
+      pid_s = "{p.pid}"
+      matched = nl.contains(q) or ul.contains(q) or pid_s.contains(q)
+    if matched:
+      out.add(p)
+    i = i + 1
+
+  # Insertion sort (fast on <= 512 processes and preserves stability)
+  var k = 1
+  while k < out.length:
+    key = out[k]
+    var j = k - 1
+    while j >= 0 and proc_comes_before(key, out[j], sort_col, sort_desc):
+      out[j + 1] = out[j]
+      j = j - 1
+    out[j + 1] = key
+    k = k + 1
+
+# Aggregate live processes by username for the Users tab
+build_user_summary(all_procs: List<sys.ProcEntry>, mut out: List<sys.UserAgg>) -> void:
+  out.clear()
+  var i = 0
+  while i < all_procs.length:
+    p = all_procs[i]
+    var found = -1
+    var u = 0
+    while u < out.length:
+      if out[u].user == p.user:
+        found = u
+        break
+      u = u + 1
+    if found >= 0:
+      cur = out[found]
+      out[found] = sys.UserAgg(cur.user, cur.proc_count + 1, cur.cpu_tenths + p.cpu_tenths, cur.mem_kb + p.mem_kb, cur.threads + p.threads)
+    else:
+      out.add(sys.UserAgg(p.user, 1, p.cpu_tenths, p.mem_kb, p.threads))
+    i = i + 1
+
+# Sort arrow suffix for table headers
+sort_mark(col: int, active_col: int, desc: bool) -> String:
+  if col != active_col:
+    return ""
+  if desc:
+    return " v"
+  return " ^"
+
+# =========================================================================
+# Tab 0: Processes (Windows 11 Heatmap + KPI Headers + Sort + Scroll)
+# =========================================================================
+
+draw_processes_tab(
+  cx: int, cy: int, cw: int, ch: int,
+  procs: List<sys.ProcEntry>,
+  total_count: int,
+  sort_col: int, sort_desc: bool,
+  selected_pid: int, scroll_pos: int,
+  mx: int, my: int, clicked: bool,
+  paused: bool,
+  mut out_sort_col: List<int>,
+  mut out_action: List<int>,
+  mut out_sel_pid: List<int>
+) -> void:
+  # Header row + Action Toolbar
+  sys.text_bold(cx + 22, cy + 16, "Processes", ui.COL_TEXT, 2)
+  sys.text(cx + 150, cy + 23, "({procs.length} of {total_count})", ui.COL_TEXT_MUTED, 1)
+
+  # Right-aligned Windows 11 command bar buttons
+  btn_y = cy + 14
+  if ui.draw_button(cx + cw - 376, btn_y, 120, 30, "+ Run new task", mx, my, true, false) and clicked:
+    out_action.add(1)
+  has_sel = selected_pid > 1 and selected_pid != sys.self_pid()
+  if ui.draw_button(cx + cw - 246, btn_y, 108, 30, "x End task", mx, my, has_sel, true) and clicked:
+    out_action.add(2)
+  pause_lbl = if paused: "Resume" else: "Pause"
+  if ui.draw_button(cx + cw - 128, btn_y, 106, 30, pause_lbl, mx, my, true, false) and clicked:
+    out_action.add(3)
+
+  # Table container
+  tx = cx + 16
+  ty = cy + 56
+  tw = cw - 32
+  th = ch - 94
+  sys.rrect(tx, ty, tw, th, 6, 0x1E1E22)
+  sys.rrect_outline(tx, ty, tw, th, 6, ui.COL_BORDER)
+
+  # Column geometry (fits tw ~ 1016px cleanly)
+  c_name_w = tw - 540
+  c_stat_x = tx + c_name_w
+  c_cpu_x  = c_stat_x + 115
+  c_mem_x  = c_cpu_x + 115
+  c_dsk_x  = c_mem_x + 125
+  c_pid_x  = c_dsk_x + 100
+
+  # KPI Header Row (tall Windows 11 summary headers!)
+  hdr_h = 54
+  sys.rect(tx + 1, ty + 1, tw - 2, hdr_h, 0x26262C)
+
+  cpu_tot = sys.cpu_total_tenths()
+  mem_tot = sys.mem_total_mb()
+  mem_use = sys.mem_used_mb()
+  mem_pct = if mem_tot > 0: (mem_use * 1000) / mem_tot else: 0
+  dsk_act = sys.disk_active_tenths()
+
+  # Heat tints in KPI summary headers
+  sys.rect_a(c_cpu_x, ty + 1, 115, hdr_h, ui.heat_bg(cpu_tot), ui.heat_alpha(cpu_tot))
+  sys.rect_a(c_mem_x, ty + 1, 125, hdr_h, ui.heat_bg(mem_pct), ui.heat_alpha(mem_pct))
+  sys.rect_a(c_dsk_x, ty + 1, 100, hdr_h, ui.heat_bg(dsk_act), ui.heat_alpha(dsk_act))
+
+  # Column separators
+  sys.rect(c_stat_x, ty + 1, 1, hdr_h, ui.COL_BORDER)
+  sys.rect(c_cpu_x,  ty + 1, 1, hdr_h, ui.COL_BORDER)
+  sys.rect(c_mem_x,  ty + 1, 1, hdr_h, ui.COL_BORDER)
+  sys.rect(c_dsk_x,  ty + 1, 1, hdr_h, ui.COL_BORDER)
+  sys.rect(c_pid_x,  ty + 1, 1, hdr_h, ui.COL_BORDER)
+  sys.rect(tx + 1, ty + hdr_h, tw - 2, 1, ui.COL_BORDER_LIGHT)
+
+  # Header Labels & Clickable Sort
+  sys.text_bold(tx + 16, ty + 28, "Name" + sort_mark(0, sort_col, sort_desc), ui.COL_TEXT, 1)
+  sys.text_bold(c_stat_x + 12, ty + 28, "Status" + sort_mark(1, sort_col, sort_desc), ui.COL_TEXT, 1)
+
+  sys.text_bold(c_cpu_x + 14, ty + 8, sys.fmt_tenths_pct(cpu_tot), ui.COL_TEXT, 1)
+  sys.text(c_cpu_x + 14, ty + 30, "CPU" + sort_mark(2, sort_col, sort_desc), ui.COL_TEXT_SUB, 1)
+
+  sys.text_bold(c_mem_x + 14, ty + 8, sys.fmt_tenths_pct(mem_pct), ui.COL_TEXT, 1)
+  sys.text(c_mem_x + 14, ty + 30, "Memory" + sort_mark(3, sort_col, sort_desc), ui.COL_TEXT_SUB, 1)
+
+  sys.text_bold(c_dsk_x + 12, ty + 8, sys.fmt_tenths_pct(dsk_act), ui.COL_TEXT, 1)
+  sys.text(c_dsk_x + 12, ty + 30, "Disk" + sort_mark(4, sort_col, sort_desc), ui.COL_TEXT_SUB, 1)
+
+  sys.text_bold(c_pid_x + 12, ty + 28, "PID" + sort_mark(5, sort_col, sort_desc), ui.COL_TEXT, 1)
+
+  if clicked and ui.hit(mx, my, tx, ty, tw, hdr_h):
+    if mx < c_stat_x:
+      out_sort_col.add(0)
+    else if mx < c_cpu_x:
+      out_sort_col.add(1)
+    else if mx < c_mem_x:
+      out_sort_col.add(2)
+    else if mx < c_dsk_x:
+      out_sort_col.add(3)
+    else if mx < c_pid_x:
+      out_sort_col.add(4)
+    else:
+      out_sort_col.add(5)
+
+  # Rows
+  row_h = 30
+  list_y = ty + hdr_h + 1
+  list_h = th - hdr_h - 2
+  vis_rows = list_h / row_h
+
+  sys.clip_set(tx + 1, list_y, tw - 12, list_h)
+  var r = 0
+  while r < vis_rows:
+    idx = scroll_pos + r
+    if idx >= procs.length:
+      break
+    p = procs[idx]
+    ry = list_y + r * row_h
+    is_sel = p.pid == selected_pid
+    is_hov = ui.hit(mx, my, tx + 1, ry, tw - 12, row_h)
+
+    if is_sel:
+      sys.rect(tx + 1, ry, tw - 12, row_h, ui.COL_SELECT)
+      sys.rect(tx + 1, ry + 3, 3, row_h - 6, ui.COL_ACCENT)
+    else if is_hov:
+      sys.rect(tx + 1, ry, tw - 12, row_h, ui.COL_HOVER)
+    else if (r % 2) == 1:
+      sys.rect(tx + 1, ry, tw - 12, row_h, 0x212126)
+
+    # Heatmap cells for CPU, Memory, Disk
+    if not is_sel:
+      sys.rect_a(c_cpu_x, ry, 115, row_h, ui.heat_bg(p.cpu_tenths), ui.heat_alpha(p.cpu_tenths))
+      mh = ui.mem_heat_tenths(p.mem_kb, mem_tot)
+      sys.rect_a(c_mem_x, ry, 125, row_h, ui.heat_bg(mh), ui.heat_alpha(mh))
+      dh = if p.disk_kbs > 0: 200 else: 0
+      sys.rect_a(c_dsk_x, ry, 100, row_h, ui.heat_bg(dh), ui.heat_alpha(dh))
+
+    # Process mini status dot
+    dot_col = if p.status == 0: ui.COL_OK else: (if p.pid == sys.self_pid(): ui.COL_ACCENT else: 0x5C6370)
+    sys.circle_a(tx + 16, ry + 15, 4, dot_col, 255)
+
+    # Name (highlight self process)
+    name_col = if p.pid == sys.self_pid(): ui.COL_ACCENT else: ui.COL_TEXT
+    disp_name = sys.truncate_text(p.name, 42)
+    if p.pid == sys.self_pid():
+      sys.text_bold(tx + 28, ry + 7, disp_name + " (Quds)", name_col, 1)
+    else:
+      sys.text(tx + 28, ry + 7, disp_name, name_col, 1)
+
+    # Status
+    st_lbl = sys.status_label(p.status)
+    st_col = if p.status == 0: ui.COL_OK else: ui.COL_TEXT_SUB
+    sys.text(c_stat_x + 12, ry + 7, st_lbl, st_col, 1)
+
+    # CPU %
+    sys.text(c_cpu_x + 14, ry + 7, sys.fmt_tenths_pct(p.cpu_tenths), ui.COL_TEXT, 1)
+
+    # Memory MB
+    sys.text(c_mem_x + 14, ry + 7, sys.fmt_mem_kb(p.mem_kb), ui.COL_TEXT, 1)
+
+    # Disk KB/s
+    sys.text(c_dsk_x + 12, ry + 7, sys.fmt_disk_kbs(p.disk_kbs), ui.COL_TEXT_SUB, 1)
+
+    # PID
+    sys.text(c_pid_x + 12, ry + 7, "{p.pid}", ui.COL_TEXT_SUB, 1)
+
+    # Subtle row divider
+    sys.rect(tx + 1, ry + row_h - 1, tw - 12, 1, 0x292930)
+
+    if clicked and is_hov:
+      out_sel_pid.add(p.pid)
+    r = r + 1
+  sys.clip_reset()
+
+  ui.draw_scrollbar(tx + tw - 9, list_y + 4, list_h - 8, scroll_pos, vis_rows, procs.length)
+
+# =========================================================================
+# Tab 1: Performance (Windows 11 Sub-Cards + 60s Live Graphs + Per-Core Bars)
+# =========================================================================
+
+draw_performance_tab(
+  cx: int, cy: int, cw: int, ch: int,
+  perf_sel: int,
+  cpu_hist: List<int>, mem_hist: List<int>, disk_hist: List<int>, net_hist: List<int>,
+  proc_count: int,
+  mx: int, my: int, clicked: bool,
+  mut out_perf_sel: List<int>
+) -> void:
+  sys.text_bold(cx + 22, cy + 16, "Performance", ui.COL_TEXT, 2)
+
+  # Left mini-sparkline rail
+  lx = cx + 16
+  ly = cy + 56
+  lw = 236
+
+  cpu_t = sys.cpu_total_tenths()
+  mem_tot = sys.mem_total_mb()
+  mem_use = sys.mem_used_mb()
+  mem_pct = if mem_tot > 0: (mem_use * 1000) / mem_tot else: 0
+  dsk_t = sys.disk_active_tenths()
+  net_rx = sys.net_rx_kbps()
+  net_tx = sys.net_tx_kbps()
+
+  # Card 0: CPU
+  c0_y = ly
+  c0_hov = ui.hit(mx, my, lx, c0_y, lw, 78)
+  sys.rrect(lx, c0_y, lw, 78, 6, if perf_sel == 0: ui.COL_SELECT else: (if c0_hov: ui.COL_HOVER else: 0x1F1F24))
+  sys.rrect_outline(lx, c0_y, lw, 78, 6, if perf_sel == 0: ui.COL_CPU else: ui.COL_BORDER)
+  ui.draw_sparkline(lx + 10, c0_y + 14, 66, 50, cpu_hist, 1000, ui.COL_CPU)
+  sys.text_bold(lx + 86, c0_y + 12, "CPU", ui.COL_TEXT, 1)
+  sys.text(lx + 86, c0_y + 32, sys.fmt_tenths_pct(cpu_t) + "  " + sys.fmt_ghz(sys.cpu_mhz()), ui.COL_TEXT_SUB, 0)
+  sys.text(lx + 86, c0_y + 50, "{sys.cpu_core_count()} logical cores", ui.COL_TEXT_MUTED, 0)
+  if clicked and c0_hov:
+    out_perf_sel.add(0)
+
+  # Card 1: Memory
+  c1_y = ly + 88
+  c1_hov = ui.hit(mx, my, lx, c1_y, lw, 78)
+  sys.rrect(lx, c1_y, lw, 78, 6, if perf_sel == 1: ui.COL_SELECT else: (if c1_hov: ui.COL_HOVER else: 0x1F1F24))
+  sys.rrect_outline(lx, c1_y, lw, 78, 6, if perf_sel == 1: ui.COL_MEM else: ui.COL_BORDER)
+  ui.draw_sparkline(lx + 10, c1_y + 14, 66, 50, mem_hist, 1000, ui.COL_MEM)
+  sys.text_bold(lx + 86, c1_y + 12, "Memory", ui.COL_TEXT, 1)
+  sys.text(lx + 86, c1_y + 32, sys.fmt_gb_from_mb(mem_use) + " / " + sys.fmt_gb_from_mb(mem_tot), ui.COL_TEXT_SUB, 0)
+  sys.text(lx + 86, c1_y + 50, "(" + sys.fmt_tenths_pct(mem_pct) + " in use)", ui.COL_TEXT_MUTED, 0)
+  if clicked and c1_hov:
+    out_perf_sel.add(1)
+
+  # Card 2: Disk 0
+  c2_y = ly + 176
+  c2_hov = ui.hit(mx, my, lx, c2_y, lw, 78)
+  sys.rrect(lx, c2_y, lw, 78, 6, if perf_sel == 2: ui.COL_SELECT else: (if c2_hov: ui.COL_HOVER else: 0x1F1F24))
+  sys.rrect_outline(lx, c2_y, lw, 78, 6, if perf_sel == 2: ui.COL_DISK else: ui.COL_BORDER)
+  ui.draw_sparkline(lx + 10, c2_y + 14, 66, 50, disk_hist, 1000, ui.COL_DISK)
+  sys.text_bold(lx + 86, c2_y + 12, sys.truncate_text(sys.disk_name(), 17), ui.COL_TEXT, 1)
+  sys.text(lx + 86, c2_y + 32, "Active " + sys.fmt_tenths_pct(dsk_t), ui.COL_TEXT_SUB, 0)
+  sys.text(lx + 86, c2_y + 50, "R:" + sys.fmt_disk_kbs(sys.disk_read_kbs()), ui.COL_TEXT_MUTED, 0)
+  if clicked and c2_hov:
+    out_perf_sel.add(2)
+
+  # Card 3: Network
+  c3_y = ly + 264
+  c3_hov = ui.hit(mx, my, lx, c3_y, lw, 78)
+  sys.rrect(lx, c3_y, lw, 78, 6, if perf_sel == 3: ui.COL_SELECT else: (if c3_hov: ui.COL_HOVER else: 0x1F1F24))
+  sys.rrect_outline(lx, c3_y, lw, 78, 6, if perf_sel == 3: ui.COL_NET else: ui.COL_BORDER)
+  ui.draw_sparkline(lx + 10, c3_y + 14, 66, 50, net_hist, 1000, ui.COL_NET)
+  sys.text_bold(lx + 86, c3_y + 12, "Network", ui.COL_TEXT, 1)
+  sys.text(lx + 86, c3_y + 32, sys.truncate_text(sys.net_name(), 17), ui.COL_TEXT_SUB, 0)
+  sys.text(lx + 86, c3_y + 50, "R:" + sys.fmt_net_kbps(net_rx) + " S:" + sys.fmt_net_kbps(net_tx), ui.COL_TEXT_MUTED, 0)
+  if clicked and c3_hov:
+    out_perf_sel.add(3)
+
+  # Live App Footprint Card on bottom-left of Performance view
+  fy = ly + 354
+  fh = ch - 446
+  if fh >= 120:
+    sys.rrect(lx, fy, lw, fh, 6, 0x1C1C21)
+    sys.rrect_outline(lx, fy, lw, fh, 6, ui.COL_BORDER)
+    sys.text_bold(lx + 12, fy + 10, "Quds Task Manager", ui.COL_ACCENT, 1)
+    sys.text(lx + 12, fy + 30, "Self Footprint (Live)", ui.COL_TEXT_MUTED, 0)
+    sys.text(lx + 12, fy + 48, "RAM RSS: " + sys.fmt_mem_kb(sys.self_rss_kb()), ui.COL_TEXT, 1)
+    sys.text(lx + 12, fy + 68, "Peak HWM: " + sys.fmt_mem_kb(sys.self_hwm_kb()), ui.COL_TEXT_SUB, 0)
+    sys.text(lx + 12, fy + 86, "Self CPU: " + sys.fmt_tenths_pct(sys.self_cpu_tenths()), ui.COL_TEXT_SUB, 0)
+    sys.text(lx + 12, fy + 104, "Startup: {sys.startup_ms()} ms", ui.COL_OK, 0)
+    sys.text(lx + 12, fy + 122, "Host: " + sys.truncate_text(sys.hostname(), 20), ui.COL_TEXT_MUTED, 0)
+
+  # Right Main Detail Panel
+  rx = lx + lw + 16
+  ry = ly
+  rw = cw - lw - 48
+  rh = ch - 94
+  sys.rrect(rx, ry, rw, rh, 6, 0x1E1E22)
+  sys.rrect_outline(rx, ry, rw, rh, 6, ui.COL_BORDER)
+
+  gx = rx + 20
+  gy = ry + 58
+  gw = rw - 40
+  gh = 232
+
+  if perf_sel == 0:
+    sys.text_bold(rx + 20, ry + 14, "CPU", ui.COL_TEXT, 2)
+    model_s = sys.truncate_text(sys.cpu_model(), 52)
+    mw = sys.text_width(model_s, 1)
+    sys.text(rx + rw - mw - 20, ry + 22, model_s, ui.COL_TEXT_SUB, 1)
+    sys.text(gx, gy - 16, "% Utilization", ui.COL_TEXT_MUTED, 0)
+    sys.text(gx + gw - 34, gy - 16, "100%", ui.COL_TEXT_MUTED, 0)
+    ui.draw_area_chart(gx, gy, gw, gh, cpu_hist, 1000, ui.COL_CPU, true)
+    sys.text(gx, gy + gh + 4, "60 seconds", ui.COL_TEXT_MUTED, 0)
+    sys.text(gx + gw - 12, gy + gh + 4, "0", ui.COL_TEXT_MUTED, 0)
+
+    # Logical processor per-core bar grid
+    ui.draw_core_bars(gx, gy + gh + 26, gw, 114, sys.cpu_core_count())
+
+    # Bottom metrics grid (authentic Windows 11 2-row KPI readout)
+    my0 = gy + gh + 154
+    sys.text(gx, my0, "Utilization", ui.COL_TEXT_MUTED, 0)
+    sys.text_bold(gx, my0 + 16, sys.fmt_tenths_pct(cpu_t), ui.COL_CPU, 2)
+
+    sys.text(gx + 150, my0, "Speed", ui.COL_TEXT_MUTED, 0)
+    sys.text_bold(gx + 150, my0 + 16, sys.fmt_ghz(sys.cpu_mhz()), ui.COL_TEXT, 2)
+
+    sys.text(gx + 310, my0, "Processes", ui.COL_TEXT_MUTED, 0)
+    sys.text_bold(gx + 310, my0 + 16, "{proc_count}", ui.COL_TEXT, 2)
+
+    sys.text(gx + 440, my0, "Threads", ui.COL_TEXT_MUTED, 0)
+    sys.text_bold(gx + 440, my0 + 16, "{sys.total_threads()}", ui.COL_TEXT, 2)
+
+    sys.text(gx + 565, my0, "Handles", ui.COL_TEXT_MUTED, 0)
+    sys.text_bold(gx + 565, my0 + 16, "{sys.total_handles()}", ui.COL_TEXT, 2)
+
+    my1 = my0 + 62
+    sys.text(gx, my1, "Up time", ui.COL_TEXT_MUTED, 0)
+    sys.text_bold(gx, my1 + 16, sys.fmt_uptime(sys.uptime_sec()), ui.COL_TEXT, 1)
+
+    sys.text(gx + 150, my1, "Logical processors", ui.COL_TEXT_MUTED, 0)
+    sys.text_bold(gx + 150, my1 + 16, "{sys.cpu_core_count()}", ui.COL_TEXT, 1)
+
+    sys.text(gx + 310, my1, "Platform", ui.COL_TEXT_MUTED, 0)
+    sys.text_bold(gx + 310, my1 + 16, sys.platform_name(), ui.COL_TEXT, 1)
+
+  else if perf_sel == 1:
+    sys.text_bold(rx + 20, ry + 14, "Memory", ui.COL_TEXT, 2)
+    cap_s = sys.fmt_gb_from_mb(mem_tot) + " RAM"
+    cw_t = sys.text_width(cap_s, 1)
+    sys.text(rx + rw - cw_t - 20, ry + 22, cap_s, ui.COL_TEXT_SUB, 1)
+    sys.text(gx, gy - 16, "Memory usage", ui.COL_TEXT_MUTED, 0)
+    sys.text(gx + gw - 58, gy - 16, sys.fmt_gb_from_mb(mem_tot), ui.COL_TEXT_MUTED, 0)
+    ui.draw_area_chart(gx, gy, gw, gh, mem_hist, 1000, ui.COL_MEM, true)
+    sys.text(gx, gy + gh + 4, "60 seconds", ui.COL_TEXT_MUTED, 0)
+    sys.text(gx + gw - 12, gy + gh + 4, "0", ui.COL_TEXT_MUTED, 0)
+
+    ui.draw_mem_composition(gx, gy + gh + 26, gw, 92, mem_use, sys.mem_cached_mb(), mem_tot)
+
+    my0 = gy + gh + 136
+    sys.text(gx, my0, "In use", ui.COL_TEXT_MUTED, 0)
+    sys.text_bold(gx, my0 + 16, sys.fmt_gb_from_mb(mem_use), ui.COL_MEM, 2)
+
+    sys.text(gx + 170, my0, "Available", ui.COL_TEXT_MUTED, 0)
+    sys.text_bold(gx + 170, my0 + 16, sys.fmt_gb_from_mb(sys.mem_avail_mb()), ui.COL_TEXT, 2)
+
+    sys.text(gx + 340, my0, "Cached", ui.COL_TEXT_MUTED, 0)
+    sys.text_bold(gx + 340, my0 + 16, sys.fmt_gb_from_mb(sys.mem_cached_mb()), ui.COL_TEXT, 2)
+
+    sys.text(gx + 500, my0, "Swap / Pagefile", ui.COL_TEXT_MUTED, 0)
+    sys.text_bold(gx + 500, my0 + 16, sys.fmt_gb_from_mb(sys.swap_used_mb()) + " / " + sys.fmt_gb_from_mb(sys.swap_total_mb()), ui.COL_TEXT, 1)
+
+  else if perf_sel == 2:
+    sys.text_bold(rx + 20, ry + 14, sys.disk_name(), ui.COL_TEXT, 2)
+    sys.text(gx, gy - 16, "Active time", ui.COL_TEXT_MUTED, 0)
+    sys.text(gx + gw - 34, gy - 16, "100%", ui.COL_TEXT_MUTED, 0)
+    ui.draw_area_chart(gx, gy, gw, gh, disk_hist, 1000, ui.COL_DISK, true)
+    sys.text(gx, gy + gh + 4, "60 seconds", ui.COL_TEXT_MUTED, 0)
+
+    my0 = gy + gh + 36
+    sys.text(gx, my0, "Active time", ui.COL_TEXT_MUTED, 0)
+    sys.text_bold(gx, my0 + 16, sys.fmt_tenths_pct(dsk_t), ui.COL_DISK, 2)
+
+    sys.text(gx + 180, my0, "Read speed", ui.COL_TEXT_MUTED, 0)
+    sys.text_bold(gx + 180, my0 + 16, sys.fmt_disk_kbs(sys.disk_read_kbs()), ui.COL_TEXT, 2)
+
+    sys.text(gx + 380, my0, "Write speed", ui.COL_TEXT_MUTED, 0)
+    sys.text_bold(gx + 380, my0 + 16, sys.fmt_disk_kbs(sys.disk_write_kbs()), ui.COL_TEXT, 2)
+
+  else:
+    sys.text_bold(rx + 20, ry + 14, "Network (" + sys.net_name() + ")", ui.COL_TEXT, 2)
+    sys.text(gx, gy - 16, "Throughput", ui.COL_TEXT_MUTED, 0)
+    ui.draw_area_chart(gx, gy, gw, gh, net_hist, 1000, ui.COL_NET, true)
+    sys.text(gx, gy + gh + 4, "60 seconds", ui.COL_TEXT_MUTED, 0)
+
+    my0 = gy + gh + 36
+    sys.text(gx, my0, "Receive", ui.COL_TEXT_MUTED, 0)
+    sys.text_bold(gx, my0 + 16, sys.fmt_net_kbps(net_rx), ui.COL_NET, 2)
+
+    sys.text(gx + 200, my0, "Send", ui.COL_TEXT_MUTED, 0)
+    sys.text_bold(gx + 200, my0 + 16, sys.fmt_net_kbps(net_tx), ui.COL_TEXT, 2)
+
+    sys.text(gx + 400, my0, "Adapter", ui.COL_TEXT_MUTED, 0)
+    sys.text_bold(gx + 400, my0 + 16, sys.net_name(), ui.COL_TEXT, 2)
+
+# =========================================================================
+# Tab 2: App History (Cumulative CPU Time & Resource History)
+# =========================================================================
+
+draw_history_tab(
+  cx: int, cy: int, cw: int, ch: int,
+  procs: List<sys.ProcEntry>,
+  scroll_pos: int,
+  mx: int, my: int, clicked: bool,
+  mut out_reset: List<int>
+) -> void:
+  sys.text_bold(cx + 22, cy + 16, "App history", ui.COL_TEXT, 2)
+  sys.text(cx + 168, cy + 23, "Cumulative CPU time & active footprint", ui.COL_TEXT_MUTED, 1)
+  if ui.draw_button(cx + cw - 190, cy + 14, 170, 30, "Delete usage history", mx, my, true, false) and clicked:
+    out_reset.add(1)
+
+  tx = cx + 16
+  ty = cy + 56
+  tw = cw - 32
+  th = ch - 94
+  sys.rrect(tx, ty, tw, th, 6, 0x1E1E22)
+  sys.rrect_outline(tx, ty, tw, th, 6, ui.COL_BORDER)
+
+  hdr_h = 36
+  sys.rect(tx + 1, ty + 1, tw - 2, hdr_h, 0x26262C)
+  sys.rect(tx + 1, ty + hdr_h, tw - 2, 1, ui.COL_BORDER_LIGHT)
+
+  c1 = tx + tw - 490
+  c2 = c1 + 135
+  c3 = c2 + 125
+  c4 = c3 + 115
+  sys.text_bold(tx + 16, ty + 10, "Name", ui.COL_TEXT, 1)
+  sys.text_bold(c1 + 10, ty + 10, "CPU time", ui.COL_TEXT, 1)
+  sys.text_bold(c2 + 10, ty + 10, "Memory", ui.COL_TEXT, 1)
+  sys.text_bold(c3 + 10, ty + 10, "Threads", ui.COL_TEXT, 1)
+  sys.text_bold(c4 + 10, ty + 10, "User", ui.COL_TEXT, 1)
+
+  row_h = 30
+  list_y = ty + hdr_h + 1
+  list_h = th - hdr_h - 2
+  vis_rows = list_h / row_h
+
+  sys.clip_set(tx + 1, list_y, tw - 12, list_h)
+  var r = 0
+  while r < vis_rows:
+    idx = scroll_pos + r
+    if idx >= procs.length:
+      break
+    p = procs[idx]
+    ry = list_y + r * row_h
+    if (r % 2) == 1:
+      sys.rect(tx + 1, ry, tw - 12, row_h, 0x212126)
+    sys.text(tx + 16, ry + 7, sys.truncate_text(p.name, 42), ui.COL_TEXT, 1)
+    sys.text_bold(c1 + 10, ry + 7, sys.fmt_cpu_time(p.cpu_time_ms), ui.COL_ACCENT, 1)
+    sys.text(c2 + 10, ry + 7, sys.fmt_mem_kb(p.mem_kb), ui.COL_TEXT, 1)
+    sys.text(c3 + 10, ry + 7, "{p.threads}", ui.COL_TEXT_SUB, 1)
+    sys.text(c4 + 10, ry + 7, sys.truncate_text(p.user, 14), ui.COL_TEXT_SUB, 1)
+    sys.rect(tx + 1, ry + row_h - 1, tw - 12, 1, 0x292930)
+    r = r + 1
+  sys.clip_reset()
+  ui.draw_scrollbar(tx + tw - 9, list_y + 4, list_h - 8, scroll_pos, vis_rows, procs.length)
+
+# =========================================================================
+# Tab 3: Startup Apps (Live Enable/Disable Toggle + Impact Badges)
+# =========================================================================
+
+draw_startup_tab(
+  cx: int, cy: int, cw: int, ch: int,
+  items: List<sys.StartupEntry>,
+  selected_idx: int,
+  mx: int, my: int, clicked: bool,
+  mut out_sel: List<int>,
+  mut out_toggle: List<int>
+) -> void:
+  sys.text_bold(cx + 22, cy + 16, "Startup apps", ui.COL_TEXT, 2)
+  has_sel = selected_idx >= 0 and selected_idx < items.length
+  var btn_lbl = "Disable"
+  if has_sel and not items[selected_idx].enabled:
+    btn_lbl = "Enable"
+  if ui.draw_button(cx + cw - 140, cy + 14, 120, 30, btn_lbl, mx, my, has_sel, false) and clicked:
+    out_toggle.add(selected_idx)
+
+  tx = cx + 16
+  ty = cy + 56
+  tw = cw - 32
+  th = ch - 94
+  sys.rrect(tx, ty, tw, th, 6, 0x1E1E22)
+  sys.rrect_outline(tx, ty, tw, th, 6, ui.COL_BORDER)
+
+  hdr_h = 36
+  sys.rect(tx + 1, ty + 1, tw - 2, hdr_h, 0x26262C)
+  sys.rect(tx + 1, ty + hdr_h, tw - 2, 1, ui.COL_BORDER_LIGHT)
+
+  c1 = tx + tw - 520
+  c2 = c1 + 210
+  c3 = c2 + 135
+  sys.text_bold(tx + 16, ty + 10, "Name", ui.COL_TEXT, 1)
+  sys.text_bold(c1 + 10, ty + 10, "Publisher", ui.COL_TEXT, 1)
+  sys.text_bold(c2 + 10, ty + 10, "Status", ui.COL_TEXT, 1)
+  sys.text_bold(c3 + 10, ty + 10, "Startup impact", ui.COL_TEXT, 1)
+
+  row_h = 34
+  list_y = ty + hdr_h + 1
+  list_h = th - hdr_h - 2
+  vis_rows = list_h / row_h
+
+  sys.clip_set(tx + 1, list_y, tw - 12, list_h)
+  var i = 0
+  while i < items.length and i < vis_rows:
+    st = items[i]
+    ry = list_y + i * row_h
+    is_sel = i == selected_idx
+    is_hov = ui.hit(mx, my, tx + 1, ry, tw - 12, row_h)
+    if is_sel:
+      sys.rect(tx + 1, ry, tw - 12, row_h, ui.COL_SELECT)
+      sys.rect(tx + 1, ry + 3, 3, row_h - 6, ui.COL_ACCENT)
+    else if is_hov:
+      sys.rect(tx + 1, ry, tw - 12, row_h, ui.COL_HOVER)
+    else if (i % 2) == 1:
+      sys.rect(tx + 1, ry, tw - 12, row_h, 0x212126)
+
+    sys.text(tx + 16, ry + 9, sys.truncate_text(st.name, 38), ui.COL_TEXT, 1)
+    sys.text(c1 + 10, ry + 9, sys.truncate_text(st.publisher, 24), ui.COL_TEXT_SUB, 1)
+
+    en_lbl = if st.enabled: "Enabled" else: "Disabled"
+    en_col = if st.enabled: ui.COL_OK else: ui.COL_TEXT_MUTED
+    sys.text_bold(c2 + 10, ry + 9, en_lbl, en_col, 1)
+
+    imp_lbl = sys.impact_label(st.impact)
+    imp_col = if st.impact == 2: ui.COL_DANGER else: (if st.impact == 1: ui.COL_WARN else: ui.COL_OK)
+    sys.text(c3 + 10, ry + 9, imp_lbl, imp_col, 1)
+
+    sys.rect(tx + 1, ry + row_h - 1, tw - 12, 1, 0x292930)
+    if clicked and is_hov:
+      out_sel.add(i)
+    i = i + 1
+  sys.clip_reset()
+
+# =========================================================================
+# Tab 4: Users (Real-time Per-User CPU/RAM/Process Aggregation)
+# =========================================================================
+
+draw_users_tab(cx: int, cy: int, cw: int, ch: int, users: List<sys.UserAgg>) -> void:
+  sys.text_bold(cx + 22, cy + 16, "Users", ui.COL_TEXT, 2)
+  sys.text(cx + 106, cy + 23, "({users.length} active accounts)", ui.COL_TEXT_MUTED, 1)
+
+  tx = cx + 16
+  ty = cy + 56
+  tw = cw - 32
+  th = ch - 94
+  sys.rrect(tx, ty, tw, th, 6, 0x1E1E22)
+  sys.rrect_outline(tx, ty, tw, th, 6, ui.COL_BORDER)
+
+  hdr_h = 38
+  sys.rect(tx + 1, ty + 1, tw - 2, hdr_h, 0x26262C)
+  sys.rect(tx + 1, ty + hdr_h, tw - 2, 1, ui.COL_BORDER_LIGHT)
+
+  c1 = tx + tw - 540
+  c2 = c1 + 115
+  c3 = c2 + 125
+  c4 = c3 + 135
+  c5 = c4 + 100
+  sys.text_bold(tx + 16, ty + 11, "User", ui.COL_TEXT, 1)
+  sys.text_bold(c1 + 12, ty + 11, "Status", ui.COL_TEXT, 1)
+  sys.text_bold(c2 + 12, ty + 11, "Processes", ui.COL_TEXT, 1)
+  sys.text_bold(c3 + 12, ty + 11, "CPU", ui.COL_TEXT, 1)
+  sys.text_bold(c4 + 12, ty + 11, "Memory", ui.COL_TEXT, 1)
+  sys.text_bold(c5 + 10, ty + 11, "Threads", ui.COL_TEXT, 1)
+
+  mem_tot = sys.mem_total_mb()
+  row_h = 38
+  list_y = ty + hdr_h + 1
+  var i = 0
+  while i < users.length:
+    u = users[i]
+    ry = list_y + i * row_h
+    if ry + row_h > ty + th:
+      break
+    if (i % 2) == 1:
+      sys.rect(tx + 1, ry, tw - 2, row_h, 0x212126)
+
+    sys.rect_a(c3, ry, 135, row_h, ui.heat_bg(u.cpu_tenths), ui.heat_alpha(u.cpu_tenths))
+    mh = ui.mem_heat_tenths(u.mem_kb, mem_tot)
+    sys.rect_a(c4, ry, 100, row_h, ui.heat_bg(mh), ui.heat_alpha(mh))
+
+    sys.circle_a(tx + 22, ry + 19, 8, ui.COL_ACCENT_DIM, 255)
+    sys.text_bold(tx + 38, ry + 11, u.user, ui.COL_TEXT, 1)
+    sys.text(c1 + 12, ry + 11, "Active", ui.COL_OK, 1)
+    sys.text(c2 + 12, ry + 11, "{u.proc_count}", ui.COL_TEXT, 1)
+    sys.text(c3 + 12, ry + 11, sys.fmt_tenths_pct(u.cpu_tenths), ui.COL_TEXT, 1)
+    sys.text(c4 + 12, ry + 11, sys.fmt_mem_kb(u.mem_kb), ui.COL_TEXT, 1)
+    sys.text(c5 + 10, ry + 11, "{u.threads}", ui.COL_TEXT_SUB, 1)
+    sys.rect(tx + 1, ry + row_h - 1, tw - 2, 1, 0x292930)
+    i = i + 1
+
+# =========================================================================
+# Tab 5: Details (Full Technical Process Table)
+# =========================================================================
+
+draw_details_tab(
+  cx: int, cy: int, cw: int, ch: int,
+  procs: List<sys.ProcEntry>,
+  sort_col: int, sort_desc: bool,
+  selected_pid: int, scroll_pos: int,
+  mx: int, my: int, clicked: bool,
+  mut out_sort_col: List<int>,
+  mut out_sel_pid: List<int>,
+  mut out_kill: List<int>
+) -> void:
+  sys.text_bold(cx + 22, cy + 16, "Details", ui.COL_TEXT, 2)
+  has_sel = selected_pid > 1 and selected_pid != sys.self_pid()
+  if ui.draw_button(cx + cw - 130, cy + 14, 110, 30, "x End task", mx, my, has_sel, true) and clicked:
+    out_kill.add(1)
+
+  tx = cx + 16
+  ty = cy + 56
+  tw = cw - 32
+  th = ch - 94
+  sys.rrect(tx, ty, tw, th, 6, 0x1E1E22)
+  sys.rrect_outline(tx, ty, tw, th, 6, ui.COL_BORDER)
+
+  hdr_h = 36
+  sys.rect(tx + 1, ty + 1, tw - 2, hdr_h, 0x26262C)
+  sys.rect(tx + 1, ty + hdr_h, tw - 2, 1, ui.COL_BORDER_LIGHT)
+
+  c_pid  = tx + 240
+  c_ppid = c_pid + 74
+  c_stat = c_ppid + 74
+  c_usr  = c_stat + 92
+  c_cpu  = c_usr + 110
+  c_mem  = c_cpu + 80
+  c_thr  = c_mem + 102
+  c_pri  = c_thr + 72
+  c_ctm  = c_pri + 64
+
+  sys.text_bold(tx + 14, ty + 10, "Name" + sort_mark(0, sort_col, sort_desc), ui.COL_TEXT, 1)
+  sys.text_bold(c_pid + 6, ty + 10, "PID" + sort_mark(5, sort_col, sort_desc), ui.COL_TEXT, 1)
+  sys.text_bold(c_ppid + 6, ty + 10, "PPID", ui.COL_TEXT, 1)
+  sys.text_bold(c_stat + 6, ty + 10, "Status", ui.COL_TEXT, 1)
+  sys.text_bold(c_usr + 6, ty + 10, "User", ui.COL_TEXT, 1)
+  sys.text_bold(c_cpu + 6, ty + 10, "CPU" + sort_mark(2, sort_col, sort_desc), ui.COL_TEXT, 1)
+  sys.text_bold(c_mem + 6, ty + 10, "Memory" + sort_mark(3, sort_col, sort_desc), ui.COL_TEXT, 1)
+  sys.text_bold(c_thr + 6, ty + 10, "Thr" + sort_mark(6, sort_col, sort_desc), ui.COL_TEXT, 1)
+  sys.text_bold(c_pri + 6, ty + 10, "Pri", ui.COL_TEXT, 1)
+  sys.text_bold(c_ctm + 6, ty + 10, "CPU time", ui.COL_TEXT, 1)
+
+  if clicked and ui.hit(mx, my, tx, ty, tw, hdr_h):
+    if mx < c_pid:
+      out_sort_col.add(0)
+    else if mx < c_ppid:
+      out_sort_col.add(5)
+    else if mx >= c_cpu and mx < c_mem:
+      out_sort_col.add(2)
+    else if mx >= c_mem and mx < c_thr:
+      out_sort_col.add(3)
+    else if mx >= c_thr and mx < c_pri:
+      out_sort_col.add(6)
+    else if mx >= c_ctm:
+      out_sort_col.add(7)
+
+  row_h = 28
+  list_y = ty + hdr_h + 1
+  list_h = th - hdr_h - 2
+  vis_rows = list_h / row_h
+
+  sys.clip_set(tx + 1, list_y, tw - 12, list_h)
+  var r = 0
+  while r < vis_rows:
+    idx = scroll_pos + r
+    if idx >= procs.length:
+      break
+    p = procs[idx]
+    ry = list_y + r * row_h
+    is_sel = p.pid == selected_pid
+    is_hov = ui.hit(mx, my, tx + 1, ry, tw - 12, row_h)
+    if is_sel:
+      sys.rect(tx + 1, ry, tw - 12, row_h, ui.COL_SELECT)
+    else if is_hov:
+      sys.rect(tx + 1, ry, tw - 12, row_h, ui.COL_HOVER)
+    else if (r % 2) == 1:
+      sys.rect(tx + 1, ry, tw - 12, row_h, 0x212126)
+
+    sys.text(tx + 14, ry + 6, sys.truncate_text(p.name, 26), ui.COL_TEXT, 1)
+    sys.text(c_pid + 6, ry + 6, "{p.pid}", ui.COL_TEXT_SUB, 1)
+    sys.text(c_ppid + 6, ry + 6, "{p.ppid}", ui.COL_TEXT_MUTED, 1)
+    sys.text(c_stat + 6, ry + 6, sys.status_label(p.status), if p.status == 0: ui.COL_OK else: ui.COL_TEXT_SUB, 0)
+    sys.text(c_usr + 6, ry + 6, sys.truncate_text(p.user, 12), ui.COL_TEXT_SUB, 0)
+    sys.text(c_cpu + 6, ry + 6, sys.fmt_tenths_pct(p.cpu_tenths), ui.COL_TEXT, 1)
+    sys.text(c_mem + 6, ry + 6, sys.fmt_mem_kb(p.mem_kb), ui.COL_TEXT, 1)
+    sys.text(c_thr + 6, ry + 6, "{p.threads}", ui.COL_TEXT_SUB, 1)
+    sys.text(c_pri + 6, ry + 6, "{p.priority}", ui.COL_TEXT_MUTED, 1)
+    sys.text(c_ctm + 6, ry + 6, sys.fmt_cpu_time(p.cpu_time_ms), ui.COL_TEXT_SUB, 0)
+    sys.rect(tx + 1, ry + row_h - 1, tw - 12, 1, 0x292930)
+    if clicked and is_hov:
+      out_sel_pid.add(p.pid)
+    r = r + 1
+  sys.clip_reset()
+  ui.draw_scrollbar(tx + tw - 9, list_y + 4, list_h - 8, scroll_pos, vis_rows, procs.length)
+
+# =========================================================================
+# Main Application Loop
+# =========================================================================
+
+main() -> int:
+  if not sys.win_init("Task Manager - Quds Native", WIN_W, WIN_H):
+    print "Failed to initialize Quds Task Manager"
+    return 1
+  defer:
+    sys.win_shutdown()
+
+  # Optional environment controls for automated benchmarking / verification
+  exit_after_ms = parse_int_or(env.get_var_or("QUDS_TM_EXIT_MS", "0"), 0)
+  init_tab = parse_int_or(env.get_var_or("QUDS_TM_START_TAB", "0"), 0)
+  save_bmp_path = env.get_var_or("QUDS_TM_SAVE_BMP", "")
+
+  var active_tab = init_tab
+  if active_tab < 0 or active_tab > 5:
+    active_tab = 0
+  var perf_sel = 0
+  var sort_col = 2      # Default sort by CPU descending
+  var sort_desc = true
+  var scroll_pos = 0
+  var selected_pid = -1
+  var selected_startup = 0
+  var paused = false
+
+  var search_query = ""
+  var search_focused = false
+
+  var show_run_modal = false
+  var run_cmd = "sleep 20"
+
+  var toast_msg = ""
+  var toast_until_ms = 0
+
+  var all_procs: List<sys.ProcEntry> = []
+  var view_procs: List<sys.ProcEntry> = []
+  var startups: List<sys.StartupEntry> = []
+  var users: List<sys.UserAgg> = []
+
+  var cpu_hist: List<int> = []
+  var mem_hist: List<int> = []
+  var disk_hist: List<int> = []
+  var net_hist: List<int> = []
+
+  # Seed 60-sample rolling buffers cleanly
+  var seed = 0
+  while seed < HIST_LEN:
+    cpu_hist.add(0)
+    mem_hist.add(0)
+    disk_hist.add(0)
+    net_hist.add(0)
+    seed = seed + 1
+
+  # Initial telemetry load
+  sys.load_processes(all_procs)
+  sys.load_startups(startups)
+  build_filtered_procs(all_procs, search_query, sort_col, sort_desc, view_procs)
+  build_user_summary(all_procs, users)
+  if view_procs.length > 0:
+    selected_pid = view_procs[0].pid
+
+  var last_sample_ms = time.monotonic_ms() - 600
+  var need_redraw = true
+  var frames_rendered = 0
+  var saved_bmp = false
+
+  # Scratch action lists (reused every frame with zero leaks!)
+  var act_sort: List<int> = []
+  var act_btn: List<int> = []
+  var act_sel: List<int> = []
+  var act_perf: List<int> = []
+  var act_reset: List<int> = []
+  var act_st_sel: List<int> = []
+  var act_st_tog: List<int> = []
+  var act_kill: List<int> = []
+
+  while sys.win_running():
+    sys.win_poll()
+    now_ms = time.monotonic_ms()
+    mx = sys.mouse_x()
+    my = sys.mouse_y()
+    clicked = sys.mouse_clicked()
+    wheel = sys.wheel_delta()
+
+    if sys.has_input() or clicked or wheel != 0:
+      need_redraw = true
+
+    # Mouse wheel scrolling
+    if wheel != 0 and not show_run_modal:
+      scroll_pos = scroll_pos - wheel
+      if scroll_pos < 0:
+        scroll_pos = 0
+
+    # Keyboard events
+    var k = sys.poll_key()
+    while k != 0:
+      need_redraw = true
+      if show_run_modal:
+        if k == 27:
+          show_run_modal = false
+        else if k == 13:
+          if run_cmd.byteLength > 0:
+            if sys.launch_cmd(run_cmd):
+              toast_msg = "Started task: " + run_cmd
+            else:
+              toast_msg = "Failed to start: " + run_cmd
+            toast_until_ms = now_ms + 3000
+          show_run_modal = false
+        else if k == 8:
+          if run_cmd.byteLength > 0:
+            run_cmd = run_cmd.slice(0, run_cmd.byteLength - 1)
+        else if k >= 32 and k <= 126 and run_cmd.byteLength < 60:
+          run_cmd = run_cmd + chr(k)
+      else if search_focused:
+        if k == 27:
+          search_query = ""
+          search_focused = false
+          scroll_pos = 0
+          build_filtered_procs(all_procs, search_query, sort_col, sort_desc, view_procs)
+        else if k == 13:
+          search_focused = false
+        else if k == 8:
+          if search_query.byteLength > 0:
+            search_query = search_query.slice(0, search_query.byteLength - 1)
+            scroll_pos = 0
+            build_filtered_procs(all_procs, search_query, sort_col, sort_desc, view_procs)
+        else if k >= 32 and k <= 126 and search_query.byteLength < 40:
+          search_query = search_query + chr(k)
+          scroll_pos = 0
+          build_filtered_procs(all_procs, search_query, sort_col, sort_desc, view_procs)
+      else:
+        if k == 49:
+          active_tab = 0
+          scroll_pos = 0
+        else if k == 50:
+          active_tab = 1
+        else if k == 51:
+          active_tab = 2
+          scroll_pos = 0
+          sort_col = 7
+          sort_desc = true
+          build_filtered_procs(all_procs, search_query, sort_col, sort_desc, view_procs)
+        else if k == 52:
+          active_tab = 3
+        else if k == 53:
+          active_tab = 4
+        else if k == 54:
+          active_tab = 5
+          scroll_pos = 0
+        else if k == 32:
+          paused = not paused
+        else if k == 47:
+          # '/' focuses search bar
+          search_focused = true
+        else if k == 1001:
+          if scroll_pos > 0:
+            scroll_pos = scroll_pos - 1
+        else if k == 1002:
+          scroll_pos = scroll_pos + 1
+        else if k == 1005:
+          scroll_pos = scroll_pos - 10
+          if scroll_pos < 0:
+            scroll_pos = 0
+        else if k == 1006:
+          scroll_pos = scroll_pos + 10
+      k = sys.poll_key()
+
+    # Periodic live OS telemetry sampling (every 750ms when not paused)
+    if not paused and (now_ms - last_sample_ms) >= 750:
+      last_sample_ms = now_ms
+      sys.refresh_telemetry()
+      sys.load_processes(all_procs)
+      build_filtered_procs(all_procs, search_query, sort_col, sort_desc, view_procs)
+      build_user_summary(all_procs, users)
+
+      cpu_t = sys.cpu_total_tenths()
+      mem_tot = sys.mem_total_mb()
+      mem_pct = if mem_tot > 0: (sys.mem_used_mb() * 1000) / mem_tot else: 0
+      dsk_t = sys.disk_active_tenths()
+      net_tot = sys.net_rx_kbps() + sys.net_tx_kbps()
+      var net_scaled = net_tot
+      if net_scaled > 1000:
+        net_scaled = 1000
+
+      push_history(cpu_hist, cpu_t)
+      push_history(mem_hist, mem_pct)
+      push_history(disk_hist, dsk_t)
+      push_history(net_hist, net_scaled)
+      need_redraw = true
+
+    if need_redraw:
+      need_redraw = false
+      sys.clear(ui.COL_BG)
+
+      # =====================================================================
+      # Top Bar (Title, Search Box, Live Self-Footprint Pill)
+      # =====================================================================
+      sys.rect(0, 0, WIN_W, TOP_H, ui.COL_SIDEBAR)
+      sys.rect(0, TOP_H - 1, WIN_W, 1, ui.COL_BORDER)
+
+      ui.draw_app_icon(18, 16)
+      sys.text_bold(50, 17, "Task Manager", ui.COL_TEXT, 1)
+      sys.rrect(162, 16, 88, 22, 4, 0x223344)
+      sys.rrect_outline(162, 16, 88, 22, 4, ui.COL_ACCENT_DIM)
+      sys.text(171, 20, "Quds Native", ui.COL_ACCENT, 0)
+
+      # Centered Windows 11 Search Pill
+      sx = 310
+      sy = 11
+      sw = 460
+      sh = 32
+      s_hov = ui.hit(mx, my, sx, sy, sw, sh)
+      sys.rrect(sx, sy, sw, sh, 6, if search_focused: 0x26262E else: 0x2A2A31)
+      sys.rrect_outline(sx, sy, sw, sh, 6, if search_focused: ui.COL_ACCENT else: (if s_hov: ui.COL_BORDER_LIGHT else: ui.COL_BORDER))
+      if search_focused:
+        sys.rect(sx + 6, sy + sh - 2, sw - 12, 2, ui.COL_ACCENT)
+      ui.draw_search_icon(sx + 12, sy + 9, ui.COL_TEXT_MUTED)
+      if search_query.byteLength > 0:
+        sys.text(sx + 34, sy + 8, search_query + (if search_focused: "|" else: ""), ui.COL_TEXT, 1)
+      else:
+        placeholder = if search_focused: "| Type process name, user, or PID..." else: "Type a name, user, or PID to search"
+        sys.text(sx + 34, sy + 8, placeholder, ui.COL_TEXT_MUTED, 1)
+
+      if clicked:
+        if s_hov and not show_run_modal:
+          search_focused = true
+        else if not s_hov:
+          search_focused = false
+
+      # Top-Right Live Self-Metrics Pill
+      pill_s = "Self: " + sys.fmt_mem_kb(sys.self_rss_kb()) + "  |  CPU " + sys.fmt_tenths_pct(sys.self_cpu_tenths()) + "  |  Boot {sys.startup_ms()} ms"
+      pw = sys.text_width(pill_s, 0) + 26
+      px = WIN_W - pw - 16
+      sys.rrect(px, 13, pw, 28, 6, 0x1D2832)
+      sys.rrect_outline(px, 13, pw, 28, 6, ui.COL_ACCENT_DIM)
+      sys.circle_a(px + 12, 27, 4, ui.COL_OK, 255)
+      sys.text(px + 22, 20, pill_s, ui.COL_ACCENT, 0)
+
+      # =====================================================================
+      # Left Navigation Rail (All 6 Windows 11 Tabs)
+      # =====================================================================
+      sys.rect(0, TOP_H, RAIL_W, WIN_H - TOP_H, ui.COL_SIDEBAR)
+      sys.rect(RAIL_W - 1, TOP_H, 1, WIN_H - TOP_H, ui.COL_BORDER)
+
+      nav_labels = ["Processes", "Performance", "App history", "Startup apps", "Users", "Details"]
+      var t = 0
+      while t < 6:
+        ny = TOP_H + 14 + t * 44
+        is_act = active_tab == t
+        is_hov = (not show_run_modal) and ui.hit(mx, my, 10, ny, RAIL_W - 20, 38)
+        if is_act:
+          sys.rrect(10, ny, RAIL_W - 20, 38, 6, 0x2B2B33)
+          sys.rrect(10, ny + 9, 3, 20, 1, ui.COL_ACCENT)
+        else if is_hov:
+          sys.rrect(10, ny, RAIL_W - 20, 38, 6, 0x26262C)
+
+        ic_col = if is_act: ui.COL_ACCENT else: ui.COL_TEXT_SUB
+        ui.draw_nav_icon(t, 24, ny + 11, ic_col)
+        if is_act:
+          sys.text_bold(52, ny + 11, nav_labels[t], ui.COL_TEXT, 1)
+        else:
+          sys.text(52, ny + 11, nav_labels[t], ui.COL_TEXT_SUB, 1)
+
+        if clicked and is_hov:
+          active_tab = t
+          scroll_pos = 0
+          if t == 2:
+            sort_col = 7
+            sort_desc = true
+            build_filtered_procs(all_procs, search_query, sort_col, sort_desc, view_procs)
+          need_redraw = true
+        t = t + 1
+
+      # Sidebar Bottom Live Telemetry Card
+      sy_card = WIN_H - 164
+      sys.rrect(12, sy_card, RAIL_W - 24, 148, 6, 0x25252B)
+      sys.rrect_outline(12, sy_card, RAIL_W - 24, 148, 6, ui.COL_BORDER)
+      sys.text_bold(24, sy_card + 10, "System Overview", ui.COL_TEXT, 1)
+
+      cpu_now = sys.cpu_total_tenths()
+      mem_tot = sys.mem_total_mb()
+      mem_use = sys.mem_used_mb()
+      mem_pct = if mem_tot > 0: (mem_use * 1000) / mem_tot else: 0
+
+      sys.text(24, sy_card + 34, "CPU", ui.COL_TEXT_MUTED, 0)
+      sys.text_bold(132, sy_card + 34, sys.fmt_tenths_pct(cpu_now), ui.COL_CPU, 0)
+      sys.rrect(24, sy_card + 50, RAIL_W - 48, 6, 3, 0x19191D)
+      cw_bar = ((RAIL_W - 48) * cpu_now) / 1000
+      if cw_bar > 0:
+        sys.rrect(24, sy_card + 50, cw_bar, 6, 3, ui.COL_CPU)
+
+      sys.text(24, sy_card + 66, "Memory", ui.COL_TEXT_MUTED, 0)
+      sys.text_bold(132, sy_card + 66, sys.fmt_tenths_pct(mem_pct), ui.COL_MEM, 0)
+      sys.rrect(24, sy_card + 82, RAIL_W - 48, 6, 3, 0x19191D)
+      mw_bar = ((RAIL_W - 48) * mem_pct) / 1000
+      if mw_bar > 0:
+        sys.rrect(24, sy_card + 82, mw_bar, 6, 3, ui.COL_MEM)
+
+      sys.text(24, sy_card + 100, "Processes: {all_procs.length}", ui.COL_TEXT_SUB, 0)
+      sys.text(24, sy_card + 118, "Up: " + sys.fmt_uptime(sys.uptime_sec()), ui.COL_TEXT_MUTED, 0)
+
+      # =====================================================================
+      # Main Content Container
+      # =====================================================================
+      cx = RAIL_W + 10
+      cy = TOP_H + 10
+      cw = WIN_W - RAIL_W - 20
+      ch = WIN_H - TOP_H - 20
+      sys.rrect(cx, cy, cw, ch, 8, ui.COL_SURFACE)
+      sys.rrect_outline(cx, cy, cw, ch, 8, ui.COL_BORDER)
+
+      modal_click = clicked and not show_run_modal
+
+      if active_tab == 0:
+        act_sort.clear()
+        act_btn.clear()
+        act_sel.clear()
+        draw_processes_tab(
+          cx, cy, cw, ch,
+          view_procs, all_procs.length,
+          sort_col, sort_desc, selected_pid, scroll_pos,
+          mx, my, modal_click, paused,
+          act_sort, act_btn, act_sel
+        )
+        if act_sort.length > 0:
+          sc = act_sort[0]
+          if sc == sort_col:
+            sort_desc = not sort_desc
+          else:
+            sort_col = sc
+            sort_desc = sc >= 2
+          scroll_pos = 0
+          build_filtered_procs(all_procs, search_query, sort_col, sort_desc, view_procs)
+          need_redraw = true
+        if act_sel.length > 0:
+          selected_pid = act_sel[0]
+          need_redraw = true
+        if act_btn.length > 0:
+          ab = act_btn[0]
+          if ab == 1:
+            show_run_modal = true
+            need_redraw = true
+          else if ab == 2:
+            if sys.kill_pid(selected_pid):
+              toast_msg = "Sent terminate signal to PID {selected_pid}"
+              selected_pid = -1
+            else:
+              toast_msg = "Permission denied for PID {selected_pid}"
+            toast_until_ms = now_ms + 3000
+            need_redraw = true
+          else if ab == 3:
+            paused = not paused
+            need_redraw = true
+
+      else if active_tab == 1:
+        act_perf.clear()
+        draw_performance_tab(
+          cx, cy, cw, ch, perf_sel,
+          cpu_hist, mem_hist, disk_hist, net_hist,
+          all_procs.length, mx, my, modal_click, act_perf
+        )
+        if act_perf.length > 0:
+          perf_sel = act_perf[0]
+          need_redraw = true
+
+      else if active_tab == 2:
+        act_reset.clear()
+        draw_history_tab(cx, cy, cw, ch, view_procs, scroll_pos, mx, my, modal_click, act_reset)
+        if act_reset.length > 0:
+          toast_msg = "Usage history baseline refreshed"
+          toast_until_ms = now_ms + 2500
+          need_redraw = true
+
+      else if active_tab == 3:
+        act_st_sel.clear()
+        act_st_tog.clear()
+        draw_startup_tab(cx, cy, cw, ch, startups, selected_startup, mx, my, modal_click, act_st_sel, act_st_tog)
+        if act_st_sel.length > 0:
+          selected_startup = act_st_sel[0]
+          need_redraw = true
+        if act_st_tog.length > 0:
+          ti = act_st_tog[0]
+          sys.toggle_startup(ti)
+          sys.load_startups(startups)
+          toast_msg = "Updated startup item status"
+          toast_until_ms = now_ms + 2500
+          need_redraw = true
+
+      else if active_tab == 4:
+        draw_users_tab(cx, cy, cw, ch, users)
+
+      else:
+        act_sort.clear()
+        act_sel.clear()
+        act_kill.clear()
+        draw_details_tab(
+          cx, cy, cw, ch, view_procs, sort_col, sort_desc,
+          selected_pid, scroll_pos, mx, my, modal_click,
+          act_sort, act_sel, act_kill
+        )
+        if act_sort.length > 0:
+          sc = act_sort[0]
+          if sc == sort_col:
+            sort_desc = not sort_desc
+          else:
+            sort_col = sc
+            sort_desc = sc >= 2
+          scroll_pos = 0
+          build_filtered_procs(all_procs, search_query, sort_col, sort_desc, view_procs)
+          need_redraw = true
+        if act_sel.length > 0:
+          selected_pid = act_sel[0]
+          need_redraw = true
+        if act_kill.length > 0:
+          if sys.kill_pid(selected_pid):
+            toast_msg = "Terminated PID {selected_pid}"
+            selected_pid = -1
+          else:
+            toast_msg = "Permission denied for PID {selected_pid}"
+          toast_until_ms = now_ms + 3000
+          need_redraw = true
+
+      # Footer Status Strip inside Main Panel
+      foot_y = cy + ch - 28
+      sys.text(cx + 20, foot_y + 4, "Platform: " + sys.platform_name() + "  |  Keys: 1-6 tabs, / search, Space pause", ui.COL_TEXT_MUTED, 0)
+      if toast_msg.byteLength > 0 and now_ms < toast_until_ms:
+        tw_m = sys.text_width(toast_msg, 0)
+        sys.text_bold(cx + cw - tw_m - 20, foot_y + 4, toast_msg, ui.COL_ACCENT, 0)
+      else:
+        sel_s = if selected_pid > 0: "Selected PID: {selected_pid}" else: "Ready"
+        sw_m = sys.text_width(sel_s, 0)
+        sys.text(cx + cw - sw_m - 20, foot_y + 4, sel_s, ui.COL_TEXT_SUB, 0)
+
+      # =====================================================================
+      # Run New Task Modal Dialog
+      # =====================================================================
+      if show_run_modal:
+        sys.rect_a(0, 0, WIN_W, WIN_H, 0x000000, 150)
+        mw = 460
+        mh = 190
+        mx0 = (WIN_W - mw) / 2
+        my0 = (WIN_H - mh) / 2
+        sys.rrect(mx0, my0, mw, mh, 8, 0x26262C)
+        sys.rrect_outline(mx0, my0, mw, mh, 8, ui.COL_ACCENT)
+        sys.text_bold(mx0 + 22, my0 + 18, "Create new task", ui.COL_TEXT, 1)
+        sys.text(mx0 + 22, my0 + 44, "Type the command or program to run natively:", ui.COL_TEXT_SUB, 0)
+
+        # Input field
+        sys.rrect(mx0 + 22, my0 + 70, mw - 44, 34, 5, 0x1A1A1E)
+        sys.rrect_outline(mx0 + 22, my0 + 70, mw - 44, 34, 5, ui.COL_ACCENT)
+        sys.text(mx0 + 32, my0 + 79, run_cmd + "|", ui.COL_TEXT, 1)
+
+        if ui.draw_accent_button(mx0 + mw - 210, my0 + mh - 50, 88, 32, "OK", mx, my) and clicked:
+          if run_cmd.byteLength > 0:
+            if sys.launch_cmd(run_cmd):
+              toast_msg = "Started task: " + run_cmd
+            else:
+              toast_msg = "Failed to start: " + run_cmd
+            toast_until_ms = now_ms + 3000
+          show_run_modal = false
+          need_redraw = true
+        if ui.draw_button(mx0 + mw - 110, my0 + mh - 50, 88, 32, "Cancel", mx, my, true, false) and clicked:
+          show_run_modal = false
+          need_redraw = true
+
+      sys.win_present()
+      frames_rendered = frames_rendered + 1
+
+      if save_bmp_path.byteLength > 0 and not saved_bmp and frames_rendered >= 3:
+        sys.win_save_bmp(save_bmp_path)
+        saved_bmp = true
+
+    if exit_after_ms > 0 and sys.app_uptime_ms() >= exit_after_ms:
+      break
+
+    sys.win_sleep(25)
+
+  # Print exact measured runtime telemetry on clean exit
+  print "=== Quds Task Manager Benchmark ==="
+  print "Platform:    {sys.platform_name()}"
+  print "Startup:     {sys.startup_ms()} ms"
+  print "RAM RSS:     {sys.self_rss_kb()} KB ({sys.fmt_mem_kb(sys.self_rss_kb())})"
+  print "RAM Peak:    {sys.self_hwm_kb()} KB ({sys.fmt_mem_kb(sys.self_hwm_kb())})"
+  print "Self CPU:    {sys.fmt_tenths_pct(sys.self_cpu_tenths())}"
+  print "Uptime:      {sys.app_uptime_ms()} ms"
+  print "Frames:      {frames_rendered}"
+  print "Processes:   {all_procs.length}"
+  return 0

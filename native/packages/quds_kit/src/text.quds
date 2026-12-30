@@ -1,0 +1,41 @@
+# quds_kit/text — Text analysis & scanning utilities
+
+count_lines(text: String) -> int:
+  n = text.byteLength
+  if n == 0:
+    return 0
+  var lines = 1
+  for i in 0..<n:
+    if text.byteAt(i) == 10:
+      lines += 1
+  if text.byteAt(n - 1) == 10:
+    lines -= 1
+  return lines
+
+count_occurrences(text: String, needle: String) -> int:
+  nlen = needle.byteLength
+  if nlen == 0:
+    return 0
+  var count = 0
+  var pos = 0
+  while true:
+    idx = text.indexOf(needle, pos)
+    if idx < 0:
+      break
+    count += 1
+    pos = idx + nlen
+  return count
+
+count_words(text: String) -> int:
+  n = text.byteLength
+  var words = 0
+  var in_word = false
+  for i in 0..<n:
+    b = text.byteAt(i)
+    is_ws = (b == 32 or b == 9 or b == 10 or b == 13)
+    if not is_ws and not in_word:
+      words += 1
+      in_word = true
+    else if is_ws:
+      in_word = false
+  return words

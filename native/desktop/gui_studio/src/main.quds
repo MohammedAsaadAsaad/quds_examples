@@ -1,0 +1,307 @@
+# Quds Studio — Cross-Platform Native GUI Application
+# Compiles natively to Windows (Win32), Linux (X11), and macOS (Cocoa) with zero external SDK!
+
+use canvas
+
+extern "C" header "quds_gui.h":
+  qgui_open(width: int, height: int, title: String) -> bool
+  qgui_close() -> void
+  qgui_pixels() -> Ptr<u32>
+  qgui_poll_and_present() -> bool
+  qgui_mouse_x() -> int
+  qgui_mouse_y() -> int
+  qgui_mouse_down() -> bool
+  qgui_mouse_clicked() -> bool
+  qgui_last_key() -> int
+  qgui_is_headless() -> bool
+  qgui_platform_name() -> String
+  qgui_time_ms() -> int
+  qgui_sleep_ms(ms: int) -> void
+  qgui_save_bmp(path: String) -> bool
+
+value class Stroke:
+  x0: int
+  y0: int
+  x1: int
+  y1: int
+  radius: int
+  color: u32
+
+palette_color(index: int) -> u32:
+  if index == 0: return 0x38BDF8 to u32 # Sky Cyan
+  if index == 1: return 0x34D399 to u32 # Emerald
+  if index == 2: return 0xFBBF24 to u32 # Amber Gold
+  if index == 3: return 0xFB7185 to u32 # Rose
+  if index == 4: return 0xA78BFA to u32 # Violet
+  if index == 5: return 0xF97316 to u32 # Orange
+  if index == 6: return 0xF8FAFC to u32 # Crisp White
+  return 0x0B1220 to u32                # Canvas Eraser
+
+seed_demo_artwork(mut strokes: List<Stroke>, cx: int, cy: int):
+  # Draw an artistic glowing geometric emblem on the canvas at startup
+  c_cyan = 0x38BDF8 to u32
+  c_gold = 0xFBBF24 to u32
+  c_emerald = 0x34D399 to u32
+  c_violet = 0xA78BFA to u32
+
+  # Outer diamond frame
+  strokes.add(Stroke(cx, cy - 120, cx + 120, cy, 4, c_cyan))
+  strokes.add(Stroke(cx + 120, cy, cx, cy + 120, 4, c_cyan))
+  strokes.add(Stroke(cx, cy + 120, cx - 120, cy, 4, c_cyan))
+  strokes.add(Stroke(cx - 120, cy, cx, cy - 120, 4, c_cyan))
+
+  # Inner rotated square
+  strokes.add(Stroke(cx - 84, cy - 84, cx + 84, cy - 84, 3, c_gold))
+  strokes.add(Stroke(cx + 84, cy - 84, cx + 84, cy + 84, 3, c_gold))
+  strokes.add(Stroke(cx + 84, cy + 84, cx - 84, cy + 84, 3, c_gold))
+  strokes.add(Stroke(cx - 84, cy + 84, cx - 84, cy - 84, 3, c_gold))
+
+  # Inner star diagonals
+  strokes.add(Stroke(cx - 50, cy - 50, cx + 50, cy + 50, 3, c_emerald))
+  strokes.add(Stroke(cx + 50, cy - 50, cx - 50, cy + 50, 3, c_emerald))
+  strokes.add(Stroke(cx, cy, cx, cy, 18, c_violet))
+
+get_fb_ptr() -> Ptr<u32>:
+  unsafe:
+    return qgui_pixels()
+
+main():
+  win_w = 900
+  win_h = 600
+
+  var opened = false
+  unsafe:
+    opened = qgui_open(win_w, win_h, "Quds Studio - Native Cross-Platform GUI")
+  if not opened:
+    panic "Failed to initialize Quds GUI window"
+
+  var fb: Ptr<u32> = get_fb_ptr()
+  var headless = false
+  unsafe:
+    headless = qgui_is_headless()
+
+  c = Canvas(fb, win_w, win_h)
+
+  # Layout geometry
+  header_h = 56
+  sidebar_w = 240
+  pad = 16
+  board = Rect(sidebar_w + pad, header_h + pad, win_w - sidebar_w - pad * 2, win_h - header_h - pad * 2)
+
+  # Interactive UI button rects
+  btn_minus = Rect(20, 152, 60, 40)
+  btn_plus = Rect(90, 152, 60, 40)
+  btn_reset = Rect(160, 152, 60, 40)
+
+  btn_sz_s = Rect(20, 266, 60, 36)
+  btn_sz_m = Rect(90, 266, 60, 36)
+  btn_sz_l = Rect(160, 266, 60, 36)
+
+  btn_clear = Rect(20, 468, 200, 40)
+  btn_save = Rect(20, 520, 200, 40)
+
+  # Application state
+  var counter = 42
+  var brush_size = 6
+  var color_idx = 0
+  var status_msg = "READY - DRAW ON CANVAS"
+  var strokes: List<Stroke> = []
+  seed_demo_artwork(strokes, board.x + board.w ~/ 2, board.y + board.h ~/ 2)
+
+  var was_drawing = false
+  var last_dx = 0
+  var last_dy = 0
+  var frame = 0
+
+  while true:
+    var running = false
+    var mx = 0
+    var my = 0
+    var mdown = false
+    var mclick = false
+    var key = 0
+    unsafe:
+      running = qgui_poll_and_present()
+      mx = qgui_mouse_x()
+      my = qgui_mouse_y()
+      mdown = qgui_mouse_down()
+      mclick = qgui_mouse_clicked()
+      key = qgui_last_key()
+
+    if not running:
+      break
+    if key == 27: # ESC
+      break
+    if key == 43: # '+'
+      counter += 1
+    if key == 45: # '-'
+      counter -= 1
+    if key == 114: # 'r'
+      counter = 0
+      status_msg = "COUNTER RESET"
+    if key == 99: # 'c'
+      strokes = []
+      status_msg = "CANVAS CLEARED"
+    if key == 115: # 's'
+      var saved = false
+      unsafe:
+        saved = qgui_save_bmp("quds_studio_capture.bmp")
+      if saved:
+        status_msg = "SAVED BMP SNAPSHOT"
+
+    # Handle UI button clicks
+    if mclick:
+      if btn_minus.contains(mx, my):
+        counter -= 1
+        status_msg = "COUNTER DECREMENTED"
+      else if btn_plus.contains(mx, my):
+        counter += 1
+        status_msg = "COUNTER INCREMENTED"
+      else if btn_reset.contains(mx, my):
+        counter = 0
+        status_msg = "COUNTER RESET"
+      else if btn_sz_s.contains(mx, my):
+        brush_size = 3
+        status_msg = "BRUSH: SMALL"
+      else if btn_sz_m.contains(mx, my):
+        brush_size = 6
+        status_msg = "BRUSH: MEDIUM"
+      else if btn_sz_l.contains(mx, my):
+        brush_size = 12
+        status_msg = "BRUSH: LARGE"
+      else if btn_clear.contains(mx, my):
+        strokes = []
+        status_msg = "CANVAS CLEARED"
+      else if btn_save.contains(mx, my):
+        var saved = false
+        unsafe:
+          saved = qgui_save_bmp("quds_studio_capture.bmp")
+        if saved:
+          status_msg = "SAVED BMP SNAPSHOT"
+      else:
+        for i in 0..<8:
+          col_i = i % 4
+          row_i = i ~/ 4
+          sw = Rect(20 + col_i * 52, 354 + row_i * 46, 42, 36)
+          if sw.contains(mx, my):
+            color_idx = i
+            status_msg = "COLOR UPDATED"
+
+    # Handle freehand drawing on canvas
+    if mdown and board.contains(mx, my):
+      col = palette_color(color_idx)
+      if was_drawing:
+        strokes.add(Stroke(last_dx, last_dy, mx, my, brush_size, col))
+      else:
+        strokes.add(Stroke(mx, my, mx, my, brush_size, col))
+      last_dx = mx
+      last_dy = my
+      was_drawing = true
+      status_msg = "DRAWING..."
+    else:
+      was_drawing = false
+
+    # =====================================================================
+    # Render Frame (100% Pure Native Quds)
+    # =====================================================================
+    # 1. Background
+    fill_gradient_v(c, 0, 0, win_w, win_h, 0x0F172A to u32, 0x111827 to u32)
+
+    # 2. Top Header Bar
+    fill_rect(c, 0, 0, win_w, header_h, 0x1E293B to u32)
+    fill_rect(c, 0, header_h - 2, win_w, 2, 0x38BDF8 to u32)
+    fill_circle(c, 28, 28, 10, 0x38BDF8 to u32)
+    fill_circle(c, 28, 28, 5, 0x0F172A to u32)
+    draw_text(c, 50, 19, "QUDS STUDIO", 3, 0xF8FAFC to u32)
+    draw_text(c, 285, 22, "NATIVE C11 GUI", 2, 0x94A3B8 to u32)
+
+    # Target badge on right of header (live OS backend)
+    var badge_txt = "NATIVE"
+    unsafe:
+      badge_txt = qgui_platform_name()
+    badge_w = 240
+    badge_x = win_w - badge_w - 16
+    fill_rounded_rect(c, badge_x, 12, badge_w, 32, 6, 0x0F172A to u32)
+    draw_rect_border(c, badge_x, 12, badge_w, 32, 1, 0x334155 to u32)
+    badge_tw = text_width(badge_txt, 2)
+    draw_text(c, badge_x + (badge_w - badge_tw) ~/ 2, 21, badge_txt, 2, 0x34D399 to u32)
+
+    # 3. Left Sidebar
+    fill_rect(c, 0, header_h, sidebar_w, win_h - header_h, 0x162032 to u32)
+    fill_rect(c, sidebar_w - 1, header_h, 1, win_h - header_h, 0x334155 to u32)
+
+    # Counter Card
+    draw_text(c, 20, 74, "COUNTER", 2, 0x94A3B8 to u32)
+    fill_rounded_rect(c, 20, 96, 200, 46, 8, 0x0F172A to u32)
+    draw_rect_border(c, 20, 96, 200, 46, 1, 0x334155 to u32)
+    cnt_txt = "{counter}"
+    cnt_tw = text_width(cnt_txt, 3)
+    draw_text(c, 20 + (200 - cnt_tw) ~/ 2, 108, cnt_txt, 3, 0x38BDF8 to u32)
+
+    draw_button(c, btn_minus, "-", btn_minus.contains(mx, my), false, 0xFB7185 to u32)
+    draw_button(c, btn_plus, "+", btn_plus.contains(mx, my), false, 0x34D399 to u32)
+    draw_button(c, btn_reset, "RST", btn_reset.contains(mx, my), false, 0xFBBF24 to u32)
+
+    # Brush Size Section
+    draw_text(c, 20, 234, "BRUSH SIZE", 2, 0x94A3B8 to u32)
+    draw_button(c, btn_sz_s, "S", btn_sz_s.contains(mx, my), brush_size == 3, 0x38BDF8 to u32)
+    draw_button(c, btn_sz_m, "M", btn_sz_m.contains(mx, my), brush_size == 6, 0x38BDF8 to u32)
+    draw_button(c, btn_sz_l, "L", btn_sz_l.contains(mx, my), brush_size == 12, 0x38BDF8 to u32)
+
+    # Color Palette Section
+    draw_text(c, 20, 326, "PALETTE", 2, 0x94A3B8 to u32)
+    for i in 0..<8:
+      col_i = i % 4
+      row_i = i ~/ 4
+      sw = Rect(20 + col_i * 52, 354 + row_i * 46, 42, 36)
+      draw_swatch(c, sw, palette_color(i), i == color_idx, sw.contains(mx, my))
+
+    # Action Buttons
+    draw_button(c, btn_clear, "CLEAR CANVAS", btn_clear.contains(mx, my), false, 0xFB7185 to u32)
+    draw_button(c, btn_save, "SAVE BMP", btn_save.contains(mx, my), false, 0x34D399 to u32)
+
+    # 4. Drawing Canvas Area
+    fill_rounded_rect(c, board.x, board.y, board.w, board.h, 10, 0x0B1220 to u32)
+    draw_rect_border(c, board.x, board.y, board.w, board.h, 2, 0x334155 to u32)
+
+    # Subtle dot grid inside canvas
+    var gy = board.y + 24
+    while gy < board.y + board.h - 16:
+      var gx = board.x + 24
+      while gx < board.x + board.w - 16:
+        put_pixel(c, gx, gy, 0x1E293B to u32)
+        gx += 24
+      gy += 24
+
+    # Replay all user strokes
+    for s in strokes:
+      draw_thick_line(c, s.x0, s.y0, s.x1, s.y1, s.radius, s.color)
+
+    # Canvas caption & status bar inside canvas footer
+    fill_rect(c, board.x + 2, board.y + board.h - 32, board.w - 4, 30, 0x131C2E to u32)
+    draw_text(c, board.x + 14, board.y + board.h - 23, status_msg, 2, 0x94A3B8 to u32)
+    stroke_info = "STROKES: {strokes.length}"
+    si_w = text_width(stroke_info, 2)
+    draw_text(c, board.x + board.w - si_w - 14, board.y + board.h - 23, stroke_info, 2, 0x38BDF8 to u32)
+
+    # Brush preview cursor when hovering over canvas
+    if board.contains(mx, my):
+      fill_circle(c, mx, my, brush_size, palette_color(color_idx))
+
+    frame += 1
+
+    # In headless environments (CI / no display server), render one full frame,
+    # export BMP preview, and exit cleanly.
+    if headless:
+      var ok = false
+      unsafe:
+        ok = qgui_save_bmp("quds_studio_preview.bmp")
+      if ok:
+        print "Headless mode: rendered frame saved to quds_studio_preview.bmp"
+      break
+
+    unsafe:
+      qgui_sleep_ms(16)
+
+  unsafe:
+    qgui_close()

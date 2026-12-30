@@ -1,0 +1,46 @@
+# Quds Scan — Fast CLI File Analyzer & Checksum Tool
+# Deliberately imports the ENTIRE `quds_kit` package (`use quds_kit`),
+# which includes HTTP + Text + Hash + heavy unused utilities,
+# while calling ONLY hash & text helpers — proving package-level Tree Shaking!
+
+use quds_kit
+use std/fs
+use std/env
+use std/time
+
+analyze_file(path: String, pattern: String) -> int:
+  t0 = monotonic_ns()
+  var rc = 0
+  try:
+    content = read_text(path)?
+    bytes = content.byteLength
+    lines = count_lines(content)
+    words = count_words(content)
+    checksum = hex_u64(fnv1a_64(content))
+    var matches = 0
+    if pattern.byteLength > 0:
+      matches = count_occurrences(content, pattern)
+    elapsed_us = (monotonic_ns() - t0) ~/ 1000
+    print "File:      {path}"
+    print "Bytes:     {bytes}"
+    print "Lines:     {lines}"
+    print "Words:     {words}"
+    print "FNV1a-64:  {checksum}"
+    if pattern.byteLength > 0:
+      print "Matches:   {matches} (pattern: \"{pattern}\")"
+    print "Elapsed:   {elapsed_us} us"
+  catch e:
+    print "Error reading '{path}': {e}"
+    rc = 1
+  return rc
+
+main():
+  argc = arg_count()
+  if argc < 2:
+    print "Usage: quds_scan <file> [pattern]"
+    return
+  path = arg(1)
+  var pattern = ""
+  if argc >= 3:
+    pattern = arg(2)
+  _ = analyze_file(path, pattern)

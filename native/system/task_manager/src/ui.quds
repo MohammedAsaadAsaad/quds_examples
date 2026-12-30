@@ -1,0 +1,352 @@
+# Quds Task Manager — Fluent Dark Mode UI Components & Chart Engine (Pure Quds)
+
+use sys as sys
+
+# =========================================================================
+# Windows 11 Fluent Dark Mode Palette
+# =========================================================================
+pub const COL_BG           = 0x1B1B1D
+pub const COL_SIDEBAR      = 0x1F1F22
+pub const COL_SURFACE      = 0x242428
+pub const COL_SURFACE_ALT  = 0x28282D
+pub const COL_ELEVATED     = 0x2D2D33
+pub const COL_HOVER        = 0x33333A
+pub const COL_SELECT       = 0x1D374D
+pub const COL_BORDER       = 0x36363E
+pub const COL_BORDER_LIGHT = 0x45454F
+
+pub const COL_TEXT         = 0xF4F4F6
+pub const COL_TEXT_SUB     = 0xB2B2BC
+pub const COL_TEXT_MUTED   = 0x7E7E8A
+
+pub const COL_ACCENT       = 0x60CDFF
+pub const COL_ACCENT_DIM   = 0x264D66
+pub const COL_CPU          = 0x4CC2FF
+pub const COL_MEM          = 0xB47CFF
+pub const COL_DISK         = 0x47D16C
+pub const COL_NET          = 0xF5A623
+pub const COL_DANGER       = 0xE8535B
+pub const COL_DANGER_BG    = 0x4A2226
+pub const COL_WARN         = 0xF5B742
+pub const COL_OK           = 0x47D16C
+
+# =========================================================================
+# Hit Testing & Heatmap Helpers
+# =========================================================================
+
+pub hit(mx: int, my: int, x: int, y: int, w: int, h: int) -> bool:
+  return mx >= x and mx < (x + w) and my >= y and my < (y + h)
+
+# Windows Task Manager authentic amber heatmap fill for utilization cells (0..1000 tenths)
+pub heat_bg(tenths: int) -> int:
+  if tenths >= 600:
+    return 0x8F4312
+  if tenths >= 300:
+    return 0x6B3814
+  if tenths >= 100:
+    return 0x4D2F16
+  if tenths >= 15:
+    return 0x3A2918
+  return 0x2D251C
+
+pub heat_alpha(tenths: int) -> int:
+  if tenths >= 600:
+    return 225
+  if tenths >= 300:
+    return 195
+  if tenths >= 100:
+    return 165
+  if tenths >= 15:
+    return 125
+  if tenths >= 1:
+    return 80
+  return 45
+
+pub mem_heat_tenths(mem_kb: int, total_mb: int) -> int:
+  if total_mb <= 0:
+    return 0
+  # Scale relative to system RAM, boosted slightly so active apps show visible tiers
+  pct = (mem_kb * 1000) / (total_mb * 1024)
+  boosted = pct * 5
+  if boosted > 1000:
+    return 1000
+  return boosted
+
+# =========================================================================
+# Vector Icons (Pure Quds Geometry)
+# =========================================================================
+
+pub draw_app_icon(x: int, y: int) -> void:
+  sys.rrect(x, y, 22, 22, 5, 0x164B73)
+  sys.rrect_outline(x, y, 22, 22, 5, COL_ACCENT)
+  # Pulse waveform inside icon
+  sys.line(x + 3, y + 13, x + 7, y + 13, COL_ACCENT, 2)
+  sys.line(x + 7, y + 13, x + 10, y + 5, COL_ACCENT, 2)
+  sys.line(x + 10, y + 5, x + 13, y + 16, COL_ACCENT, 2)
+  sys.line(x + 13, y + 16, x + 16, y + 10, COL_ACCENT, 2)
+  sys.line(x + 16, y + 10, x + 19, y + 10, COL_ACCENT, 2)
+
+pub draw_nav_icon(tab: int, x: int, y: int, col: int) -> void:
+  if tab == 0:
+    # Processes: 2x2 grid
+    sys.rrect(x + 1, y + 1, 6, 6, 1, col)
+    sys.rrect(x + 9, y + 1, 6, 6, 1, col)
+    sys.rrect(x + 1, y + 9, 6, 6, 1, col)
+    sys.rrect_outline(x + 9, y + 9, 6, 6, 1, col)
+  else if tab == 1:
+    # Performance: waveform box
+    sys.rrect_outline(x, y + 1, 16, 14, 2, col)
+    sys.line(x + 2, y + 10, x + 5, y + 10, col, 1)
+    sys.line(x + 5, y + 10, x + 7, y + 4, col, 1)
+    sys.line(x + 7, y + 4, x + 10, y + 12, col, 1)
+    sys.line(x + 10, y + 12, x + 12, y + 8, col, 1)
+    sys.line(x + 12, y + 8, x + 14, y + 8, col, 1)
+  else if tab == 2:
+    # App history: clock
+    sys.rrect_outline(x + 1, y + 1, 14, 14, 7, col)
+    sys.line(x + 8, y + 4, x + 8, y + 8, col, 1)
+    sys.line(x + 8, y + 8, x + 11, y + 10, col, 1)
+  else if tab == 3:
+    # Startup apps: gauge / rocket arrow
+    sys.rrect_outline(x + 1, y + 2, 14, 12, 5, col)
+    sys.line(x + 8, y + 11, x + 12, y + 5, col, 2)
+    sys.rect(x + 7, y + 10, 3, 3, col)
+  else if tab == 4:
+    # Users: silhouette
+    sys.circle_a(x + 8, y + 5, 3, col, 255)
+    sys.rrect(x + 2, y + 10, 12, 5, 2, col)
+  else:
+    # Details: 3 rows with bullet
+    sys.rect(x + 1, y + 2, 3, 2, col)
+    sys.rect(x + 6, y + 2, 9, 2, col)
+    sys.rect(x + 1, y + 7, 3, 2, col)
+    sys.rect(x + 6, y + 7, 9, 2, col)
+    sys.rect(x + 1, y + 12, 3, 2, col)
+    sys.rect(x + 6, y + 12, 9, 2, col)
+
+pub draw_search_icon(x: int, y: int, col: int) -> void:
+  sys.rrect_outline(x, y, 10, 10, 5, col)
+  sys.line(x + 8, y + 8, x + 13, y + 13, col, 2)
+
+# =========================================================================
+# Controls: Fluent Button, Badge, Scrollbar
+# =========================================================================
+
+pub draw_button(x: int, y: int, w: int, h: int, label: String, mx: int, my: int, enabled: bool, danger: bool) -> bool:
+  hovered = enabled and hit(mx, my, x, y, w, h)
+  var bg = COL_ELEVATED
+  var bdr = COL_BORDER_LIGHT
+  var fg = COL_TEXT
+
+  if not enabled:
+    bg = 0x26262B
+    bdr = 0x323239
+    fg = COL_TEXT_MUTED
+  else if danger:
+    bg = if hovered: 0x6A262D else: COL_DANGER_BG
+    bdr = if hovered: COL_DANGER else: 0x80373F
+    fg = 0xFFD9DC
+  else if hovered:
+    bg = 0x383842
+    bdr = COL_ACCENT
+
+  sys.rrect(x, y, w, h, 5, bg)
+  sys.rrect_outline(x, y, w, h, 5, bdr)
+  tw = sys.text_width(label, 1)
+  tx = x + (w - tw) / 2
+  ty = y + (h - 16) / 2
+  sys.text(tx, ty, label, fg, 1)
+  return hovered
+
+pub draw_accent_button(x: int, y: int, w: int, h: int, label: String, mx: int, my: int) -> bool:
+  hovered = hit(mx, my, x, y, w, h)
+  bg = if hovered: 0x74D5FF else: COL_ACCENT
+  sys.rrect(x, y, w, h, 5, bg)
+  tw = sys.text_width(label, 1)
+  sys.text_bold(x + (w - tw) / 2, y + (h - 16) / 2, label, 0x101820, 1)
+  return hovered
+
+pub draw_scrollbar(x: int, y: int, h: int, scroll_pos: int, visible_rows: int, total_rows: int) -> void:
+  if total_rows <= visible_rows or total_rows <= 0:
+    return
+  sys.rrect(x, y, 6, h, 3, 0x202024)
+  var thumb_h = (h * visible_rows) / total_rows
+  if thumb_h < 28:
+    thumb_h = 28
+  if thumb_h > h:
+    thumb_h = h
+  max_scroll = total_rows - visible_rows
+  var thumb_y = y
+  if max_scroll > 0:
+    thumb_y = y + ((h - thumb_h) * scroll_pos) / max_scroll
+  sys.rrect(x, thumb_y, 6, thumb_h, 3, 0x565664)
+
+# =========================================================================
+# Live Charts (60-sample Area Chart, Mini Sparklines, Per-Core Bars)
+# =========================================================================
+
+pub draw_area_chart(x: int, y: int, w: int, h: int, samples: List<int>, max_val: int, col: int, show_grid: bool) -> void:
+  # Dark recessed chart background
+  sys.rrect(x, y, w, h, 4, 0x18181B)
+
+  # Subtle Windows 11 10x4 grid
+  if show_grid:
+    var gy = 1
+    while gy < 4:
+      yy = y + (h * gy) / 4
+      sys.rect_a(x + 1, yy, w - 2, 1, col, 38)
+      gy = gy + 1
+    var gx = 1
+    while gx < 10:
+      xx = x + (w * gx) / 10
+      sys.rect_a(xx, y + 1, 1, h - 2, col, 32)
+      gx = gx + 1
+
+  n = samples.length
+  if n >= 2 and max_val > 0:
+    sys.clip_set(x + 1, y + 1, w - 2, h - 2)
+    var i = 0
+    while i < n - 1:
+      var v0 = samples[i]
+      var v1 = samples[i + 1]
+      if v0 > max_val:
+        v0 = max_val
+      if v1 > max_val:
+        v1 = max_val
+      if v0 < 0:
+        v0 = 0
+      if v1 < 0:
+        v1 = 0
+
+      x0 = x + 1 + ((w - 2) * i) / (n - 1)
+      x1 = x + 1 + ((w - 2) * (i + 1)) / (n - 1)
+      y0 = y + h - 2 - ((h - 6) * v0) / max_val
+      y1 = y + h - 2 - ((h - 6) * v1) / max_val
+
+      # Translucent vertical gradient fill under each segment
+      span = x1 - x0
+      if span <= 0:
+        sys.vline_grad(x0, y0, y + h - 1, col, 95, 18)
+      else:
+        var sx = x0
+        while sx <= x1:
+          sy = y0 + ((y1 - y0) * (sx - x0)) / span
+          sys.vline_grad(sx, sy, y + h - 1, col, 95, 18)
+          sx = sx + 1
+
+      # Crisp top curve stroke
+      sys.line(x0, y0, x1, y1, col, 2)
+      i = i + 1
+
+    # Highlight latest point dot
+    last_v = samples[n - 1]
+    var lv = last_v
+    if lv > max_val:
+      lv = max_val
+    ly = y + h - 2 - ((h - 6) * lv) / max_val
+    sys.circle_a(x + w - 3, ly, 3, col, 255)
+    sys.clip_reset()
+
+  sys.rrect_outline(x, y, w, h, 4, col)
+
+pub draw_sparkline(x: int, y: int, w: int, h: int, samples: List<int>, max_val: int, col: int) -> void:
+  sys.rrect(x, y, w, h, 3, 0x161619)
+  n = samples.length
+  if n >= 2 and max_val > 0:
+    sys.clip_set(x + 1, y + 1, w - 2, h - 2)
+    var i = 0
+    while i < n - 1:
+      var v0 = samples[i]
+      var v1 = samples[i + 1]
+      if v0 > max_val:
+        v0 = max_val
+      if v1 > max_val:
+        v1 = max_val
+      x0 = x + 1 + ((w - 2) * i) / (n - 1)
+      x1 = x + 1 + ((w - 2) * (i + 1)) / (n - 1)
+      y0 = y + h - 2 - ((h - 4) * v0) / max_val
+      y1 = y + h - 2 - ((h - 4) * v1) / max_val
+      if x1 > x0:
+        var sx = x0
+        while sx <= x1:
+          sy = y0 + ((y1 - y0) * (sx - x0)) / (x1 - x0)
+          sys.vline_grad(sx, sy, y + h - 1, col, 75, 16)
+          sx = sx + 1
+      sys.line(x0, y0, x1, y1, col, 1)
+      i = i + 1
+    sys.clip_reset()
+  sys.rrect_outline(x, y, w, h, 3, 0x3D3D48)
+
+pub draw_core_bars(x: int, y: int, w: int, h: int, core_count: int) -> void:
+  sys.rrect(x, y, w, h, 5, 0x1C1C20)
+  sys.rrect_outline(x, y, w, h, 5, COL_BORDER)
+  sys.text_bold(x + 12, y + 8, "Logical Processors ({core_count} cores)", COL_TEXT_SUB, 0)
+
+  var count = core_count
+  if count > 32:
+    count = 32
+  if count < 1:
+    count = 1
+
+  inner_x = x + 12
+  inner_y = y + 26
+  inner_w = w - 24
+  inner_h = h - 38
+  gap = 4
+  var bar_w = (inner_w - (count - 1) * gap) / count
+  if bar_w < 6:
+    bar_w = 6
+
+  var i = 0
+  while i < count:
+    bx = inner_x + i * (bar_w + gap)
+    pct = sys.cpu_core_tenths(i)
+    var fill_h = (inner_h * pct) / 1000
+    if pct > 0 and fill_h < 2:
+      fill_h = 2
+    if fill_h > inner_h:
+      fill_h = inner_h
+    sys.rrect(bx, inner_y, bar_w, inner_h, 2, 0x26262C)
+    if fill_h > 0:
+      var c = COL_CPU
+      if pct >= 800:
+        c = COL_DANGER
+      else if pct >= 500:
+        c = COL_WARN
+      sys.rrect(bx, inner_y + inner_h - fill_h, bar_w, fill_h, 2, c)
+    if count <= 16:
+      sys.text(bx + 1, inner_y + inner_h + 2, "C{i}", COL_TEXT_MUTED, 0)
+    i = i + 1
+
+pub draw_mem_composition(x: int, y: int, w: int, h: int, used_mb: int, cached_mb: int, total_mb: int) -> void:
+  sys.rrect(x, y, w, h, 5, 0x1C1C20)
+  sys.rrect_outline(x, y, w, h, 5, COL_BORDER)
+  sys.text_bold(x + 12, y + 8, "Memory Composition", COL_TEXT_SUB, 0)
+
+  bx = x + 12
+  by = y + 30
+  bw = w - 24
+  bh = 26
+  sys.rrect(bx, by, bw, bh, 4, 0x2B2B33)
+
+  if total_mb > 0:
+    var used_w = (bw * used_mb) / total_mb
+    var cache_w = (bw * cached_mb) / total_mb
+    if used_w > bw:
+      used_w = bw
+    if used_w + cache_w > bw:
+      cache_w = bw - used_w
+    if used_w > 0:
+      sys.rrect(bx, by, used_w, bh, 4, COL_MEM)
+    if cache_w > 0:
+      sys.rect(bx + used_w, by, cache_w, bh, 0x5B4982)
+  sys.rrect_outline(bx, by, bw, bh, 4, COL_BORDER_LIGHT)
+
+  # Legend
+  ly = by + bh + 10
+  sys.rrect(bx, ly + 2, 10, 10, 2, COL_MEM)
+  sys.text(bx + 16, ly, "In use: {sys.fmt_gb_from_mb(used_mb)}", COL_TEXT_SUB, 0)
+  sys.rrect(bx + 170, ly + 2, 10, 10, 2, 0x5B4982)
+  sys.text(bx + 186, ly, "Standby / Cached: {sys.fmt_gb_from_mb(cached_mb)}", COL_TEXT_SUB, 0)
+  sys.rrect(bx + 390, ly + 2, 10, 10, 2, 0x2B2B33)
+  sys.text(bx + 406, ly, "Available: {sys.fmt_gb_from_mb(sys.mem_avail_mb())}", COL_TEXT_SUB, 0)
